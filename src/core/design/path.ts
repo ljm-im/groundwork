@@ -105,6 +105,27 @@ export function pathBezier(path: Curve, i: number): Bezier {
     return [path.nodes[i].p, pathHandle(path, i, "out"), pathHandle(path, next, "in"), path.nodes[next].p];
 }
 
+/** Return the tangent at one end of a segment, in the direction of travel. */
+export function segmentTangent(path: Curve, i: number, side: "start" | "end"): Point {
+    const j = neighbor(path, i, 1)!, { p: a, bulge } = path.nodes[i], b = path.nodes[j].p;
+    const dx = b[0] - a[0], dy = b[1] - a[1], end = side === "end";
+    if (bulge !== undefined) {
+        const { angle } = arcGeometry(a, b, bulge);
+        // The chord's direction bisects the two tangents.
+        const turn = angle * (end ? .5 : -.5), c = Math.cos(turn), s = Math.sin(turn);
+        return [dx * c - dy * s, dx * s + dy * c];
+    }
+    if (segmentType(path, i) === "curve") {
+        const [, out, inside] = pathBezier(path, i);
+        for (const control of end ? [inside, out] : [out, inside]) {
+            const x = end ? b[0] - control[0] : control[0] - a[0];
+            const y = end ? b[1] - control[1] : control[1] - a[1];
+            if (x || y) return [x, y];
+        }
+    }
+    return [dx, dy];
+}
+
 function appendSegment(path: Curve, i: number, j: number, tolerance: number, minDepth: number, segments: Segment[]) {
     const v = path.nodes[i], next = path.nodes[j], points = [v.p];
     if (v.bulge !== undefined) flattenArc(v.p, next.p, v.bulge, tolerance, points);

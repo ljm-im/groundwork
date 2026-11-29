@@ -1,6 +1,6 @@
 import { type Curve, type ProfileCurve, type ProfileNode, type NodeRecords, type NodeQuantity } from "./v5.ts";
 import { nearest, smooth, stations, type Point } from "../math/geometry.ts";
-import { flattenPath } from "./path.ts";
+import { flattenPath, neighbor, segmentTangent } from "./path.ts";
 
 export function needsNodeValue(curve: Curve, index: number) {
     return index === 0 || !curve.closed && index === curve.nodes.length - 1;
@@ -26,6 +26,8 @@ export function writeCurveProfile(records: NodeRecords, curve: ProfileCurve, qua
 
 export const profileMix = (a: number, b: number, t: number) => a + (b - a) * t;
 
+const smoothJoinCosine = Math.cos(.5 * Math.PI / 180);
+
 export function lineProfile<N extends number | string>(line: ProfileCurve<N>, tolerance: number, quantity: NodeQuantity = "h") {
     // Keep at least eight samples per curved segment for stable terrain evaluation.
     const segments = flattenPath(line, tolerance, 3);
@@ -33,6 +35,15 @@ export function lineProfile<N extends number | string>(line: ProfileCurve<N>, to
     const lengths = stations(points), total = lengths.at(-1) ?? 0;
     const starts = new Map<string | undefined, number>();
     for (const [i, edge] of segments.entries()) if (!starts.has(edge.from)) starts.set(edge.from, i);
+    const corners = new Set<number>();
+    for (const [i, node] of line.nodes.entries()) {
+        const previous = neighbor(line, i, -1), vertex = starts.get(node.id);
+        if (previous === undefined || vertex === undefined) continue;
+        const [ix, iy] = segmentTangent(line, previous, "end"), [ox, oy] = segmentTangent(line, i, "start");
+        const incoming = Math.hypot(ix, iy), outgoing = Math.hypot(ox, oy);
+        if (incoming && outgoing && ix / incoming * (ox / outgoing) + iy / incoming * (oy / outgoing) < smoothJoinCosine)
+            corners.add(vertex);
+    }
     const nodeStation = (i: number) => lengths[starts.get(line.nodes[i].id)!] ?? total;
     const anchors = line.nodes.flatMap((v, index) => interpolates(v, quantity) ? [] : [{ index, s: nodeStation(index), value: v[quantity]! }]);
     const station = (segment: number, t: number) => lengths[segment] + t * (lengths[segment + 1] - lengths[segment]);
@@ -57,7 +68,7 @@ export function lineProfile<N extends number | string>(line: ProfileCurve<N>, to
         const hit = nearest(...point, points.slice(a, b + 1));
         return station(a + hit.segment, hit.t);
     }
-    return { points, station, span, nodeStation, stationOnSegment, interpolate };
+    return { points, corners, station, span, nodeStation, stationOnSegment, interpolate };
 }
 
 export function numericProfile(line: ProfileCurve<number>, tolerance: number, quantity: NodeQuantity = "h") {

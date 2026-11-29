@@ -7,7 +7,7 @@ import { createGrid, distance, nearest, normalProjection, sampleDefined, smooth,
 import { fbm, noise } from "../src/core/math/noise.ts";
 import { regionMaskAt, signedBoundaryDistance } from "../src/core/design/regions.ts";
 import { shapePath } from "../src/core/edit/paths.ts";
-import { bulgeFromDegrees, flattenPath } from "../src/core/design/path.ts";
+import { bulgeFromDegrees, flattenPath, segmentTangent } from "../src/core/design/path.ts";
 import { numericProfile } from "../src/core/design/polyline.ts";
 import { evaluateLayer } from "../src/core/terrain/functions.ts";
 import { evaluateStack, generateTerrain } from "../src/core/terrain/terrain.ts";
@@ -328,7 +328,7 @@ test("Ridges, valleys and slope lines follow a smooth height profile on both sid
     }
 
     const profile = numericProfile(mountain.function.ridges[0].curve, tolerance);
-    const project = normalProjection(profile.points);
+    const project = normalProjection(profile.points, false, profile.corners);
     for (const point of [[30, -8], [-12, 32]] as Point[]) assert.deepEqual(project(...point), nearest(...point, profile.points));
 });
 
@@ -344,6 +344,65 @@ test("Interpolated normals preserve straight projections and wrap at the closed 
     assert.equal(b.segment, 0);
     assert(a.t < 1 && b.t > 0);
     assert.deepEqual(repeated(-1.1, -1), a);
+});
+
+test("An L-shaped ridge projects perpendicularly along its sides and uses the sharp vertex outside", () => {
+    const curve = openCurve([{ p: [0, 0], h: 8 }, { p: [20, 0], h: 13 }, { p: [20, 20], h: 18 }], "corner");
+    const tolerance = .0125, profile = numericProfile(curve, tolerance);
+    assert.deepEqual([...profile.corners], [1]);
+    const project = normalProjection(profile.points, curve.closed, profile.corners);
+    for (const x of [2, 6, 10, 14, 18]) {
+        const { distance, segment, t } = project(x, -5);
+        assert(Math.abs(distance - 5) <= 1e-9);
+        assert(Math.abs(profile.station(segment, t) - x) <= 1e-9);
+    }
+    assert.deepEqual(project(23, -3), { distance: Math.sqrt(18), segment: 0, t: 1 });
+    const linear = normalProjection(profile.points, false);
+    assert(linear(18, -5).distance > 5.9);
+
+    curve.nodes[1].mode = "auto";
+    const smoothProfile = numericProfile(curve, tolerance);
+    assert.equal(smoothProfile.corners.size, 0);
+    const previous = normalProjection(smoothProfile.points), current = normalProjection(smoothProfile.points, false, smoothProfile.corners);
+    for (const point of [[2, -5], [6, -5], [10, -5], [14, -5], [18, -5], [23, -3], [14, 9]] as Point[])
+        assert.deepEqual(current(...point), previous(...point));
+});
+
+test("Closed square ridge projections preserve the sharp corner at the seam", () => {
+    const curve = rect(0, 0, 20, 20).outlines[0].curve;
+    const profile = numericProfile(curve, .0125);
+    assert.deepEqual([...profile.corners], [0, 1, 2, 3]);
+    const project = normalProjection(profile.points, true, profile.corners);
+    for (const [i, point] of ([[10, -5], [25, 10], [10, 25], [-5, 10]] as Point[]).entries())
+        assert.deepEqual(project(...point), { distance: 5, segment: i, t: .5 });
+    assert.deepEqual(project(-3, -3), { distance: Math.sqrt(18), segment: 3, t: 1 });
+    assert.equal(profile.station(3, 1), 80);
+});
+
+test("Profile corners follow authored tangents at line, Bézier and arc joins", () => {
+    const path = openCurve([{ p: [-4, 0] }, { p: [0, 0] }, { p: [4, 4] }], "corner");
+    path.nodes[1].bulge = bulgeFromDegrees(90);
+    assert.equal(numericProfile(path, .0125).corners.size, 0);
+    path.nodes[2].p = [4, -4];
+    assert.deepEqual([...numericProfile(path, .0125).corners], [1]);
+    path.nodes[1].bulge = bulgeFromDegrees(-90);
+    assert.equal(numericProfile(path, .0125).corners.size, 0);
+
+    delete path.nodes[1].bulge;
+    path.nodes[2].mode = "manual";
+    path.nodes[2].in = [-2, 4];
+    assert.deepEqual(segmentTangent(path, 1, "start"), [2, 0]);
+    assert.equal(numericProfile(path, .0125).corners.size, 0);
+    path.nodes[2].in = [-2, 0];
+    assert.deepEqual([...numericProfile(path, .0125).corners], [1]);
+
+    path.nodes[2].mode = "corner";
+    delete path.nodes[2].in;
+    for (const [degrees, expected] of [[.49, []], [.51, [1]]] as const) {
+        const angle = degrees * Math.PI / 180;
+        path.nodes[2].p = [4 * Math.cos(angle), 4 * Math.sin(angle)];
+        assert.deepEqual([...numericProfile(path, .0125).corners], expected);
+    }
 });
 
 test("Noise gullies cut a bounded proportion of positive heights and leave the sea floor unchanged", () => {

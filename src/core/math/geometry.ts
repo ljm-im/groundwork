@@ -75,7 +75,7 @@ export function nearest(x: number, y: number, points: Point[], closed = false) {
 }
 
 /** Prepare projection along interpolated vertex normals for repeated queries on a polyline. */
-export function normalProjection(points: Point[], closed = false) {
+export function normalProjection(points: Point[], closed = false, corners?: ReadonlySet<number>) {
     const firstPoint = points[0], lastPoint = points.at(-1);
     const repeatedEnd = closed && firstPoint && lastPoint && firstPoint[0] === lastPoint[0] && firstPoint[1] === lastPoint[1];
     const count = points.length - +!!repeatedEnd, end = closed ? count : count - 1;
@@ -97,19 +97,22 @@ export function normalProjection(points: Point[], closed = false) {
     if (!closed && edges.every(({ dx, dy }) => edges[0].dx * dy === edges[0].dy * dx &&
         edges[0].dx * dx + edges[0].dy * dy > 0))
         return (x: number, y: number) => nearest(x, y, points);
-    const normals = Array.from({ length: count }, (_, i): Point => {
+    const normals = Array.from({ length: count }, (_, i): Point | undefined => {
+        if (corners?.has(i)) return;
         const before = edges[i - 1] ?? edges.at(-1), after = edges[i] ?? edges[0];
         if (!closed && i === 0) return [after.nx, after.ny];
         if (!closed && i === count - 1) return [before.nx, before.ny];
         const x = before.nx + after.nx, y = before.ny + after.ny, length = Math.hypot(x, y);
         return length ? [x / length, y / length] : [after.nx, after.ny];
     });
-    const segments = edges.map(({ ax, ay, bx, by, dx, dy }, i) => {
-        const [nx, ny] = normals[i], [nextX, nextY] = normals[(i + 1) % count];
+    const segments = edges.map(({ ax, ay, bx, by, dx, dy, nx: edgeX, ny: edgeY }, i) => {
+        const [nx, ny] = normals[i] ?? [edgeX, edgeY], [nextX, nextY] = normals[(i + 1) % count] ?? [edgeX, edgeY];
         const dnx = nextX - nx, dny = nextY - ny;
         return { ax, ay, dx, dy, nx, ny, dnx, dny, linear: dy * nx - dx * ny, quadratic: dy * dnx - dx * dny,
             left: Math.min(ax, bx), right: Math.max(ax, bx), bottom: Math.min(ay, by), top: Math.max(ay, by) };
     });
+    const vertices = edges.flatMap(({ ax, ay }, i) => corners?.has(i) && (closed || i > 0) ?
+        [{ x: ax, y: ay, segment: i ? i - 1 : end - 1 }] : []);
     const epsilon = 1e-12;
     return (x: number, y: number) => {
         let squared = Infinity, segment = 0, t = 0;
@@ -118,6 +121,12 @@ export function normalProjection(points: Point[], closed = false) {
             const lastSquared = (lastPoint[0] - x) ** 2 + (lastPoint[1] - y) ** 2;
             if (lastSquared < squared) {
                 squared = lastSquared; segment = end - 1; t = 1;
+            }
+        }
+        for (const corner of vertices) {
+            const d = (corner.x - x) ** 2 + (corner.y - y) ** 2;
+            if (d < squared) {
+                squared = d; segment = corner.segment; t = 1;
             }
         }
         for (let i = 0; i < end; i++) {

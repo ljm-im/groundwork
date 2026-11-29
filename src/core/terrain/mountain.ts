@@ -25,7 +25,7 @@ export function mountainProfile(f: Mountain, tolerance: number, seed: number) {
     const pattern = noise(seed + 202);
     function profile({ curve }: Mountain["ridges"][number]) {
         const heights = numericProfile(curve, tolerance), slopes = numericProfile(curve, tolerance, "slope");
-        const project = normalProjection(heights.points, curve.closed);
+        const project = normalProjection(heights.points, curve.closed, heights.corners);
         return (x: number, y: number, direction: -1 | 1) => {
             const hit = project(x, y), s = heights.station(hit.segment, hit.t);
             const drop = roundCrest(hit.distance, slopes.value(s, true), f.crestRound);

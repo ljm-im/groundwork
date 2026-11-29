@@ -256,7 +256,7 @@ export function evaluateLayerCells(context: LayerCells, grid: Grid, shape: Regio
                 if (!f.lines.length) return k => source[k];
                 const lines = f.lines.map(({ curve, ease }) => {
                     const profile = numericProfile(curve, grid.step / 8);
-                    return { profile, project: normalProjection(profile.points, curve.closed), ease };
+                    return { profile, project: normalProjection(profile.points, curve.closed, profile.corners), ease };
                 });
                 if (lines.length === 1) {
                     const { profile, project, ease } = lines[0];
