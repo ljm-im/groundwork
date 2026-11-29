@@ -59,7 +59,7 @@
         if (!opened || !reference) return [];
         if (pointReference && pointSlot) {
             const editor = pointReference.editor, design = editor.project.design, { value } = pointSlot;
-            const points = Object.entries(design.geometry).flatMap(([id, item]) => "point" in item && !editor.screenPointIds.has(id) ?
+            const points = Object.entries(design.geometry).flatMap(([id, item]) => "point" in item ?
                 [{ id: "point:" + id, name: item.label, icon: "point" as const, selected: "point" in value && value.point === id }] : []);
             return [...(canUnlinkPoint(design, value, editor.geometryUses) ? [{ items: [{ id: "unlink", name: "解除引用" }] }] : []),
                 { title: "点", items: points }].filter(group => group.items.length);

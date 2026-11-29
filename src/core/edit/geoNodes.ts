@@ -1,4 +1,4 @@
-import { curveGraph, curveSlotName, geoHolderSlots, geoPointSlots, geometryAt, geometryReferenceCount, geometryUsers, isHolderRef, pointSource, samePointSource, screenMarkPoints, type GeometryHolderSlot, type HolderSlot } from "../design/curveReferences.ts";
+import { curveGraph, curveSlotName, geoHolderSlots, geoPointSlots, geometryAt, geometryReferenceCount, geometryUsers, isHolderRef, pointSource, samePointSource, type GeometryHolderSlot, type HolderSlot } from "../design/curveReferences.ts";
 import { type Address } from "../design/address.ts";
 import { quotedLocation, type Location } from "../design/problems.ts";
 import { type Design, type GeoFunction, type GeoNode, type ClosedCurve, type Curve, type CurveHolder, type Point, type PointHolder, type Strip } from "../design/v5.ts";
@@ -238,7 +238,7 @@ export function setPointReference(d: Design, path: Address, target?: PointHolder
         writeAt(d, path, { ...point, ...(current.offset && { offset: current.offset }) });
         return;
     }
-    if (samePointSource(current, target) || "point" in target && screenMarkPoints(d).has(target.point)) return;
+    if (samePointSource(current, target)) return;
     pointSource(d, target);
     writeAt(d, path, structuredClone(target));
 }

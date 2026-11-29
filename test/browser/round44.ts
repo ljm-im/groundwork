@@ -29,7 +29,9 @@ export function checkPointReferences(url: string) {
     d.marks.push({ id: "L", label: "说明", kind: "text", point: { ...point, offset: [-5, 6] }, follow: "map", screen: [0, 0] });
     const screen = fixtureMark(d, { id: "S", label: "屏幕标记", kind: "text", follow: "screen", point: [105, 95] });
     assert("point" in screen.point);
-    d.geometry[screen.point.point].label = "屏幕专用点";
+    const screenId = screen.point.point;
+    d.geometry[screenId].label = "屏幕标记用点";
+    d.geometry[screenId].independent = true;
     d.marks.push(screen);
     d.geometry.free = { point: free, independent: true, label: "自由点" };
 
@@ -74,9 +76,12 @@ export function checkPointReferences(url: string) {
 
         await click(ref);
         const names = await menuNames();
-        assert(names.includes("共用点") && names.includes("自由点"));
-        assert(!names.includes("解除引用") && !names.includes("备选轮廓") && !names.includes("屏幕专用点"));
-        await key("Escape");
+        assert(names.includes("共用点") && names.includes("自由点") && names.includes("屏幕标记用点"));
+        assert(!names.includes("解除引用") && !names.includes("备选轮廓"));
+        await click(menu + " [data-option=\"point:" + screenId + "\"]"); await saved();
+        assert.deepEqual(peak(await authored()), { point: screenId });
+        await undo();
+        await peakRow();
 
         await click(pen);
         assert.equal(await text(status + " strong"), "选取或移动“山”的山峰 1");
@@ -178,6 +183,9 @@ export function checkPointReferences(url: string) {
         if (!(await evaluate(() => document.querySelector<HTMLInputElement>("input[data-layer=geometry]")!.checked)))
             await click("input[data-layer=geometry]");
         await click(pen);
+        await tap([0, 0]); await saved();
+        assert.deepEqual(peak(await authored()), { point: screenId });
+        await click(pen);
         await tap(free); await saved();
         assert.deepEqual(peak(await authored()), { point: "free" });
 
@@ -207,5 +215,63 @@ export function checkPointReferences(url: string) {
         const movedFree = await authored(), independent = movedFree.geometry.free;
         assert("point" in independent && distance(independent.point, nodeAt) < .02);
         assert.deepEqual(peak(movedFree), { point: "free" });
+    }, d);
+}
+
+export function checkMarkFollowPlacements(url: string) {
+    const d = syntheticDesign();
+    const mark = fixtureMark(d, { id: "L", label: "共用标记", kind: "text", point: [12, 17], follow: "map", screen: [95, 125] });
+    assert("point" in mark.point);
+    mark.point.offset = [-3, 2];
+    d.marks.push(mark);
+    d.geoNodes.push(addLayer(d, "M", rect(1, 11, 28, 31), {
+        type: "mountain", ridges: [], valleys: [], peaks: [{ at: { ...mark.point, offset: [4, -2] }, height: 10, radius: 4, noise: 0, scale: 1 }]
+    }));
+
+    return withCurveMap(url, "round44-mark-follow", async page => {
+        const { click, cdp, frame, evaluate, paint, saved, authored, undo } = page;
+        const locate = () => evaluate(() => {
+            const editor = window.curveMapProbe.editor!;
+            const mark = editor.project.resolved.marks.find(item => item.id === "L")!;
+            const screen = editor.map.visibleMarkPoint(mark);
+            return { screen, world: editor.map.world(...screen) };
+        });
+        const choose = async (mode: "screen" | "map") => {
+            await click("#properties .choice-face[aria-label=跟随]");
+            await click(".choices[aria-label=跟随] [data-option=" + mode + "]");
+            await saved(); await paint();
+            assert(!await evaluate(() => document.querySelector<HTMLDialogElement>("#remove-dialog")?.open));
+        };
+        const peakPosition = (design: Design) => {
+            const node = design.geoNodes.find(item => item.id === "M")!;
+            assert(node.function.type === "mountain");
+            return placedPoint(design, node.function.peaks[0].at);
+        };
+
+        await click("[data-tab=marks]");
+        await click("[data-mark=L]");
+        const original = await authored(), anchor = (await locate()).screen;
+        await choose("screen");
+        const screened = await authored();
+        assert.equal(screened.marks[0].follow, "screen");
+        assert.deepEqual(screened.marks[0].point, original.marks[0].point);
+        assert(distance((await locate()).screen, anchor) < 1e-9);
+
+        const { origin } = await frame();
+        await cdp("Input.dispatchMouseEvent", { type: "mouseWheel", x: origin[0], y: origin[1], deltaX: 72, deltaY: 24 });
+        await paint();
+        assert(distance((await frame()).origin, origin) > 10);
+        const beforeMap = await locate();
+        assert(distance(beforeMap.screen, anchor) < 1e-9);
+        await choose("map");
+        const mapFollow = await authored();
+        assert.equal(mapFollow.marks[0].follow, "map");
+        assert(distance((await locate()).screen, beforeMap.screen) < 1e-9);
+        assert(distance(placedPoint(mapFollow, mapFollow.marks[0].point), beforeMap.world) < 1e-9);
+        assert.notDeepEqual(mapFollow.marks[0].point.offset, original.marks[0].point.offset);
+        assert.deepEqual(mapFollow.geometry, original.geometry);
+        assert.deepEqual(peakPosition(mapFollow), peakPosition(original));
+        await undo();
+        assert.deepEqual(await authored(), screened);
     }, d);
 }

@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { curveGraph, geometryAt, geometryReferenceCount, geometrySlot, geometryUsers, isHolderRef, placedPoint, pointHolderName } from "../src/core/design/curveReferences.ts";
+import { curveGraph, geometryAt, geometryReferenceCount, geometrySlot, geometryUsers, isHolderRef, placedPoint, pointHolderName, pointSource } from "../src/core/design/curveReferences.ts";
 import { defaultInputRange } from "../src/core/design/defaults.ts";
 import { parseDesign, serializeDesign } from "../src/core/design/model.ts";
 import { expressionGraph, resolveDesign } from "../src/core/design/parameters.ts";
-import { type Design, type Held, type Point, type ResolvedDesign } from "../src/core/design/v5.ts";
+import { type Design, type Held, type Point, type PointHolder, type ResolvedDesign } from "../src/core/design/v5.ts";
 import { moveHandle, moveSection } from "../src/core/edit/controls.ts";
 import { curveNodeUsers, editCurveSource, setCurveReference } from "../src/core/edit/curveEdits.ts";
 import { commitControl, controlPreview, copyGeometryItem, geometryPath, insertCurveNode, removeCurveNode, removeCurveSegment, removeGeometryItem, type GeoControl } from "../src/core/edit/geoControls.ts";
@@ -512,47 +512,84 @@ test("A landform copy follows the duplicated local curve and retains an external
     assert.deepEqual(copied.function.peaks[1].at, { curve: copiedCurve, node, offset: [1, 2] });
 });
 
-test("The editor prunes a node-only curve with one undo step and blocks shared map marks from following the screen", async () => {
+test("A screen mark's point can replace a node-only curve and undo restores the pruned curve", async () => {
     await import("../configs/register-svelte.ts");
     const { Editor } = await import("../src/app/state/session.svelte.ts");
-    const { d, target, peak } = pointFixture();
+    const { d, target } = pointFixture();
     assert(deleteGeo(d, "T"));
     assert.equal(geometryReferenceCount(d, target.curve, geometryUsers(d)), 1);
     assert.throws(() => removeDeclaration(d, "geometry", target.curve), /M.山峰 1.位置/);
-    const point = holdPoint(d, [8, 24]), editor = new Editor(testTerrainClient());
-    d.geometry[point.point].independent = true;
-    d.marks.push(fixtureMark(d, { id: "S", label: "屏幕标记", kind: "text", follow: "screen", point: [10, 12] }));
+    const editor = new Editor(testTerrainClient());
+    const mark = fixtureMark(d, { id: "S", label: "屏幕标记", kind: "text", follow: "screen", point: [10, 12] });
+    const screen = mark.point;
+    assert("point" in screen);
+    screen.offset = [2, -3];
+    d.marks.push(mark);
     Object.assign(editor, { map: { frame() {} } });
     await editor.replace(d, true);
     editor.history = new History(editor.project.design);
     const before = serializeDesign(editor.project.design), at = { root: selection("M"), holder: holderLayer("peaks") };
-    const screen = d.marks[0].point;
-    assert("point" in screen && editor.screenPointIds.has(screen.point));
     await editor.changePointReference(at, screen.point);
-    assert.equal(serializeDesign(editor.project.design), before);
-    await editor.changePointReference(at, point.point);
+    const mountain = geo(editor.project.design, "M").function;
+    assert(mountain.type === "mountain");
+    assert.deepEqual(mountain.peaks[0].at, screen);
+    assert.equal(editor.project.design.marks[0].follow, "screen");
     assert(!geometryAt(editor.project.design, target.curve));
     await editor.navigate(false);
     assert.equal(serializeDesign(editor.project.design), before);
+    editor.dispose();
+});
 
-    const m = fixtureMark(d, { id: "B", label: "说明", kind: "text", follow: "map", point: [2, 4] });
-    assert("point" in m.point);
-    delete d.geometry[m.point.point];
-    m.point = structuredClone(target);
-    d.marks.push(m);
-    await editor.replace(d, true);
-    editor.setMarkFollow("B", "screen");
-    assert.deepEqual(editor.removal?.items?.map(item => item.text), ["“" + d.geometry[target.curve].label + "”"]);
+test("Mark follow changes move only the mark placement for shared points, independent points and curve nodes", async () => {
+    await import("../configs/register-svelte.ts");
+    const { Editor } = await import("../src/app/state/session.svelte.ts");
+    const { d, target, peak } = pointFixture();
+    const shared = holdPoint(d, [8, 9]), independent = holdPoint(d, [12, 22]);
+    peak.at = { ...shared, offset: [2, 3] };
+    setGeometryIndependent(d, independent.point, true);
+    const references: Record<string, PointHolder> = { A: { ...shared, offset: [-1, 4] }, B: { ...independent, offset: [4, 2] }, C: target };
+    for (const [id, point] of Object.entries(references))
+        d.marks.push({ id, label: id, kind: "text", follow: "map", point, screen: [0, 0] });
 
-    const common = holdPoint(d, [8, 9]);
-    peak.at = { ...common, offset: [2, 3] };
-    m.point = { ...common, offset: [-1, 4] };
+    let camera: Point = [20, 24];
+    const map = {
+        frame() {},
+        visibleMarkPoint(mark: ResolvedDesign["marks"][number]): Point {
+            return mark.follow === "screen" ? mark.point : [mark.point[0] + camera[0], mark.point[1] + camera[1]];
+        },
+        world: (x: number, y: number): Point => [x - camera[0], y - camera[1]]
+    };
+    const editor = new Editor(testTerrainClient());
+    Object.assign(editor, { map });
     await editor.replace(d, true);
-    editor.setMarkFollow("B", "screen");
-    assert.equal(editor.removal?.title, "无法改为跟随屏幕");
-    assert.equal(editor.removal?.detail, "这个位置还在和别处共用，请先解除引用。");
-    assert.deepEqual(editor.removal?.items?.map(item => item.text), ["“M.山峰 1.位置”"]);
-    assert.deepEqual(pointMenuReference(d, common.point), { ...common, offset: [2, 3] });
+    editor.history = new History(editor.project.design);
+    const read = (id: string) => editor.project.resolved.marks.find(mark => mark.id === id)!;
+
+    for (const [id, holder] of Object.entries(references)) {
+        camera = [20, 24];
+        const point = map.visibleMarkPoint(read(id)), before = structuredClone(editor.project.design);
+        await editor.setMarkFollow(id, "screen");
+        assert.equal(editor.removal, null);
+        const screened = structuredClone(editor.project.design), mark = screened.marks.find(m => m.id === id)!;
+        assert.deepEqual(mark, { ...before.marks.find(m => m.id === id)!, follow: "screen", screen: point });
+        assert.deepEqual(screened.geometry, before.geometry);
+        assert.deepEqual(map.visibleMarkPoint(read(id)), point);
+
+        const base = pointSource(screened, holder);
+        camera = id === "B" ? [point[0] - base[0], point[1] - base[1]] : [32, 32];
+        const world = map.world(...point), offset: Point = [world[0] - base[0], world[1] - base[1]];
+        const expected = structuredClone(mark);
+        expected.follow = "map";
+        if (offset.some(Boolean)) expected.point.offset = offset;
+        else delete expected.point.offset;
+        await editor.setMarkFollow(id, "map");
+        assert.deepEqual(editor.project.design.marks, screened.marks.map(m => m.id === id ? expected : m));
+        assert.deepEqual(editor.project.design.geometry, before.geometry);
+        assert.deepEqual(editor.project.design.geoNodes, before.geoNodes);
+        assert.deepEqual(map.visibleMarkPoint(read(id)), point);
+        await editor.navigate(false);
+        assert.equal(serializeDesign(editor.project.design), serializeDesign(screened));
+    }
     editor.dispose();
 });
 

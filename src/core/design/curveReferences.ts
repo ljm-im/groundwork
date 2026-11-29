@@ -139,10 +139,6 @@ export const pointGeometryId = (holder: PointHolder) => "point" in holder ? hold
 export const samePointSource = (a: PointHolder, b: PointHolder) => "point" in a ?
     "point" in b && a.point === b.point : "node" in b && a.curve === b.curve && a.node === b.node;
 
-export function screenMarkPoints(d: Design) {
-    return new Set(d.marks.flatMap(mark => mark.follow === "screen" && "point" in mark.point ? [mark.point.point] : []));
-}
-
 export function pointSource(d: Design, holder: PointHolder, at?: Location): Point {
     const id = pointGeometryId(holder), item = geometryAt(d, id);
     if ("point" in holder) {

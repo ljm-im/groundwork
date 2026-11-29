@@ -609,7 +609,7 @@ export class ProjectMap {
         if (part) return { path: withCurvePart(path, curve, part), control: part };
         return { path, control: { role, path: index, index: 0, point } };
     }
-    pickPoint(view: MapView, placements: readonly CurvePlacement[], point: Point, current: PointChoice["reference"], excluded: ReadonlySet<string>): PointChoice | undefined {
+    pickPoint(view: MapView, placements: readonly CurvePlacement[], point: Point, current: PointChoice["reference"]): PointChoice | undefined {
         for (const { path, control, handle } of this.objectHits(view, this.screen(point), "point")) {
             const { root, holder } = selectionLayers(path);
             if (!root) continue;
@@ -617,7 +617,7 @@ export class ProjectMap {
             const item = root.kind === "geometry" ? geometryAt(view.authored, root.id) : undefined;
             const reference = placement?.point ?? (item && "point" in item ? { point: root.id } : undefined);
             const position = control?.point ?? handle?.point ?? (item && "point" in item ? item.point : undefined);
-            if (reference && position && !samePointSource(reference, current) && !("point" in reference && excluded.has(reference.point)))
+            if (reference && position && !samePointSource(reference, current))
                 return { reference, point: position };
         }
         let best: PointChoice | undefined, gap = Infinity;

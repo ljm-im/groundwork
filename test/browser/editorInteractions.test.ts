@@ -1,6 +1,6 @@
 import { checkGeometryObjects } from "./round42.ts";
 import { checkHolderMenus } from "./holderReferenceMenus.ts";
-import { checkPointReferences } from "./round44.ts";
+import { checkMarkFollowPlacements, checkPointReferences } from "./round44.ts";
 import { checkBranchHoverPause, checkHoverStyles, checkMapHints, checkSelectionHierarchy, checkVisibleCurvePicker } from "./round43.ts";
 import { resolveDesign } from "../../src/core/design/parameters.ts";
 import assert from "node:assert/strict";
@@ -82,6 +82,7 @@ test("Editor interactions in Chromium", async t => {
         await t.test("List and numeric reference searches match visible labels in Chromium", () => checkVisibleSearch(url));
         await t.test("Subitem reference menus align with their heading in Chromium", () => checkHolderMenus(url));
         await t.test("Point and curve node references in Chromium", () => checkPointReferences(url));
+        await t.test("Changing mark follow preserves the visible anchor and shared point in Chromium", () => checkMarkFollowPlacements(url));
     }
     finally {
         await server.close();

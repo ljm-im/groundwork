@@ -13,8 +13,8 @@ import { heightId, isBuiltin } from "../../core/design/defaults.ts";
 import { defaultFollow, type Curve, type GeoNode, type GeoFunction, type PlacedGeoNode, type CurveNode, type NodeQuantity, type Section, type CurveGeometry, type PointHolder } from "../../core/design/v5.ts";
 import { geoParameter, slotName, type Slot } from "../../core/design/parameters.ts";
 import { numberEdits, type NumberChange } from "../../core/design/numberEdit.ts";
-import { curveGraph, curveKey, curveSlotName, geometryAt, geometryIndex, geometrySlot, geometryUsers, memberLabel, placedPoint, profileGroupForTool, profileIndex, screenMarkPoints, translateCurve, type CurveSlot, type FunctionMember, type ProfileGroup } from "../../core/design/curveReferences.ts";
-import { curveNodePointUsers, curveNodeUsers, editCurve, setCurveOverride, setCurveReference } from "../../core/edit/curveEdits.ts";
+import { curveGraph, curveKey, curveSlotName, geometryAt, geometryIndex, geometrySlot, geometryUsers, memberLabel, placedPoint, pointSource, profileGroupForTool, profileIndex, translateCurve, type CurveSlot, type FunctionMember, type ProfileGroup } from "../../core/design/curveReferences.ts";
+import { curveNodePointUsers, curveNodeUsers, editCurve, localPoint, setCurveOverride, setCurveReference } from "../../core/edit/curveEdits.ts";
 import { type ControlPreview, type GeoControl, type GeometryTarget, copyGeometryItem, geometryItemCurveUses, geometryPath,
     insertCurveNode, previewPoint, removeCurveNode, removeCurveSegment, removeGeometryItem } from "../../core/edit/geoControls.ts";
 import { addInput, addField, copyGeo, copyGeometry, copyHeldGeometry, defaultFunction, deleteGeo, enableGeo, holdPoint, isLastInitializer, nextId, nodeIds, rangeUsers, removeUnusedGeometry,
@@ -109,7 +109,6 @@ export class Editor {
         return { id, item, holder, slot: placement?.slot, point: placement?.point, fromHolder: !!placement };
     });
     geometryUses = $derived(geometryUsers(this.project.design));
-    screenPointIds = $derived(screenMarkPoints(this.project.design));
     private hoveredPointReference = $state<string>();
     private referencePoints = $derived.by((): Point[] => {
         const id = this.hoveredPointReference;
@@ -518,7 +517,7 @@ export class Editor {
         const target = this.geoDraft?.point?.target, view = this.mapView;
         if (!target || !view || !this.mapCurrent) return;
         const slot = pointSlotForSelection(this.project.design, target);
-        if (slot) return this.map.pickPoint(view, this.pointCurvePlacements, at, slot.value, this.screenPointIds);
+        if (slot) return this.map.pickPoint(view, this.pointCurvePlacements, at, slot.value);
     }
     finishPointPlacement(at: Point, reference?: PointHolder) {
         const move = this.geoDraft?.point;
@@ -1416,17 +1415,6 @@ export class Editor {
     setMarkFollow(id: string, follow: Mark["follow"]) {
         const design = this.project.design, current = design.marks.find(m => m.id === id);
         if (!current || current.follow === follow) return;
-        if (follow === "screen") {
-            const holder = current.point, idForGeometry = "point" in holder ? holder.point : holder.curve;
-            const item = geometryAt(design, idForGeometry)!;
-            const others = (this.geometryUses.get(idForGeometry) ?? []).filter(slot => slot.location.kind !== "mark" || slot.location.id !== id);
-            if ("node" in holder || item.independent || others.length) {
-                const items = "node" in holder || item.independent ?
-                    [{ text: quotedLocation(item.label), locate: () => this.focus("geometry", idForGeometry) }] : [];
-                if ("point" in holder) items.push(...others.map(slot => this.removalItem({ kind: "geometry", slot })));
-                return this.blockRemoval("无法改为跟随屏幕", items, "这个位置还在和别处共用，请先解除引用。");
-            }
-        }
         if (current.kind === "scale" && follow === "screen") {
             const uses = parameterRemovalUses(design, at => at.kind === "mark" && at.id === id && at.path[0] === "length");
             if (uses.length) return this.blockRemoval("无法改为跟随屏幕", uses.map(use => this.removalItem(use)), unavailableParameters);
@@ -1436,7 +1424,11 @@ export class Editor {
         return this.edit(d => {
             const mark = d.marks.find(m => m.id === id)!;
             if (follow === "screen") mark.screen = point;
-            else movePointGeometry(d, mark.point, this.map.world(...point));
+            else {
+                const offset = localPoint(pointSource(d, mark.point), this.map.world(...point));
+                if (offset.some(Boolean)) mark.point.offset = offset;
+                else delete mark.point.offset;
+            }
             mark.follow = follow;
         }, () => {
             if (follow === "screen") this.map.keepMarkScreenPosition?.(id, point);
