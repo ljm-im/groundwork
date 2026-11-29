@@ -1182,12 +1182,6 @@ export class Editor {
         const { id, label } = use.node;
         return use.kind === "strip" ? this.geoReference(id, label, "边", "region") : this.geoReference(id, label, "输出到", "function");
     }
-    geometryReferences(id: string) {
-        return (this.geometryUses.get(id) ?? []).map(slot => ({
-            name: curveSlotName(slot), key: slot.path.join("."), point: !("kind" in slot),
-            locate: this.removalItem({ kind: "geometry", slot }).locate
-        }));
-    }
     private blockRemoval(title: string, items: RemovalItem[], detail = "请先修改以下引用位置。") {
         this.removal = { title, detail, items };
     }

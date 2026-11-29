@@ -96,7 +96,8 @@ export function checkPointReferences(url: string) {
         assert.equal((await frame()).vertex?.index, 2);
         assert.equal(await evaluate(() => document.querySelector<HTMLInputElement>(".property-title input")?.value), "备选轮廓");
         assert.equal(await text("#properties [data-curve-node] .subitem-label"), "节点 3");
-        assert.equal(await text("#properties [aria-label=\"山.山峰 1.位置\"] button"), "山.山峰 1.位置");
+        assert(await evaluate(() => [...document.querySelectorAll("#properties .part-title h3")].every(title => title.textContent !== "引用方")));
+        await screenshot("round44-fix-curve-properties");
         await click(".property-title " + "[aria-label=选取或移动位置]");
         const beforeEscape = await disk();
         await key("Escape"); await paint();

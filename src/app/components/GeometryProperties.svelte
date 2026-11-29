@@ -31,13 +31,6 @@
             {/snippet}
         </SelectedCurvePart>
         <SelectedCurvePart {editor} curve={item.curve} control={control(item.curve, "segment", segmentId)} />
-        {#if references.length}
-            <Part title="引用方">
-                {#each references as reference (reference.key)}
-                    <ListRow name={reference.name} icon={reference.point ? "point" : geometryIcon(item)} select={reference.locate} />
-                {/each}
-            </Part>
-        {/if}
     {/if}
 </PropertyPane>
 
@@ -55,14 +48,12 @@
     import SelectedCurvePart from "./SelectedCurvePart.svelte";
     import Part from "./Part.svelte";
     import Parameter from "./Parameter.svelte";
-    import ListRow from "./ListRow.svelte";
 
     let { editor, id, item, path = -1 }: { editor: session.Editor; id: string; item: GeometryObject; path?: number } = $props();
     let category = $derived("curve" in item ? "曲线" : "点");
     let slot = $derived(editor.geometryPage?.slot);
     let pointTarget = $derived(editor.geometryPage?.point && editor.selection ? { root: editor.selection, holder: editor.geometryPage.holder } : undefined);
     let pointSlot = $derived(pointTarget && pointSlotForSelection(editor.project.design, pointTarget));
-    let references = $derived("curve" in item ? editor.geometryReferences(id) : []);
     let profile = $derived.by(() => {
         const holder = editor.geometryPage?.holder;
         if (!holder || !slot?.holder || holder.group !== "ridges" && holder.group !== "valleys" && holder.group !== "lines") return;
