@@ -8,7 +8,7 @@ import { fbm, noise } from "../src/core/math/noise.ts";
 import { regionMaskAt, signedBoundaryDistance } from "../src/core/design/regions.ts";
 import { shapePath } from "../src/core/edit/paths.ts";
 import { bulgeFromDegrees, flattenPath, segmentTangent } from "../src/core/design/path.ts";
-import { numericProfile } from "../src/core/design/polyline.ts";
+import { lineProfile, numericProfile } from "../src/core/design/polyline.ts";
 import { evaluateLayer } from "../src/core/terrain/functions.ts";
 import { evaluateStack, generateTerrain } from "../src/core/terrain/terrain.ts";
 import { mountainProfile } from "../src/core/terrain/mountain.ts";
@@ -381,27 +381,28 @@ test("Closed square ridge projections preserve the sharp corner at the seam", ()
 
 test("Profile corners follow authored tangents at line, Bézier and arc joins", () => {
     const path = openCurve([{ p: [-4, 0] }, { p: [0, 0] }, { p: [4, 4] }], "corner");
+    const corners = () => [...lineProfile(path, .0125).corners];
     path.nodes[1].bulge = bulgeFromDegrees(90);
-    assert.equal(numericProfile(path, .0125).corners.size, 0);
+    assert.deepEqual(corners(), []);
     path.nodes[2].p = [4, -4];
-    assert.deepEqual([...numericProfile(path, .0125).corners], [1]);
+    assert.deepEqual(corners(), [1]);
     path.nodes[1].bulge = bulgeFromDegrees(-90);
-    assert.equal(numericProfile(path, .0125).corners.size, 0);
+    assert.deepEqual(corners(), []);
 
     delete path.nodes[1].bulge;
     path.nodes[2].mode = "manual";
     path.nodes[2].in = [-2, 4];
     assert.deepEqual(segmentTangent(path, 1, "start"), [2, 0]);
-    assert.equal(numericProfile(path, .0125).corners.size, 0);
+    assert.deepEqual(corners(), []);
     path.nodes[2].in = [-2, 0];
-    assert.deepEqual([...numericProfile(path, .0125).corners], [1]);
+    assert.deepEqual(corners(), [1]);
 
     path.nodes[2].mode = "corner";
     delete path.nodes[2].in;
     for (const [degrees, expected] of [[.49, []], [.51, [1]]] as const) {
         const angle = degrees * Math.PI / 180;
         path.nodes[2].p = [4 * Math.cos(angle), 4 * Math.sin(angle)];
-        assert.deepEqual([...numericProfile(path, .0125).corners], expected);
+        assert.deepEqual(corners(), expected);
     }
 });
 
