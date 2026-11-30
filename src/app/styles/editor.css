@@ -127,6 +127,13 @@ input[type="radio"]:checked::after {
     border-radius: var(--radius-round);
     background: var(--on-accent);
 }
+input:is([type="checkbox"], [type="radio"]):disabled {
+    border-color: var(--text-disabled);
+    background: var(--bg-panel);
+    cursor: default;
+}
+input[type="checkbox"]:disabled::after { border-color: var(--text-disabled); }
+input[type="radio"]:disabled::after { background: var(--text-disabled); }
 
 * { scrollbar-gutter: auto; }
 @supports not selector(::-webkit-scrollbar) {

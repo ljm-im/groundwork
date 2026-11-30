@@ -11,6 +11,7 @@ export async function checkMapOverlays(url: string) {
     await checkOverlayPointers(url);
     await checkTextMarks(url);
     await checkTextAvoidance(url);
+    await checkDisabledContours(url);
     await withLayeredMap(url, "screen-mark-resizing", async ({ authored, d, disk, drag, evaluate, frame, mouse, paint, point, saved, show, tap, undo, wait }) => {
         const screenMark = "[data-mark=R]";
         console.log("shorter canvas, mark bounds and list reveal");
@@ -205,6 +206,40 @@ export async function checkMapOverlays(url: string) {
 interface MarkText { x: number; bottom: number; center: number; align: CanvasTextAlign }
 declare global {
     interface Window { markTextProbe: Record<string, MarkText>; textFadeFrames: Record<string, number>[] }
+}
+
+async function checkDisabledContours(url: string) {
+    await withCurveMap(url, "round46-disabled-checkbox", async ({ cdp, click, evaluate, screenshot, wait }) => {
+        const toggle = "input[data-layer=contours]", numbers = "input[data-layer=contourLabels]";
+        await click("[data-tab=layers]");
+        for (const theme of ["light", "dark"]) {
+            await cdp("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: theme }] });
+            await wait(theme => document.documentElement.dataset.theme === theme, theme);
+            for (const checked of [true, false]) {
+                if (!await evaluate(s => document.querySelector<HTMLInputElement>(s)!.checked, toggle)) await click(toggle);
+                if (checked !== await evaluate(s => document.querySelector<HTMLInputElement>(s)!.checked, numbers)) await click(numbers);
+                await click(toggle);
+                const result = await evaluate(s => {
+                    const input = document.querySelector<HTMLInputElement>(s)!;
+                    const colors = document.createElement("span");
+                    colors.style.color = "var(--text-disabled)";
+                    colors.style.backgroundColor = "var(--bg-panel)";
+                    input.after(colors);
+                    const { color, backgroundColor } = getComputedStyle(colors);
+                    const inputStyle = getComputedStyle(input), check = getComputedStyle(input, "::after");
+                    const result = { checked: input.checked, disabled: input.disabled,
+                        colors: [inputStyle.borderTopColor, inputStyle.backgroundColor, check.borderLeftColor, check.borderBottomColor],
+                        expected: [color, backgroundColor, color, color] };
+                    colors.remove();
+                    return result;
+                }, numbers);
+                assert(result.disabled);
+                assert.equal(result.checked, checked);
+                assert.deepEqual(result.colors, result.expected);
+                await screenshot("disabled-checkbox-" + theme + (checked ? "-checked" : "-unchecked"));
+            }
+        }
+    }, syntheticDesign("ground"));
 }
 
 async function checkTextAvoidance(url: string) {
