@@ -300,6 +300,8 @@ export async function checkAppearance(url: string) {
 export function checkFileMenu(url: string) {
     return withCurveMap(url, "round46-file-menu", async ({ cdp, click, evaluate, fileAction, key, saved, wait }) => {
         const file = "#menu-file", edit = "#menu-edit";
+        assert.deepEqual(await evaluate(() => [document.querySelector(".topbar h1")?.textContent, document.title, document.documentElement.lang]),
+            ["Groundwork（石出）", "Groundwork（石出）", "zh-CN"]);
         await click(file);
         assert(await evaluate(() => document.querySelector(".topbar-menu[aria-label=文件]")?.matches(":popover-open")));
         assert.equal(await evaluate(() => document.querySelector(".topbar-menu [data-option=export]")?.textContent?.trim()), "建模资料（.zip）…");

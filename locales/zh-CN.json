@@ -620,5 +620,8 @@
         "blend": "过渡",
         "split": "断开",
         "batter": "放坡"
+    },
+    "app": {
+        "name": "Groundwork（石出）"
     }
 }

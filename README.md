@@ -1,6 +1,6 @@
 ![Groundwork logo](public/groundwork.svg)
 
-# Groundwork
+# Groundwork (石出)
 
 Groundwork is a lightweight landscape / site editor designed to organize the design data used by an agent to generate 3D outdoor models. For example, the user defines the paths of roads and the contours of the terrain, while the program calculates slopes and local topographical details.
 

@@ -2,7 +2,7 @@
 <header class="topbar">
     <div class="topbar-left">
         <img class="brand" src="./groundwork.svg" alt="">
-        <h1>Groundwork</h1>
+        <h1>{i18n.t("app.name")}</h1>
         <nav class="menu-bar" aria-label={i18n.t("topBar.menuBar")} bind:this={bar}>
             {#each menuIds as id, index (id)}
                 <button id={"menu-" + id} class:active={open === id} aria-haspopup="menu" aria-expanded={open === id}
@@ -62,6 +62,12 @@
     .header-actions { justify-self: end; gap: var(--space-1); }
     :global(.topbar-menu) { min-width: max-content; }
     :global(.topbar-menu button) { column-gap: var(--space-6); }
+    @media (400px < width <= 480px) {
+        .topbar { gap: var(--space-1); padding-inline: var(--space-2); }
+        .topbar-left, .file-info { gap: var(--space-1); }
+        .menu-bar { margin-inline-start: 0; }
+        .menu-bar button { padding-inline: var(--space-1); }
+    }
     @media (max-width: 400px) {
         .topbar h1 { display: none; }
     }
