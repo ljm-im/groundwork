@@ -1,7 +1,7 @@
 {#if !properties}
-    <Part title="输入">
+    <Part title="数值">
         {#snippet actions()}
-            <AddButton label="新建自定义输入" attributes={{ "data-add": "input" }} action={() => editor.addDeclaration("input")} />
+            <AddButton label="新建数值变量" attributes={{ "data-add": "input" }} action={() => editor.addDeclaration("input")} />
         {/snippet}
         {#each inputs as [id, v] (id)}
             {@const builtin = isBuiltin("input", id)}
@@ -44,7 +44,7 @@
         {@const builtin = isBuiltin(h.kind, h.id)}
         <PropertyPane {editor}>
             {#snippet title()}
-                <PropertyTitle name={item.label ?? h!.id} category={variable ? "输入" : "场"} icon={variable ? "inputs" : "field"} label={variable ? "自定义输入名称" : "场名称"}
+                <PropertyTitle name={item.label ?? h!.id} category={variable ? "数值变量" : "场"} icon={variable ? "inputs" : "field"} label={variable ? "数值变量名称" : "场名称"}
                     {builtin} rename={!builtin ? name => editor.edit(d => {
                         d[table][h!.id].label = name;
                     }) : undefined}

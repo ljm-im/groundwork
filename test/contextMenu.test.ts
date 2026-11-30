@@ -110,7 +110,7 @@ test("List menus put reveal first and name every semantic operation", () => {
         ["section", "C", "剖面线", ["复制剖面线", "删除剖面线"]],
         ["mark", "A", "文字标记", ["复制文字标记", "删除文字标记"]],
         ["mark", "B", "比例尺", ["复制比例尺", "删除比例尺"]],
-        ["input", "A", "输入", ["删除输入"]],
+        ["input", "A", "数值变量", ["删除数值变量"]],
         ["field", "F", "场", ["删除场"]]
     ] as const) {
         const h = { kind, id }, menu = contextMenuColumns(resolveDesign(d), h, false), reveal = kind === "input" || kind === "field" ? [] : ["在视野中显示"];

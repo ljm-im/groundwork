@@ -189,7 +189,7 @@ export function checkSharedCurves(url: string) {
         }, label);
         await click("[data-tab=inputs]");
         await click("[data-add=input]"); await saved();
-        await nameIsSelected("自定义输入名称");
+        await nameIsSelected("数值变量名称");
         await click("[data-add=field]"); await saved();
         await nameIsSelected("场名称");
         await click("[data-add=geometry]");

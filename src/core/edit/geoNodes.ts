@@ -157,7 +157,7 @@ export function requireUnused(uses: RemovalUse[]) {
 
 export function removeDeclaration(d: Design, kind: "input" | "field" | "geometry", id: string) {
     const table = kind === "input" ? d.inputs : kind === "field" ? d.fields : d.geometry;
-    if (kind !== "geometry" && isBuiltin(kind, id)) throw Error("“" + table[id].label + "”是内置" + (kind === "field" ? "场" : "输入"));
+    if (kind !== "geometry" && isBuiltin(kind, id)) throw Error("“" + table[id].label + "”是内置" + (kind === "field" ? "场" : "数值变量"));
     requireUnused(removalUses(d, kind, id));
     if (kind === "geometry") {
         if (!d.geometry[id].independent) throw Error("只能删除独立的几何对象");
@@ -167,7 +167,7 @@ export function removeDeclaration(d: Design, kind: "input" | "field" | "geometry
 }
 export function addInput(d: Design, value = 0) {
     const id = nextId(Object.keys(d.inputs), "v");
-    d.inputs[id] = { label: "自定义输入 " + id.slice(1), value, range: defaultInputRange(id) };
+    d.inputs[id] = { label: "数值变量 " + id.slice(1), value, range: defaultInputRange(id) };
     return id;
 }
 export function addField(d: Design) {

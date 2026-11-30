@@ -132,7 +132,7 @@ export function contextMenuColumns(design: ResolvedDesign, h: Selection, map: bo
         title = "剖面线";
         items.push({ id: "copy", name: "复制剖面线", icon: "copy", run: editor => editor.copySection(id) });
     }
-    else title = kind === "input" ? "输入" : "场";
+    else title = kind === "input" ? "数值变量" : "场";
     items.push({ id: "delete", name: "删除" + title, icon: "delete", danger: true, run: editor => editor.removeElement(h) });
     right.push({ title, items });
     return left.length ? [left, right] : [right];

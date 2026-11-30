@@ -148,7 +148,7 @@ export function expressionLookup(d: Design, slot: (key: string) => Slot | undefi
         const inputKey = key;
         key = canonical(key);
         const s = slot(key);
-        if (!s) throw Error((key.startsWith("input:") ? "找不到自定义输入“" : "找不到数类型属性“") + inputKey.slice(inputKey.indexOf(":") + 1) + "”");
+        if (!s) throw Error((key.startsWith("input:") ? "找不到数值变量“" : "找不到数类型属性“") + inputKey.slice(inputKey.indexOf(":") + 1) + "”");
         const found = values.get(key) ?? unchanged?.(key);
         if (found !== undefined) return found;
         const cycle = visiting.indexOf(key);

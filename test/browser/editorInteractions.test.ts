@@ -173,7 +173,7 @@ async function checkEditor(url: string) {
         assert.equal(await text("#properties .property-title h2"), "项目");
         assert.deepEqual(await evaluate(() => [...document.querySelectorAll("#properties h3")].map(h => h.textContent)), ["描述", "地形计算"]);
         await panel("inputs");
-        assert.deepEqual(await evaluate(() => [...document.querySelectorAll("#panel h3")].map(h => h.textContent)), ["输入", "场", "几何"]);
+        assert.deepEqual(await evaluate(() => [...document.querySelectorAll("#panel h3")].map(h => h.textContent)), ["数值", "场", "几何"]);
         assert.deepEqual(await evaluate(() => [document.querySelector<HTMLElement>("[data-select-input]")?.dataset.selectInput,
             document.querySelector<HTMLElement>("[data-select-field]")?.dataset.selectField]), ["seed", "height"]);
         assert(await hasBuiltinMark("[data-select-input=seed]"));

@@ -187,7 +187,7 @@
             const key = "input:" + id;
             return allowed(key) ? [{ key, name: input.label ?? id, icon: "inputs", builtin: isBuiltin("input", id) }] : [];
         });
-        const result: Group[] = [{ title: "输入", items: items.filter(filter) }];
+        const result: Group[] = [{ title: "数值变量", items: items.filter(filter) }];
         if (kind === "field") {
             const fields = declarationEntries("field", base.fields).map(([id, field]) => ({
                 key: "field:" + id, name: field.label, icon: "field" as const, builtin: isBuiltin("field", id)

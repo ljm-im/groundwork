@@ -39,7 +39,7 @@ test("Geo references report their location and reject invalid field writers", ()
     n.function = { type: "mountain", valleys: [], ridges: [], peaks: [] };
     assert.throws(() => parseDesign(d), /geoNodes\[2\].*field/);
     n.function = { type: "flat", feather: 0, amount: "{input:absent}" };
-    assert.throws(() => parseDesign(d), /amount.*找不到自定义输入/);
+    assert.throws(() => parseDesign(d), /amount.*找不到数值变量/);
     n.function = { type: "flat", amount: 1 }; n.construction = { type: "strip", of: ["N"], widths: [1, 1] };
     assert.throws(() => parseDesign(d), /of.*找不到下方/);
     n.construction = p;

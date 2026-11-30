@@ -231,7 +231,7 @@ test("Numeric drafts and committed edits agree on resolution and error wording",
     const a: Address = ["inputs", "A", "value"], b: Address = ["inputs", "B", "value"], c: Address = ["inputs", "C", "value"];
     const path = (i: number): Address => ["geoNodes", 3, "function", "lines", 0, "h", "node-" + i];
     const cases: [Address, Expression, string?][] = [
-        [a, "20", undefined], [b, ".5 * (2 + 3)", undefined], [a, "{input:missing}", "找不到自定义输入“missing”"],
+        [a, "20", undefined], [b, ".5 * (2 + 3)", undefined], [a, "{input:missing}", "找不到数值变量“missing”"],
         [a, "{input:A}", "引用成环"], [a, "{geo:T.amount}", "引用成环"], [a, "{field:F}", "这里不能用场"],
         [a, "1 / 0", "除数不能为 0"], [c, 0, "除数不能为 0"], [b, -1, "无效"],
         [["geoNodes", 2, "construction", "widths", 1], 0, "无效"], [["inputs", "B", "range", 2], 0, "无效"],
