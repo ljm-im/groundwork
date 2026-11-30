@@ -137,5 +137,5 @@ export function serializeDesign(d: Design | null) {
             }
         }
         return value;
-    }, 2);
+    });
 }

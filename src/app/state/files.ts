@@ -131,7 +131,7 @@ export class DesignFiles {
             const history = new History(project.design);
             if (source.recovered === "dirty") history.saved = "";
             const original = source.original !== undefined && typeof design === "string" &&
-                serializeDesign(project.design) === JSON.stringify(JSON.parse(design), null, 2) ? source.original : null;
+                serializeDesign(project.design) === JSON.stringify(JSON.parse(design)) ? source.original : null;
             this.writes.reset();
             this.handle = source.handle ?? null;
             this.writable = source.writable ?? false;

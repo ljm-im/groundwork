@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { serializeDesign } from "../../src/core/design/model.ts";
+import { parseDesign, serializeDesign } from "../../src/core/design/model.ts";
 import { fixtureSection, addLayer, rect, syntheticDesign } from "../scenarios.ts";
 import { startChromium } from "./chromium.ts";
 import { installPickers } from "./filePickers.ts";
@@ -381,4 +381,44 @@ export function checkFileMenu(url: string) {
         assert.notEqual((await read("round46-file-menu.json")).prompt, "在另存时改动");
         assert.notEqual((await read("round46-file-menu.json")).prompt, "在另存后改动");
     });
+}
+
+export function checkCompactSave(url: string) {
+    const design = parseDesign(syntheticDesign());
+    const source = "\uFEFF" + JSON.stringify(JSON.parse(serializeDesign(design)), null, 2).replaceAll("\n", "\r\n") + "\r\n";
+    const name = "A.json", prompt = "A  B\nC";
+    return withCurveMap(url, "round46-compact-save", async ({ evaluate, fileAction, key, saved, wait }) => {
+        await evaluate(async ({ name, source }) => {
+            window.probe.openName = name;
+            const file = await (await navigator.storage.getDirectory()).getFileHandle(name, { create: true });
+            const stream = await file.createWritable();
+            await stream.write(source);
+            await stream.close();
+        }, { name, source });
+        const open = async () => {
+            const count = await evaluate(() => window.probe.opens);
+            await fileAction("open");
+            await wait(count => window.probe.opens > count && document.querySelector("#filename")?.textContent === "A.json", count);
+            await saved();
+        };
+        const read = () => evaluate(async name => {
+            const file = await (await navigator.storage.getDirectory()).getFileHandle(name);
+            return new TextDecoder("utf-8", { ignoreBOM: true }).decode(await (await file.getFile()).arrayBuffer());
+        }, name);
+        await open();
+        const writes = await evaluate(() => window.probe.writes);
+        await key("s", 2);
+        await wait(writes => window.probe.writes > writes, writes);
+        await saved();
+        assert.equal(await read(), source);
+        await evaluate(prompt => window.curveMapProbe.editor!.describe({ group: "design" }, prompt), prompt);
+        await saved();
+        await fileAction("save");
+        await saved();
+        const compact = await read();
+        assert.equal(JSON.stringify(JSON.parse(compact)), compact);
+        assert.equal(compact, serializeDesign({ ...design, prompt }));
+        await open();
+        assert.deepEqual(await evaluate(() => window.curveMapProbe.editor!.project.design), parseDesign(compact, true));
+    }, design);
 }

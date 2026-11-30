@@ -17,7 +17,7 @@ import { checkProfilesAndLabels } from "./round41.ts";
 import { checkVisibleSearch } from "./visibleSearch.ts";
 import { createBrowserServer, startChromium } from "./chromium.ts";
 import { installPickers } from "./filePickers.ts";
-import { checkAppearance, checkFileMenu } from "./appearance.ts";
+import { checkAppearance, checkCompactSave, checkFileMenu } from "./appearance.ts";
 import { checkStripSelection } from "./stripSelection.ts";
 import { checkMapSelection } from "./mapSelection.ts";
 import { checkMapIssues } from "./mapIssues.ts";
@@ -46,6 +46,7 @@ test("Editor interactions in Chromium", async t => {
         await t.test("Editor workflows in Chromium", () => checkEditor(url));
         await t.test("Appearance changes in Chromium", () => checkAppearance(url));
         await t.test("Menu bar, file shortcuts and Save As in Chromium", () => checkFileMenu(url));
+        await t.test("An edited design saves as compact JSON in Chromium", () => checkCompactSave(url));
         await t.test("Strip selection in Chromium", () => checkStripSelection(url));
         await t.test("Map selection and dragging in Chromium", () => checkMapSelection(url));
         await t.test("Map and inspector issues in Chromium", () => checkMapIssues(url));
