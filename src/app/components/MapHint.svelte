@@ -44,14 +44,14 @@
     #mode-hint, .hint-measure {
         display: flex;
         align-items: center;
-        gap: var(--space-4);
+        gap: var(--space-3);
         font-size: var(--text-xs);
         color: var(--text-secondary);
     }
     #mode-hint {
         width: max-content;
         max-width: 100%;
-        padding-inline: var(--space-3);
+        padding-inline: var(--space-2);
     }
     #mode-hint[hidden] { display: none; }
     .stacked #mode-hint { position: absolute; right: 0; bottom: calc(100% + var(--space-2)); }

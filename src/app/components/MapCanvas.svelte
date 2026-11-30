@@ -78,11 +78,11 @@
             z-index: 1;
             display: grid;
             grid-template-columns: minmax(0, 1fr) minmax(0, max-content);
-            grid-template-rows: var(--row-h);
+            grid-template-rows: var(--control-h);
             pointer-events: none;
         }
         .map-chip {
-            height: var(--row-h);
+            height: var(--control-h);
             border: 1px solid var(--border-region);
             border-radius: var(--radius-lg);
             background: var(--bg-map-chip);
@@ -91,8 +91,8 @@
         }
         .map-reading { grid-area: 1 / 2; min-width: 0; display: flex; justify-content: flex-end; gap: var(--space-2); }
         .zoom-tools {
-            --zoom-padding: var(--space-1);
-            --zoom-control-size: 24px;
+            --zoom-padding: 3px;
+            --zoom-control-size: 22px;
             display: flex;
             flex: none;
             align-items: center;
@@ -112,9 +112,6 @@
         .zoom-tools #zoom-value .number-box { height: var(--zoom-control-size); font-size: var(--text-sm); }
         .zoom-tools #zoom-value .number-box:not(:focus-within) { border-color: transparent; }
         .zoom-tools #zoom-value .number-box:hover:not(:focus-within) { border-color: var(--border); }
-        @container map-column (max-width: 420px) {
-            .zoom-tools #zoom-value { width: 46px; }
-        }
         .zoom-tools #zoom-value .number-error {
             position: absolute; bottom: calc(100% + var(--space-2)); right: 0; width: max-content; pointer-events: none;
             padding: var(--space-1) var(--space-2); border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--bg-panel);
@@ -141,9 +138,9 @@
         .drawing-actions { display: flex; gap: var(--space-1); margin-inline-start: auto; }
         #position {
             min-width: 0;
-            padding-inline: var(--space-3);
+            padding-inline: var(--space-2);
             font-size: var(--text-xs);
-            line-height: calc(var(--row-h) - 2px);
+            line-height: calc(var(--control-h) - 2px);
             color: var(--text-secondary);
             overflow: hidden;
             text-overflow: ellipsis;
