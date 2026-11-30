@@ -126,7 +126,7 @@ export function checkPointReferences(url: string) {
         assert.equal(await text("#remove-heading"), "无法删除“节点 3”");
         assert.match(await text("#remove-dialog"), /山\.山峰 1\.位置/);
         await click("#remove-dialog [value=cancel]");
-        await click("[data-property-tab=function]");
+        await click("[data-property-tab=function]"); await paint();
         assert.equal((await frame()).selectionPath?.at(-1)?.kind, "holder");
         await drag(nodeAt, 2);
         const placed = await authored();

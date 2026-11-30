@@ -344,6 +344,7 @@ export class Editor {
         const depth = holder && tab === holderPropertyTab(holder.group) ? 2 : 1;
         const next = current && (holder || this.geometryPage?.fromHolder) ? selectionPrefix(current, depth) : current;
         if (next === current && tab === this.propertyTab) return;
+        if (this.tool !== "select") this.cancelDrawing();
         if (next !== current) this.setSelectionPath(next);
         this.propertyTab = tab;
         this.hoverSelection();
