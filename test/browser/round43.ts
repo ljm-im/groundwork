@@ -72,6 +72,37 @@ export function checkSelectionChangesRefreshHover(url: string) {
     });
 }
 
+export function checkDeepMapMenus(url: string) {
+    const face: Point = [-24, -4];
+    return withCurveMap(url, "round46-deep-map-menus", async ({ click, evaluate, frame, key, tap }) => {
+        await click("[data-tab=layers]");
+        await click("input[data-layer=geoNodes]");
+        const firstGroup = () => evaluate(() => document.querySelector(".context-menu .menu-column .group-name")?.textContent);
+        const assertMenu = async (point: Point, kind: string, group: string, root: string) => {
+            await tap(point, 0, "right");
+            const path = (await frame()).selectionPath;
+            assert.deepEqual([path?.[0].id, path?.at(-1)?.kind], [root, kind]);
+            assert.equal(await firstGroup(), group);
+            await key("Escape");
+        };
+        for (const clicks of [0, 1, 3]) {
+            for (const [point, kind, group] of [
+                [[-37, -13], "vertex", "节点类型"],
+                [[-29, -13], "segment", "线段类型"],
+                [face, "geometry", "闭合曲线"]
+            ] satisfies [Point, string, string][]) {
+                await evaluate(() => window.curveMapProbe.editor!.select(null));
+                for (let i = 0; i < clicks; i++) await tap(face);
+                await assertMenu(point, kind, group, "A");
+            }
+        }
+        await evaluate(() => window.curveMapProbe.editor!.select(null));
+        await assertMenu([-40, 25], "vertex", "节点类型", "M");
+        await evaluate(() => window.curveMapProbe.editor!.select(null));
+        await assertMenu([-35, 25], "segment", "线段类型", "M");
+    });
+}
+
 export function checkSelectionHierarchy(url: string) {
     const design: Design = syntheticDesign(), landform = design.geoNodes[1];
     assert(landform.construction.type === "outline");

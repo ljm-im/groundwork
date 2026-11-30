@@ -43,10 +43,11 @@ type MarkLayout = { text: string; width: number; box: Box } &
 export type LabelPreview = LabelTarget & { offset: Point };
 export type MapHit = { path: SelectionPath; control?: GeoControl; handle?: Handle; pointCurve?: { offset?: Point } };
 type ClickHit = MapHit & { fullPath: SelectionPath; normalPath?: SelectionPath };
+type HitPurpose = "select" | "drag" | "point" | "menu";
 export type CurvePlacement = { id: string; curve: Curve; offset?: Point };
 export type CurveChoice = { key: string; placements: readonly CurvePlacement[] };
 
-const sectionHitRadius = 5, endpointHitRadius = 9;
+const sectionHitRadius = 5, endpointHitRadius = 9, curveHitRadius = 5;
 const textFadeDuration = 150;
 
 function sectionLineHit(points: Section<"resolved">["points"], point: Point, scale: number) {
@@ -61,7 +62,7 @@ function nearBox([x, y]: Point, [left, bottom, right, top]: Box, margin: number)
     return x >= left - margin && x <= right + margin && y >= bottom - margin && y <= top + margin;
 }
 
-function hitCurve(curve: Curve, point: Point, scale: number, tolerance: number, pixels = 5) {
+function hitCurve(curve: Curve, point: Point, scale: number, tolerance: number, pixels = curveHitRadius) {
     tolerance = displayCurveTolerance(tolerance, scale);
     let cached = hitCurves.get(curve);
     if (cached?.tolerance !== tolerance) {
@@ -432,7 +433,25 @@ export class ProjectMap {
             if (hit) return { section: id, s: hit.t * distance(...points) };
         }
     }
-    *objectHits(view: MapView, screen: Point, purpose: "select" | "drag" | "point" = "select"): Generator<MapHit> {
+    *objectHits(view: MapView, screen: Point, purpose: HitPurpose = "select"): Generator<MapHit> {
+        const hits = this.hitsOnMap(view, screen, purpose);
+        if (purpose !== "menu") {
+            yield* hits;
+            return;
+        }
+        const selected = view.selectionPath?.[0], point = this.world(...screen), covered: MapHit[] = [];
+        if (selected) for (let next = hits.next(); !next.done; next = hits.next()) {
+            const hit = next.value, root = hit.path[0];
+            if (root.kind === selected.kind && root.id === selected.id) {
+                yield this.deepestMenuHit(view, point, hit);
+                break;
+            }
+            covered.push(hit);
+        }
+        for (const hit of covered) yield this.deepestMenuHit(view, point, hit);
+        for (const hit of hits) yield this.deepestMenuHit(view, point, hit);
+    }
+    private *hitsOnMap(view: MapView, screen: Point, purpose: HitPurpose): Generator<MapHit> {
         const { authored, curves, project: { terrain, design }, selectionPath } = view, scale = this.scale;
         const p = this.world(...screen), active = selectionLayers(selectionPath), pickingPoint = purpose === "point";
         const linkedSelection = !pickingPoint && active.part && !active.geometry;
@@ -468,13 +487,18 @@ export class ProjectMap {
             if (!pickingPoint && sectionLineHit(section.points, p, scale)) yield { path: [root] };
         }
         const empty = !hasSamples(terrain), tolerance = design.grid.step / 8;
+        const curveHit = (curve: Curve) => {
+            const hit = hitCurve(curve, p, scale, tolerance, purpose === "menu" ? pointHandleHitRadius : curveHitRadius);
+            if (purpose !== "menu" || !hit?.edge || hit.edge.distance * scale <= curveHitRadius || hitCurveVertex(curve, p, scale)) return hit;
+            if (hit.fill) return { ...hit, edge: undefined };
+        };
         const controlHit = pickingPoint || linkedSelection ? undefined : this.curvePartHit(view, p);
         if (!pickingPoint && active.root?.kind === "geometry") {
             const item = geometryAt(design, active.root.id);
             if (controlHit) yield controlHit;
             else if (item) {
                 const path: SelectionPath = [active.root];
-                const hit = "curve" in item ? this.curveBranch(view, path, item.curve, p, -1, tolerance, "curve") :
+                const hit = "curve" in item ? this.curveBranch(view, path, item.curve, p, -1, "curve", curveHit(item.curve)) :
                     hitPointHandle(item.point, p, scale) ? { path } : undefined;
                 if (hit) yield hit;
             }
@@ -486,7 +510,7 @@ export class ProjectMap {
                 if (hitPointHandle(item.point, p, scale)) yield { path };
             }
             else if (!pickingPoint) {
-                const hit = this.curveBranch(view, path, item.curve, p, -1, tolerance, "curve");
+                const hit = this.curveBranch(view, path, item.curve, p, -1, "curve", curveHit(item.curve));
                 if (hit) yield hit;
             }
         }
@@ -517,10 +541,10 @@ export class ProjectMap {
                     if (index >= 0) continue;
                     const holder = holderForTarget(node, { kind: "curve", index });
                     if (!holder || parameter && !matches(holder)) continue;
-                    const hasHit = hitCurve(curve, p, scale, tolerance);
+                    const hasHit = curveHit(curve);
                     if (!hasHit) continue;
                     const path = placementSelection(authored, curves, root, holder);
-                    const hit = this.curveBranch(view, path, curve, p, index, tolerance, "curve", hasHit);
+                    const hit = this.curveBranch(view, path, curve, p, index, "curve", hasHit);
                     if (!hit) continue;
                     parameter ??= hit;
                     if (matches(holder)) selectedHolder = hit;
@@ -535,10 +559,10 @@ export class ProjectMap {
                 for (const [index, curve] of node.construction.outlines.entries()) {
                     const holder = holderLayer("outlines", index);
                     if (!enabled && !canHitBoundary && !matches(holder)) continue;
-                    const hasHit = hitCurve(curve, p, scale, tolerance);
+                    const hasHit = curveHit(curve);
                     if (!hasHit || !hasHit.fill && !canHitBoundary) continue;
                     const path = placementSelection(authored, curves, root, holder);
-                    const hit = this.curveBranch(view, path, curve, p, index, tolerance, "outline", hasHit);
+                    const hit = this.curveBranch(view, path, curve, p, index, "outline", hasHit);
                     if (!hit) continue;
                     if (matches(holder) && (purpose === "drag" || hasHit.edge || !parameter)) selectedHolder = hit;
                     if (hasHit.fill) {
@@ -558,6 +582,30 @@ export class ProjectMap {
             if (hit) yield hit;
             else if (enabled && hitFaceOutlines(shape, p)) yield { path: [root] };
         }
+    }
+    private deepestMenuHit(view: MapView, point: Point, hit: MapHit): MapHit {
+        const root = hit.path[0], { design } = view.project;
+        if (hit.pointCurve || hit.control?.role === "parameter") return hit;
+        const owner = root.kind === "geoNode" ? design.geoNodes.find(node => node.id === root.id) :
+            root.kind === "geometry" ? geometryAt(design, root.id) : undefined;
+        if (!owner || "point" in owner) return hit;
+        let best = hit, priority = hitsCurveControl(hit) ? 0 : 1;
+        let gap = priority === 0 ? distance(point, hit.control!.point) : Infinity;
+        for (const [index, curve] of pathEntries(owner)) {
+            const vertex = hitCurveVertex(curve, point, this.scale), rank = vertex ? 0 : 1;
+            if (rank > priority) continue;
+            const control = vertex ? { ...vertex, path: index } :
+                segmentControl(curve, index, hitCurve(curve, point, this.scale, design.grid.step / 8)?.edge);
+            if (!control) continue;
+            const distanceToPart = distance(point, control.point);
+            if (rank === priority && distanceToPart > gap) continue;
+            const holder = "curve" in owner ? undefined : holderForTarget(owner, { kind: index >= 0 ? "outline" : "curve", index });
+            const path = placementSelection(view.authored, view.curves, root, holder);
+            best = { path: withCurvePart(path, curve, control), control };
+            priority = rank;
+            gap = distanceToPart;
+        }
+        return best;
     }
     curvePartHit(view: MapView, point: Point, includeSegments = false): MapHit | undefined {
         const root = view.selectionPath?.[0];
@@ -587,8 +635,8 @@ export class ProjectMap {
         const path = placementSelection(view.authored, view.curves, root, holder);
         return { path: withCurvePart(path, curve, control), control };
     }
-    private curveBranch(view: MapView, path: SelectionPath, curve: Curve, point: Point, index: number, tolerance: number,
-        role: "outline" | "curve", hit = hitCurve(curve, point, this.scale, tolerance)): MapHit | undefined {
+    private curveBranch(view: MapView, path: SelectionPath, curve: Curve, point: Point, index: number,
+        role: "outline" | "curve", hit: ReturnType<typeof hitCurve>): MapHit | undefined {
         if (!hit) return;
         const part = view.selectionPath && includesSelection(view.selectionPath, path) && segmentControl(curve, index, hit.edge);
         if (part) return { path: withCurvePart(path, curve, part), control: part };

@@ -186,6 +186,10 @@ export function checkOutlineHoleHits(url: string) {
         assert.equal((await frame()).selection?.id, "G");
         assert.equal((await frame()).outline, undefined);
         await tap(point, 0, "right");
+        assert.equal((await frame()).selection?.id, "G");
+        await key("Escape");
+        await evaluate(() => window.curveMapProbe.editor!.select(null));
+        await tap(point, 0, "right");
         assert.equal((await frame()).selection?.id, "T");
         assert.equal((await frame()).selectionPath?.at(-1)?.kind, "geometry");
         assert.equal(await text(".context-menu [data-option=delete-outline]"), "删除轮廓");

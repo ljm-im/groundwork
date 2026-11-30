@@ -113,7 +113,7 @@ export function attachController(editor: session.Editor, canvas: HTMLCanvasEleme
         if (!editor.project || !editor.mapCurrent || editor.busy || editor.geoDraft) return;
         editor.menu = null;
         const view = editor.mapView!, screen = localPoint(ev);
-        const hit = map.objectHits(view, screen).next().value;
+        const hit = map.objectHits(view, screen, "menu").next().value;
         if (hit && (hit.path[0].kind === "mark" || selectionLayers(hit.path).part || !map.issueHits(view, screen).length))
             editor.openMapMenu(hit.path, ev, localCurveControl(hit));
     }, { signal });
