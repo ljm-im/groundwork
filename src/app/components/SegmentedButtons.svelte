@@ -2,7 +2,7 @@
     {#each options as [id, name, icon] (id)}
         <button class:icon-button={!showText} aria-label={name} aria-pressed={value === id} data-tip={tip ?? name}
             disabled={disabled || unavailable.includes(id)} onclick={event => activate(event.currentTarget, id)} onkeydown={move}>
-            <Icon name={icon} />{#if showText}{name}{/if}
+            {#if icon}<Icon name={icon} />{/if}{#if showText}{name}{/if}
         </button>
     {/each}
 </div>
@@ -20,7 +20,7 @@
     import Icon, { type IconName } from "./Icon.svelte";
 
     let { label, options, value, choose, showText = false, disabled = false, unavailable = [], tip }: {
-        label: string; options: readonly (readonly [Id, string, IconName])[]; value: Id; choose: (id: Id) => void | Promise<void>;
+        label: string; options: readonly (readonly [Id, string, IconName?])[]; value: Id; choose: (id: Id) => void | Promise<void>;
         showText?: boolean; disabled?: boolean; unavailable?: readonly Id[]; tip?: string;
     } = $props();
 

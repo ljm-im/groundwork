@@ -4,6 +4,7 @@ import { copyAt, type Address } from "../../core/design/address.ts";
 import { rebuildShape, shapeData, type Region, type RegionShape } from "../../core/design/regions.ts";
 import { createGrid } from "../../core/math/geometry.ts";
 import { type ProjectView } from "../../core/project.ts";
+import { type ImageExport } from "../../core/export/images.ts";
 
 export interface ComputeChannel {
     send(command: Command): void;
@@ -145,8 +146,14 @@ export class TerrainClient {
         if (reply?.kind === "reading") return reply.value;
     }
 
-    async export(source: number, design: Design) {
-        const reply = await this.request({ kind: "export", source, design });
+    async fieldRange(source: number, field: string) {
+        const reply = await this.request({ kind: "fieldRange", source, field });
+        if (reply?.kind !== "fieldRange") throw Error("缺少场的值域");
+        return reply.range;
+    }
+
+    async export(source: number, design: Design, image?: ImageExport) {
+        const reply = await this.request(image ? { kind: "image", source, design, image } : { kind: "export", source, design });
         if (reply?.kind !== "export") throw Error("缺少导出结果");
         return reply.bytes;
     }
@@ -197,8 +204,12 @@ export class ProjectModel {
         return { design: this.resolved, terrain: this.terrain, issues: this.issues };
     }
 
-    export() {
-        return this.client.export(this.id, this.design);
+    fieldRange(field: string) {
+        return this.client.fieldRange(this.id, field);
+    }
+
+    export(image?: ImageExport) {
+        return this.client.export(this.id, this.design, image);
     }
 
     viewBelow(id: string) {

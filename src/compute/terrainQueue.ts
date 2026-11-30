@@ -1,7 +1,8 @@
 import { type Command, type Reply, type Request, TerrainSender, failure, transfers } from "./messages.ts";
 import { parseDesign } from "../core/design/model.ts";
 import { heightId } from "../core/design/defaults.ts";
-import { exportProject } from "../core/export.ts";
+import { exportProject, exportProjectImage } from "../core/export.ts";
+import { fieldRange } from "../core/design/results.ts";
 import { resolveDesign } from "../core/design/parameters.ts";
 import { constructionCenter } from "../core/design/regions.ts";
 import { Project } from "../core/project.ts";
@@ -111,12 +112,22 @@ export class TerrainQueue {
             return;
         }
         const current = request.source === this.current?.id ? this.current.project : undefined;
-        if (request.kind === "export") {
+        if (request.kind === "export" || request.kind === "image" || request.kind === "fieldRange") {
             if (!current) return this.send({ kind: "dropped", id });
             const { terrain, resolved, issues } = current;
             // Transferred fields can be rebuilt by replaying the cached layers.
             const exportTerrain = terrain.fields[heightId].values.length === terrain.grid.size ? terrain :
                 new Project(current.design, this.cache.fork(), resolved, pool).terrain;
+            if (request.kind === "fieldRange") {
+                const samples = Object.hasOwn(exportTerrain.fields, request.field) ? exportTerrain.fields[request.field] : undefined;
+                this.send({ kind: "fieldRange", id, range: fieldRange(samples) ?? [0, 0] });
+                return;
+            }
+            if (request.kind === "image") {
+                const bytes = await exportProjectImage(exportTerrain, request.design.fields, request.image);
+                this.send({ kind: "export", id, bytes }, [bytes.buffer]);
+                return;
+            }
             // Description edits live in the editor and do not require terrain generation.
             const bytes = await exportProject({ design: request.design, resolved, issues, terrain: exportTerrain }, this.commit);
             this.send({ kind: "export", id, bytes }, [bytes.buffer]);

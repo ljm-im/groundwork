@@ -35,7 +35,7 @@ import { checkMapParameterOverlays, checkOutlineHoleHits, checkSingleOutlineAndB
 import { checkCurveZoom, checkSharedCurves } from "./round37Curves.ts";
 import { checkCoarsePreview } from "./coarsePreview.ts";
 import { checkWorkerTerrain } from "./workerTerrain.ts";
-import { checkUnsharedExport, checkWorkerExport } from "./workerExport.ts";
+import { checkImageExport, checkUnsharedExport, checkWorkerExport } from "./workerExport.ts";
 
 test("Editor interactions in Chromium", async t => {
     const server = await createBrowserServer();
@@ -61,6 +61,7 @@ test("Editor interactions in Chromium", async t => {
         await t.test("Terrain worker, viewport and sampled expressions in Chromium", () => checkWorkerTerrain(url));
         const commit: string = JSON.parse(server.config.define!.__GROUNDWORK_COMMIT__);
         await t.test("Terrain export with shared memory in Chromium", () => checkWorkerExport(url, commit, true));
+        await t.test("Grayscale and relief image export in Chromium", () => checkImageExport(url));
         await t.test("Curve handles and camera zoom in Chromium", () => checkCurveZoom(url));
         await t.test("Shared curves and endpoint drawing in Chromium", () => checkSharedCurves(url));
         await t.test("Same-object and shape-only curve references in Chromium", () => checkCurvePlacements(url));

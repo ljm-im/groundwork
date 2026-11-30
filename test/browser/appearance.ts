@@ -159,7 +159,7 @@ export async function checkAppearance(url: string) {
         await key("ArrowDown");
         await wait(() => document.activeElement?.getAttribute("data-option") === "new");
         assert.deepEqual(await evaluate(() => [...document.querySelectorAll<HTMLButtonElement>(".topbar-menu button:disabled")]
-            .map(item => item.dataset.option)), ["save", "save-as", "export"]);
+            .map(item => item.dataset.option)), ["save", "save-as", "export", "grayscale", "relief"]);
         await key("Escape");
         assert.equal(await evaluate(() => document.activeElement?.id), "menu-file");
         await evaluate(observeDraws);

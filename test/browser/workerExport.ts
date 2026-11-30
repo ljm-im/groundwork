@@ -3,8 +3,8 @@ import { createHash } from "node:crypto";
 import { parseDesign } from "../../src/core/design/model.ts";
 import { exportProject } from "../../src/core/export.ts";
 import { Project } from "../../src/core/project.ts";
-import { decodePreview, readNpy, readProject, readZip } from "../exportFiles.ts";
-import { fixtureMark, syntheticDesign } from "../scenarios.ts";
+import { decodePng, decodePreview, readNpy, readProject, readZip } from "../exportFiles.ts";
+import { addLayer, fixtureMark, rect, syntheticDesign } from "../scenarios.ts";
 import { createBrowserServer } from "./chromium.ts";
 import { withCurveMap } from "./curveMapFixture.ts";
 
@@ -152,6 +152,96 @@ export async function checkWorkerExport(url: string, commit: string, shared: boo
             await idle();
             assert.equal(await evaluate(() => window.probe.suggestions.at(-1)), "project-export.zip");
         }
+    }, design);
+}
+
+declare global {
+    interface Window { releaseImageRange?: () => void }
+}
+
+export function checkImageExport(url: string) {
+    const design = syntheticDesign("ground");
+    design.fields.F = { label: "基质", unit: "%", precision: .25 };
+    design.fields.U = { label: "空场" };
+    design.geoNodes = [
+        addLayer(design, "G", rect(0, 0, 8, 6), { type: "ground", value: .125 }),
+        addLayer(design, "A", rect(0, 0, 3, 6), { type: "ground", value: -.125 }, "F"),
+        addLayer(design, "B", rect(3, 0, 6, 6), { type: "ground", value: .625 }, "F")
+    ];
+    return withCurveMap(url, "round46-image-export", async ({ click, evaluate, fileAction, idle, screenshot, text, wait }) => {
+        const dialog = "#grayscale-export", submit = dialog + " button[type=submit]";
+        await click("[data-tab=layers]");
+        await click("[aria-label=显示的场]");
+        await click(".choices [data-option=F]");
+        await evaluate(() => {
+            const project = window.curveMapProbe.editor!.project, loadRange = project.fieldRange.bind(project);
+            project.fieldRange = field => new Promise((resolve, reject) => {
+                window.releaseImageRange = () => {
+                    project.fieldRange = loadRange;
+                    void loadRange(field).then(resolve, reject);
+                };
+            });
+        });
+        await fileAction("grayscale");
+        await wait(() => window.releaseImageRange);
+        assert(await evaluate(() => [...document.querySelectorAll<HTMLInputElement>("#image-min, #image-max")].every(input => input.disabled)));
+        assert.equal(await text(dialog + " [aria-label=场]"), "基质");
+        await evaluate(() => window.releaseImageRange!());
+        const range = () => evaluate(() => ["#image-min", "#image-max"].map(s => document.querySelector<HTMLInputElement>(s)!.valueAsNumber));
+        const ready = () => wait(() => !document.querySelector<HTMLInputElement>("#image-min")?.disabled);
+        const selectField = async (id: string) => {
+            await click(dialog + " [aria-label=场]");
+            await click(dialog + " .choices [data-option=" + id + "]");
+            await ready();
+        };
+        await ready();
+        assert.deepEqual(await range(), [-.25, .75]);
+        assert(await evaluate(() => document.querySelector("[aria-label='16 位']")?.getAttribute("aria-pressed") === "true" &&
+            document.querySelector("[aria-label=写最低值]")?.getAttribute("aria-pressed") === "true"));
+        assert.deepEqual(await evaluate(() => [...document.querySelectorAll("#grayscale-export input")].map(input =>
+            input.closest(".parameter-row")?.querySelector(".unit")?.textContent)), ["%", "%"]);
+        await selectField("U");
+        assert.deepEqual(await range(), [0, 0]);
+        assert.equal(await text(dialog + " .parameter-error"), "最高值要大于最低值");
+        assert(await evaluate(s => document.querySelector<HTMLButtonElement>(s)!.disabled, submit));
+        await selectField("height");
+        assert.deepEqual(await range(), [.1, .2]);
+        await selectField("F");
+        assert.deepEqual(await range(), [-.25, .75]);
+        await evaluate(() => {
+            const picker = window.showSaveFilePicker!.bind(window);
+            window.showSaveFilePicker = options => {
+                if (document.querySelector("#grayscale-export[open]")) throw Error("The dialog should close before the picker opens");
+                const accept = options.types[0].accept;
+                if (!("image/png" in accept) || !accept["image/png"].includes(".png")) throw Error("Missing PNG file filter");
+                return picker(options);
+            };
+            window.probe.saveName = "A.png";
+        });
+        await screenshot("grayscale-export");
+        await click(dialog + " button[aria-label='8 位']");
+        await click(dialog + " button[aria-label=透明]");
+        await click(submit);
+        await wait(() => document.querySelector("#toast")?.textContent === "已导出“A.png”");
+        await idle();
+        const read = async (name: string) => Uint8Array.from(await evaluate(async name => {
+            const entry = await (await navigator.storage.getDirectory()).getFileHandle(name);
+            return Array.from(new Uint8Array(await (await entry.getFile()).arrayBuffer()));
+        }, name));
+        const gray = decodePng(await read("A.png"));
+        assert.deepEqual([gray.width, gray.height, gray.bitDepth, gray.colorType], [8, 6, 8, 4]);
+        assert.equal(gray.internationalText?.keyword, "groundwork");
+        assert.deepEqual(JSON.parse(gray.internationalText!.value), {
+            format: "groundwork-field-image", version: 1, field: "F", label: "基质", unit: "%", min: -.25, max: .75,
+            bitDepth: 8, undefined: "transparent", origin: [.5, 5.5], step: 1, rowOrder: "north-to-south"
+        });
+        assert.deepEqual([...gray.pixels.subarray(0, 16)], [32, 255, 32, 255, 32, 255, 223, 255, 223, 255, 223, 255, 0, 0, 0, 0]);
+        await evaluate(() => window.probe.saveName = "B.png");
+        await fileAction("relief");
+        await wait(() => document.querySelector("#toast")?.textContent === "已导出“B.png”");
+        const preview = readZip(await exportProject(new Project(parseDesign(design)), "")).get("preview.png")!;
+        assert.deepEqual(decodePreview(await read("B.png")), decodePreview(preview));
+        assert.deepEqual(await evaluate(() => window.probe.suggestions), ["round46-image-export-基质.png", "round46-image-export-晕渲.png"]);
     }, design);
 }
 

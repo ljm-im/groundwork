@@ -73,8 +73,14 @@ export function npy(width: number, height: number, descr: "<f4" | "|u1") {
     return { bytes, dataAt };
 }
 
-export async function png(width: number, height: number, pixels: Uint8ClampedArray) {
-    const stride = width * 4, scanlines = new Uint8Array((stride + 1) * height);
+interface PngOptions { bitDepth?: 8 | 16; colorType?: 0 | 4 | 6; text?: { keyword: string; value: string } }
+
+export async function png(width: number, height: number, pixels: Uint8Array | Uint8ClampedArray,
+    { bitDepth = 8, colorType = 6, text }: PngOptions = {}) {
+    const channels = colorType === 6 ? 4 : colorType === 4 ? 2 : 1;
+    const stride = width * channels * (bitDepth / 8);
+    if (pixels.length !== stride * height) throw Error("PNG 像素数据与尺寸不符");
+    const scanlines = new Uint8Array((stride + 1) * height);
     for (let row = 0; row < height; row++)
         scanlines.set(pixels.subarray(row * stride, (row + 1) * stride), row * (stride + 1) + 1);
     const compressed = new Uint8Array(await new Response(new Blob([scanlines]).stream()
@@ -83,14 +89,25 @@ export async function png(width: number, height: number, pixels: Uint8ClampedArr
     const header = new Uint8Array(13), headerView = new DataView(header.buffer);
     headerView.setUint32(0, width);
     headerView.setUint32(4, height);
-    header[8] = 8;
-    header[9] = 6;
+    header[8] = bitDepth;
+    header[9] = colorType;
 
-    const bytes = new Uint8Array(8 + 3 * 12 + header.length + compressed.length);
+    const chunks: [string, Uint8Array][] = [["IHDR", header]];
+    if (text) {
+        const { keyword, value } = text, utf8 = ascii.encode(value);
+        if (!/^[\x20-\x7e\xa1-\xff]{1,79}$/.test(keyword) || keyword.trim() !== keyword || keyword.includes("  "))
+            throw Error("PNG 文字关键字无效");
+        const data = new Uint8Array(keyword.length + 5 + utf8.length);
+        data.set(Uint8Array.from(keyword, char => char.charCodeAt(0)));
+        data.set(utf8, keyword.length + 5);
+        chunks.push(["iTXt", data]);
+    }
+    chunks.push(["IDAT", compressed], ["IEND", new Uint8Array()]);
+    const bytes = new Uint8Array(chunks.reduce((size, [, data]) => size + 12 + data.length, 8));
     bytes.set([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
     const view = new DataView(bytes.buffer);
     let offset = 8;
-    for (const [type, data] of [["IHDR", header], ["IDAT", compressed], ["IEND", new Uint8Array()]] as const) {
+    for (const [type, data] of chunks) {
         const start = offset + 4, end = start + 4 + data.length;
         view.setUint32(offset, data.length);
         bytes.set(ascii.encode(type), start);

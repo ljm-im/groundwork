@@ -4,6 +4,17 @@ import { type Region } from "./regions.ts";
 
 export interface FieldSamples { values: Float32Array; defined: Uint8Array }
 
+export function fieldRange(samples?: FieldSamples): [number, number] | undefined {
+    if (!samples) return;
+    const { values, defined } = samples;
+    let min = Infinity, max = -Infinity;
+    for (let i = 0; i < values.length; i++) if (defined[i] && Number.isFinite(values[i])) {
+        min = Math.min(min, values[i]);
+        max = Math.max(max, values[i]);
+    }
+    if (min <= max) return [min, max];
+}
+
 export interface Terrain {
     grid: Grid;
     fields: Record<string, FieldSamples>;

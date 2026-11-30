@@ -3,7 +3,6 @@ import { fieldPrecision } from "../../core/design/defaults.ts";
 import { displaySteps, gridStep } from "../../core/design/functionTable.ts";
 import { type GeoDraft } from "../../core/edit/types.ts";
 import { type FieldDeclaration, type Point } from "../../core/design/v5.ts";
-import { type FieldSamples } from "../../core/design/results.ts";
 import { type GridSpec } from "../../core/math/geometry.ts";
 import { type Tool } from "../types.ts";
 
@@ -127,16 +126,7 @@ export function numberPreviewHint(step: number): HintItem[] {
     return [hint("拖动中按 " + spacing + " " + gridStep.unit + " 间距预览", [], true)];
 }
 
-export function readingRange(samples?: FieldSamples): [number, number] | undefined {
-    if (!samples) return;
-    let min = Infinity, max = -Infinity;
-    for (const [i, value] of samples.values.entries()) {
-        if (!samples.defined[i] || !Number.isFinite(value)) continue;
-        min = Math.min(min, value);
-        max = Math.max(max, value);
-    }
-    if (min <= max) return [min, max];
-}
+export { fieldRange as readingRange } from "../../core/design/results.ts";
 
 export function positionReadings(cursor: { point: Point; sample?: number } | undefined, field: FieldDeclaration | undefined,
     grid?: GridSpec, range?: [number, number]) {

@@ -63,10 +63,11 @@ export function readNpy(bytes: Uint8Array) {
     return { dtype, width, height, data, view: viewOf(data) };
 }
 
-export function decodePreview(bytes: Uint8Array) {
+export function decodePng(bytes: Uint8Array) {
     assert.deepEqual([...bytes.subarray(0, 8)], [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
     const view = viewOf(bytes), data: Uint8Array[] = [];
-    let offset = 8, width = 0, height = 0, ended = false;
+    let offset = 8, width = 0, height = 0, bitDepth = 0, colorType = 0, ended = false;
+    let internationalText: { keyword: string; value: string } | undefined;
     while (offset < bytes.length) {
         const length = view.getUint32(offset), type = text.decode(bytes.subarray(offset + 4, offset + 8));
         const end = offset + 8 + length;
@@ -76,7 +77,16 @@ export function decodePreview(bytes: Uint8Array) {
             assert.equal(length, 13);
             width = view.getUint32(offset + 8);
             height = view.getUint32(offset + 12);
-            assert.deepEqual([...bytes.subarray(offset + 16, end)], [8, 6, 0, 0, 0]);
+            bitDepth = bytes[offset + 16];
+            colorType = bytes[offset + 17];
+            assert.deepEqual([...bytes.subarray(offset + 18, end)], [0, 0, 0]);
+            assert([8, 16].includes(bitDepth) && [0, 4, 6].includes(colorType));
+        }
+        else if (type === "iTXt") {
+            const content = bytes.subarray(offset + 8, end), zero = content.indexOf(0);
+            assert(zero > 0 && !internationalText);
+            assert.deepEqual([...content.subarray(zero, zero + 5)], [0, 0, 0, 0, 0]);
+            internationalText = { keyword: text.decode(content.subarray(0, zero)), value: text.decode(content.subarray(zero + 5)) };
         }
         else if (type === "IDAT") {
             assert(width > 0 && height > 0);
@@ -91,7 +101,8 @@ export function decodePreview(bytes: Uint8Array) {
         offset = end + 4;
     }
     assert(ended && data.length);
-    const rows = inflateSync(Buffer.concat(data)), stride = width * 4;
+    const channels = colorType === 6 ? 4 : colorType === 4 ? 2 : 1;
+    const rows = inflateSync(Buffer.concat(data)), stride = width * channels * bitDepth / 8;
     assert.equal(rows.length, (stride + 1) * height);
     const pixels = new Uint8Array(stride * height);
     for (let row = 0; row < height; row++) {
@@ -99,5 +110,11 @@ export function decodePreview(bytes: Uint8Array) {
         assert.equal(rows[at], 0);
         pixels.set(rows.subarray(at + 1, at + 1 + stride), row * stride);
     }
+    return { width, height, bitDepth, colorType, internationalText, pixels };
+}
+
+export function decodePreview(bytes: Uint8Array) {
+    const { width, height, pixels, bitDepth, colorType, internationalText } = decodePng(bytes);
+    assert.deepEqual([bitDepth, colorType, internationalText], [8, 6, undefined]);
     return { width, height, pixels };
 }

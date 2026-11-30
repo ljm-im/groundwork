@@ -33,6 +33,7 @@
             {pointerOpened} {close} groups={menus[open]} {choose} keyboardTarget={retainedInput} preserveFocus={!!retainedInput} focusFirst />
     {/key}
 {/if}
+{#if grayscale}<FieldImageDialog {editor} close={() => grayscale = false} />{/if}
 
 <style>
     .topbar {
@@ -73,6 +74,7 @@
     import { menuDirection } from "../state/popup.ts";
     import { type Appearance } from "../state/theme.ts";
     import * as session from "../state/session.svelte.ts";
+    import FieldImageDialog from "./FieldImageDialog.svelte";
     import Icon from "./Icon.svelte";
     import Menu, { type MenuItem } from "./Menu.svelte";
 
@@ -93,6 +95,7 @@
     let bar = $state<HTMLElement>(null!);
     let open = $state<MenuId | null>(null), openingKey = $state<string>();
     let pointerOpened = $state(false), retainedInput = $state<HTMLElement>();
+    let grayscale = $state(false);
 
     let unavailable = $derived(editor.busy || !editor.files.supported), noProject = $derived(unavailable || !editor.project);
     let undoDisabled = $derived(editor.busy || !editor.canUndo), redoDisabled = $derived(editor.busy || !editor.canRedo);
@@ -103,7 +106,9 @@
             { id: "save", name: "保存", reading: shortcut("S"), disabled: noProject, run: () => editor.files.save() },
             { id: "save-as", name: "另存为…", reading: shortcut("S", true), disabled: noProject, run: () => editor.files.save(true) }
         ] }, { title: "导出", items: [
-            { id: "export", name: "导出包（.zip）…", disabled: noProject, run: () => editor.files.export() }
+            { id: "export", name: "导出包（.zip）…", disabled: noProject, run: () => editor.files.export() },
+            { id: "grayscale", name: "灰度图（.png）…", disabled: noProject, run: () => grayscale = true },
+            { id: "relief", name: "晕渲图（.png）…", disabled: noProject, run: () => editor.files.export({ kind: "relief" }) }
         ] }],
         edit: [{ items: [
             { id: "undo", name: "撤销", reading: shortcut("Z"), disabled: undoDisabled, run: () => editor.navigate(false) },

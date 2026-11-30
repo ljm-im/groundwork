@@ -1,4 +1,4 @@
-import { type Point } from "./design/v5.ts";
+import { type FieldDeclaration, type Point } from "./design/v5.ts";
 import { heightId } from "./design/defaults.ts";
 import { serializeDesign } from "./design/model.ts";
 import { type Issue, type Terrain } from "./design/results.ts";
@@ -6,6 +6,7 @@ import { writeReliefPixels } from "./terrain/relief.ts";
 import { surfaceRules, terrainSurface } from "./terrain/surface.ts";
 import { type Project } from "./project.ts";
 import { npy, png, zip } from "./export/formats.ts";
+import { exportFieldImage, type ImageExport } from "./export/images.ts";
 import { readme } from "./export/readme.ts";
 
 type XYZ = [number, number, number];
@@ -81,6 +82,19 @@ async function sha256(bytes: Uint8Array<ArrayBuffer>) {
 }
 
 type ExportProject = Pick<Project, "design" | "resolved" | "terrain" | "issues">;
+
+export function exportProjectImage(terrain: Terrain, fields: Record<string, FieldDeclaration>, image: ImageExport) {
+    const { grid } = terrain, { width, height, step, size } = grid;
+    if (image.kind === "relief") {
+        const pixels = new Uint8ClampedArray(size * 4);
+        writeReliefPixels(terrain, "light", pixels);
+        return png(width, height, pixels);
+    }
+    const { options } = image, { field } = options;
+    return exportFieldImage({
+        width, height, step, origin: [grid.x(0), grid.y(0)], ...terrain.fields[field], ...fields[field]
+    }, options);
+}
 
 export async function exportProject({ design, resolved, terrain, issues }: ExportProject, commit: string) {
     const { grid } = terrain, { width, height, step } = grid;

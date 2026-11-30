@@ -4,6 +4,7 @@ import { shapeData, type Region, type Segment, type ShapeData } from "../core/de
 import { DesignError, type DesignProblem } from "../core/design/problems.ts";
 import { type Design, type Point, type ResolvedDesign } from "../core/design/v5.ts";
 import { type ProjectView } from "../core/project.ts";
+import { type ImageExport } from "../core/export/images.ts";
 
 export type KnownRegions = [revision: number, contour: boolean][];
 type RegionData = Omit<Region, "shape"> & { shape: ShapeData };
@@ -17,6 +18,8 @@ export type Request =
     { kind: "number" | "coarse"; id: number; source: number; design: Design; resolved: ResolvedDesign; known: KnownRegions } |
     { kind: "below"; id: number; source: number; through: string; known: KnownRegions } |
     { kind: "reading"; id: number; source: number; owner: string; field: string; point?: Point } |
+    { kind: "fieldRange"; id: number; source: number; field: string } |
+    { kind: "image"; id: number; source: number; design: Design; image: ImageExport } |
     { kind: "export"; id: number; source: number; design: Design };
 
 export type Command = Request | { kind: "clearPreviews" } | { kind: "release"; source: number };
@@ -30,6 +33,7 @@ export type Reply =
     { kind: "project"; id: number; project: ProjectData } |
     { kind: "view"; id: number; view: ViewData } |
     { kind: "reading"; id: number; value?: number } |
+    { kind: "fieldRange"; id: number; range: [number, number] } |
     { kind: "export"; id: number; bytes: Uint8Array<ArrayBuffer> };
 
 export function failure(error: unknown): Failure {
