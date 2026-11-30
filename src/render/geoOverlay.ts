@@ -1,7 +1,7 @@
-import { geometryAt, pointGeometryId, translateCurve } from "../core/design/curveReferences.ts";
+import { geometryAt, translateCurve } from "../core/design/curveReferences.ts";
 import { geometrySelectionPath, holderLayer, holderTarget, includesSelection, partControl, selectionLayers, selectionPlacement,
     type HolderLayer, type SelectionPath } from "../core/edit/selection.ts";
-import { type CurvePlacement, type MapView, type ProjectMap } from "./map.ts";
+import { type MapView, type ProjectMap } from "./map.ts";
 import { displayCurveTolerance, geoControls, geometryPath, parameterPoints, pathEntries } from "../core/edit/geoControls.ts";
 import { flattenPath, flattenSegment } from "../core/design/path.ts";
 import { type Curve, type Point, type PlacedGeoNode } from "../core/design/v5.ts";
@@ -145,65 +145,29 @@ function hoveredCurvePlacements(view: MapView) {
         view.referenceCurves ?? [];
 }
 
-type Placement = Pick<CurvePlacement, "id" | "offset">;
-
-function samePlacement(a: Placement, b: Placement) {
-    return a.id === b.id && (a.offset?.[0] ?? 0) === (b.offset?.[0] ?? 0) && (a.offset?.[1] ?? 0) === (b.offset?.[1] ?? 0);
-}
-
-function highlightedPlacements(view: MapView): readonly Placement[] {
-    if (drawingDraft(view)) return [];
-    const references = hoveredCurvePlacements(view);
-    const { root, holder, part } = selectionLayers(view.hoverPath);
-    if (part) return references;
-    if (root?.kind === "geometry") return [...references, root];
-    if (root && holder) {
-        const placement = selectionPlacement(view.authored, view.curves, root, holder);
-        if (placement && (!placement.point || "point" in placement.point)) return [...references, placement];
-    }
-    if (root?.kind === "section" && !holder) {
-        const section = view.authored.sections.find(section => section.id === root.id);
-        if (section) return [...references, ...section.points.filter(point => "point" in point).map(point => ({ id: pointGeometryId(point), offset: point.offset }))];
-    }
-    return references;
-}
-
 function focusedTarget(path: SelectionPath | null | undefined, node: PlacedGeoNode) {
     const { root, holder } = selectionLayers(path);
     return root?.kind === "geoNode" && root.id === node.id && holder ? holderTarget(node, holder) : undefined;
 }
 
 export function drawParameterGeometry(map: ProjectMap, view: MapView, colors: MapColors) {
-    const ctx = map.ctx, scale = map.scale, d = view.project.design, graph = view.curves;
+    const ctx = map.ctx, scale = map.scale, d = view.project.design;
     const tolerance = displayCurveTolerance(d.grid.step / 8, scale);
-    const hiddenPaths = new Map<string, Set<number>>();
-    for (const highlight of highlightedPlacements(view)) for (const holder of graph.curvePlacements(highlight.id)) {
-        if (holder.index >= 0 || !holder.active) continue;
-        const placement = { id: highlight.id, offset: graph.offset(graph.ofHolder(holder)) };
-        if (!samePlacement(placement, highlight)) continue;
-        const { id } = holder.location, paths = hiddenPaths.get(id);
-        if (paths) paths.add(holder.index);
-        else hiddenPaths.set(id, new Set([holder.index]));
-    }
-    const hoverPart = selectionLayers(view.hoverPath).part, drawing = drawingDraft(view);
+    const drawing = drawingDraft(view);
     ctx.save();
     for (const owner of d.geoNodes) {
         const visible = showsParameterGeometry(view, owner), preview = view.dragNodes?.get(owner.id);
         if (!visible && (!preview || owner.disabled)) continue;
         const n = preview?.node ?? owner;
         const selected = !drawing && focusedTarget(view.selectionPath, n);
-        const hovered = !drawing && focusedTarget(view.hoverPath, n);
         for (const [i, curve] of pathEntries(n)) {
-            if (i >= 0 || !visible && !preview?.paths.has(i) || hiddenPaths.get(owner.id)?.has(i) ||
+            if (i >= 0 || !visible && !preview?.paths.has(i) ||
                 selected && selected.kind === "curve" && selected.index === i) continue;
-            const edges = flattenPath(curve, tolerance);
-            const hoveredSegment = hovered && hovered.kind === "curve" && hovered.index === i && hoverPart?.kind === "segment" && !view.hoverHandle;
-            strokeEdges(map, hoveredSegment ? edges.filter(edge => edge.from !== hoverPart.nodeId) : edges,
-                colors.parameterGeometry, overlay.parameterWidth, true);
+            strokeEdges(map, flattenPath(curve, tolerance), colors.parameterGeometry, overlay.parameterWidth, true);
         }
         if (!visible) continue;
         for (const [i, point] of parameterPoints(n)) {
-            if (selected && selected.kind === "parameter" && selected.index === i || hovered && hovered.kind === "parameter" && hovered.index === i) continue;
+            if (selected && selected.kind === "parameter" && selected.index === i) continue;
             drawHandle(ctx, colors, ...map.screen(point));
         }
         if (n.function.type === "coast" && owner.function.type === "coast" && owner.function.harbor.radius > 0) {
@@ -333,12 +297,11 @@ export function drawGeoOverlay(map: ProjectMap, view: MapView, colors: MapColors
     if (!draft) {
         const tolerance = displayCurveTolerance(d.grid.step / 8, scale);
         const { root, geometry, holder } = selectionLayers(active);
-        const hovered = selectionLayers(hover), highlights = highlightedPlacements(view);
+        const hovered = selectionLayers(hover);
         const placement = root && holder ? selectionPlacement(view.authored, view.curves, root, holder) : undefined;
         if (view.layers.geometry) for (const [id, item] of Object.entries(d.geometry)) {
             const selected = id === geometry?.id || root?.kind === "section" && id === placement?.id;
-            if (!item.independent || selected && !placement?.offset?.some(Boolean) ||
-                highlights.some(highlight => samePlacement({ id }, highlight))) continue;
+            if (!item.independent || selected && !placement?.offset?.some(Boolean)) continue;
             if ("point" in item) dot(item.point);
             else strokeEdges(map, flattenPath(item.curve, tolerance), colors.parameterGeometry, overlay.parameterWidth);
         }

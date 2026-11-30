@@ -211,14 +211,14 @@ test("Selection and hover use the same strokes at each map layer", t => {
     }
 
     draw({ hoverPath: shore, layers: { ...base.layers, geoNodes: true } });
-    assert.equal(strokes.filter(s => s.color === colors.parameterGeometry).length, 1, "Only the idle ridge is purple");
+    assert.equal(strokes.filter(s => s.color === colors.parameterGeometry).length, 2, "Both the ridge and the hovered shore are purple");
     draw({ selectionPath: vertex, hoverPath: outline });
     assert.deepEqual(fills, [.1]);
     assert.deepEqual(highlights(), [[4, [], hoverAlpha], [2, [], 1]]);
 
     const layers = { ...base.layers, geometry: true };
     draw({ hoverPath: [section], layers });
-    assert.equal(dots.length, 5, "Two hovered endpoints and one idle independent point");
+    assert.equal(dots.length, 6, "Two hovered endpoints over two idle independent points");
     draw({ selectionPath: [section, endpoint], layers });
     assert.equal(dots.length, 3, "The selected endpoint replaces its idle independent point at the same location");
 

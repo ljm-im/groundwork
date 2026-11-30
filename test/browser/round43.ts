@@ -282,18 +282,21 @@ export function checkHoverStyles(url: string) {
         const verifyPoint = async (p: Point) => {
             const at = pixels(await frame(), p, true);
             const { dots, arcs } = await evaluate(() => ({ dots: window.curveMapProbe.dots, arcs: window.curveMapProbe.arcStrokes }));
-            assert.deepEqual(dots.filter(dot => distance(dot.point, at) < .02).map(dot => dot.color), [bgPanel, accent]);
+            assert.deepEqual(dots.filter(dot => distance(dot.point, at) < .02).map(dot => dot.color), [bgPanel, bgPanel, accent]);
             assert.deepEqual(arcs.filter(arc => distance(arc.point, at) < .02)
-                .map(arc => [arc.color, arc.radius, arc.width, arc.alpha, arc.dash]), [[accent, overlay.handleRadius, overlay.handleOutline, 1, []]]);
+                .map(arc => [arc.color, arc.radius, arc.width, arc.alpha, arc.dash]),
+            Array.from({ length: 2 }, () => [accent, overlay.handleRadius, overlay.handleOutline, 1, []]));
         };
-        const verifyCurve = async (start: Point, width: number) => {
+        const verifyCurve = async (start: Point, width: number, base: "solid" | "dashed" | "outline" = "solid") => {
             const at = pixels(await frame(), start, true);
             const { geometryFills, strokes } = await evaluate(() => {
                 const { geometryFills, strokes } = window.curveMapProbe;
                 return { geometryFills, strokes };
             });
             const traces = strokes.filter(stroke => distance(stroke.points[0], at) < .02);
-            assert.deepEqual(traces.map(trace => [trace.color, trace.width, trace.alpha, trace.dash]), [[accent, width, alpha, []]]);
+            const expected = base === "outline" ? [] :
+                [[mapColors.light.parameterGeometry, overlay.parameterWidth, 1, base === "dashed" ? [...overlay.dash] : []]];
+            assert.deepEqual(traces.map(trace => [trace.color, trace.width, trace.alpha, trace.dash]), [...expected, [accent, width, alpha, []]]);
             assert.deepEqual(geometryFills, []);
         };
         const landform = async (id: string, tab: string) => {
@@ -342,13 +345,13 @@ export function checkHoverStyles(url: string) {
         await click(ridgeRow + " .subitem-toggle");
         await moveTo(ridgeRow + " .geometry-box");
         assert.equal((await frame()).hoverPath?.at(-1)?.kind, "geometry");
-        await verifyCurve(ridge.nodes[0].p, 2);
+        await verifyCurve(ridge.nodes[0].p, 2, "dashed");
         await capture("open-ridge", [-17, -2], 236, 115);
 
         await landform("T", "region");
         await moveTo(outlineRow + " .geometry-box");
         assert.equal((await frame()).hoverPath?.at(-1)?.kind, "geometry");
-        await verifyCurve(outline.nodes[0].p, 4);
+        await verifyCurve(outline.nodes[0].p, 4, "outline");
 
         await click(outlineRow + " .geometry-reference");
         await moveTo(referenceOption("freeClosed"));
@@ -363,7 +366,7 @@ export function checkHoverStyles(url: string) {
         await landform("M", "region");
         await click(outlineRow + " .geometry-reference");
         await moveTo(referenceOption(outlineId));
-        await verifyCurve(outline.nodes[0].p, 4);
+        await verifyCurve(outline.nodes[0].p, 4, "outline");
         await capture("closed-outline", inside, 208, 168);
         await key("Escape");
     }, design);
@@ -464,7 +467,8 @@ export function checkBranchHoverPause(url: string) {
         const start = pixels(await frame(), ridge.nodes[0].p, true);
         const strokes = (await evaluate(() => window.curveMapProbe.strokes)).filter(s => distance(s.points[0], start) < .02);
         assert.deepEqual(strokes.map(s => [s.width, s.color, s.alpha, s.dash]),
-            [[4, mapColors.light.accent, overlay.segmentHoverOpacity, [...overlay.dash]]]);
+            [[2, mapColors.light.parameterGeometry, 1, [...overlay.dash]],
+                [4, mapColors.light.accent, overlay.segmentHoverOpacity, [...overlay.dash]]]);
         await screenshot("round43-fix6-ridge-hover");
 
         await move(edge); await tap(edge);
