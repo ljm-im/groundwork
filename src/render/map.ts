@@ -109,6 +109,8 @@ export function dragMapHit(hits: Iterable<MapHit>, selection: SelectionPath | nu
     let first: MapHit | undefined;
     for (const hit of hits) {
         first ??= hit;
+        if (hit.handle?.kind === "section" && (hit === first || selection && includesSelection(hit.path, selectionPrefix(selection, 1))))
+            return hit;
         if (!selection) break;
         if (hitsCurveControl(hit) && (hit.pointCurve || includesSelection(hit.path, geometrySelectionPath(selection)))) return hit;
         if (includesSelection(hit.path, selection)) return { ...hit, path: selection };
@@ -160,6 +162,7 @@ export type MapView = Readonly<{
     dragCurve?: ControlPreview["curve"];
     dragControl?: GeoControl;
     dragCommitting?: boolean;
+    dragSection?: Readonly<{ id: string; index?: number }>;
     snapGuides?: readonly SnapGuide[];
     dragMark?: Readonly<{ id: string; point: Point }>;
     dragLabel?: Readonly<LabelPreview>;
@@ -390,7 +393,10 @@ export class ProjectMap {
         const { authored, curves, project: { terrain, design }, selectionPath } = view, scale = this.scale;
         const p = this.world(...screen), active = selectionLayers(selectionPath), pickingPoint = purpose === "point";
         const linkedSelection = !pickingPoint && active.part && !active.geometry;
-        if (linkedSelection) {
+        const linkedSection = linkedSelection && purpose === "drag" && active.root?.kind === "section" &&
+            design.sections.find(section => section.id === active.root?.id);
+        const sectionEnd = linkedSection && linkedSection.points.some(point => distance(point, p) * scale < endpointHitRadius);
+        if (linkedSelection && !sectionEnd) {
             const control = this.curvePartHit(view, p);
             if (control) yield control;
         }
@@ -891,7 +897,8 @@ export class ProjectMap {
             const [x, y] = this.screen(h.point);
             if (x < -12 || y < -12 || x > this.width + 12 || y > this.height + 12) continue;
             const matches = (layers: typeof active) => layers.root?.kind === "section" && layers.root.id === h.id && layers.holder?.index === h.index;
-            const selected = matches(active), hovered = matches(hover);
+            const selected = matches(active) || view.dragSection?.id === h.id && view.dragSection.index === h.index;
+            const hovered = matches(hover);
             const hoverSection = hover.leaf?.kind === "section" && hover.leaf.id === h.id && this.outlineState(view, "section", h.id) === "hovered";
             drawHandle(ctx, colors, x, y, selected ? "selected" : hovered || hoverSection ? "hovered" : "normal");
         }

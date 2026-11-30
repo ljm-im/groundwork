@@ -1,7 +1,6 @@
 import { composingKey } from "./numbers.ts";
 import { commitFocusedInput, isEditableText } from "./pendingInput.ts";
 import { distance } from "../../core/math/geometry.ts";
-import { samePointSource } from "../../core/design/curveReferences.ts";
 import { moveHandle, moveSection, sectionHandlePoint } from "../../core/edit/controls.ts";
 import { commitControl, controlPreview } from "../../core/edit/geoControls.ts";
 import { localPoint as geometryLocalPoint } from "../../core/edit/curveEdits.ts";
@@ -168,7 +167,8 @@ export function attachController(editor: session.Editor, canvas: HTMLCanvasEleme
         if (!editor.mapCurrent) return;
         const view = editor.mapView!, p = map.world(...screen), pointer = down.pointerId;
         const hit = dragMapHit(map.objectHits(view, screen, "drag"), view.selectionPath);
-        const label = !selectionLayers(hit?.path).part && !map.markHits(...screen).next().value && map.hitLabel(...screen);
+        const h = hit?.handle, sectionEnd = h?.kind === "section";
+        const label = !sectionEnd && !selectionLayers(hit?.path).part && !map.markHits(...screen).next().value && map.hitLabel(...screen);
         if (label) {
             const { kind, id, point } = label;
             editor.gesture = { label: { kind, id }, offset: [point[0] - p[0], point[1] - p[1]], screen, pointer };
@@ -177,15 +177,20 @@ export function attachController(editor: session.Editor, canvas: HTMLCanvasEleme
         if (!hit) return;
         const { root, leaf, part } = selectionLayers(hit.path);
         if (!root || !leaf) return;
-        if (!part || !hitsCurveControl(hit)) editor.selectPath(hit.path);
-        const { design, resolved } = editor.project, { handle: h } = hit;
+        if (sectionEnd) {
+            const selected = view.selectionPath?.[0];
+            if (selected?.kind !== "section" || selected.id !== root.id) editor.selectPath([root]);
+        }
+        else if (!part || !hitsCurveControl(hit)) editor.selectPath(hit.path);
+        const { design, resolved } = editor.project;
         if (leaf.kind === "section") {
             const section = resolved.sections.find(s => s.id === root.id)!;
             editor.gesture = { section, screen, pointer };
         }
         else if (h) {
             const mark = root.kind === "mark" ? design.marks.find(m => m.id === root.id) : undefined;
-            const at = mark ? map.markCoordinate(screen, mark.follow) : p, movePoint = leaf.kind === "geometry" || part?.kind === "vertex";
+            const at = mark ? map.markCoordinate(screen, mark.follow) : p;
+            const movePoint = !sectionEnd && (leaf.kind === "geometry" || part?.kind === "vertex");
             const pointPreview = movePoint ? controlPreview(design, resolved, editor.curves, root,
                 { role: "parameter", path: h.index ?? 0, index: h.index ?? 0, point: h.point }, false) : undefined;
             editor.gesture = { handle: h, offset: [h.point[0] - at[0], h.point[1] - at[1]], movePoint, pointPreview,
@@ -361,14 +366,12 @@ export function attachController(editor: session.Editor, canvas: HTMLCanvasEleme
         }
         const section = editor.project.resolved.sections.find(s => s.id === h.id)!, index = h.index!;
         const result = editor.gesture.snap?.(target, ev);
-        const [a, b] = d.sections.find(s => s.id === h.id)!.points;
-        const point = sectionHandlePoint(section, index, result?.point ?? target, ev.shiftKey && !ev.ctrlKey || !!result?.snapped,
-            editor.gesture.movePoint && samePointSource(a, b));
+        const point = sectionHandlePoint(section, index, result?.point ?? target, ev.shiftKey && !ev.ctrlKey || !!result?.snapped);
         editor.snapGuides = point ? result?.guides : undefined;
         if (point) {
             const points = [...section.points] as typeof section.points;
             points[index] = point;
-            editor.dragSection = { id: h.id, points };
+            editor.dragSection = { id: h.id, points, index };
             editor.dragPreview = editor.gesture.pointPreview?.(point);
         }
     }

@@ -191,7 +191,7 @@ export class Editor {
     dragCommitting = $state(false);
     dragMark = $state.raw<{ id: string; point: Point }>();
     dragLabel = $state.raw<LabelPreview>();
-    dragSection = $state.raw<{ id: string; points: Section<"resolved">["points"] }>();
+    dragSection = $state.raw<{ id: string; points: Section<"resolved">["points"]; index?: number }>();
     private issueStart = $state<number>();
     viewport = $state<string | null>(null);
     menu = $state.raw<(ReturnType<typeof contextMenuPoint> & { map?: boolean; control?: GeoControl; issue?: Issue }) | null>(null);
@@ -268,6 +268,7 @@ export class Editor {
             dragNode: this.dragNode, dragGeometry: this.dragGeometry, dragNodes: this.dragPreview?.nodes, dragCurve: this.dragPreview?.curve,
             dragControl: this.dragCommitting ? undefined : this.dragPreview?.control,
             snapGuides: this.snapGuides, dragCommitting: this.dragCommitting, dragMark: this.dragMark, dragLabel: this.dragLabel,
+            dragSection: this.dragSection,
             displayField: this.displayField,
             layers: { ...this.layers }, grid: { ...this.displayGrid }, referencedGeo: this.hoverRefs,
             selectedIssues: this.selectedIssues, issueStart: this.issueStart, referenceCurves: this.referenceCurves, referencePoints: this.referencePoints,
