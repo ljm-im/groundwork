@@ -201,9 +201,9 @@ test("Every function parameter defines its display metadata and keeps its numeri
     assert.equal(parameterUnit(rate, "kg"), "kg/m");
     assert.equal(parameterUnit(rate), "/m");
     assert.equal(parameterStep(rate), .01);
-    assert.equal(parameterStep(rate, { label: "A", precision: .02 }), .002);
-    assert.equal(parameterStep(rate, { label: "A", precision: .7 }), .07);
-    assert.equal(parameterStep(functionTable.flat.parameters[0], { label: "A", precision: .01 }), .01);
+    assert.equal(parameterStep(rate, { precision: .02 }), .002);
+    assert.equal(parameterStep(rate, { precision: .7 }), .07);
+    assert.equal(parameterStep(functionTable.flat.parameters[0], { precision: .01 }), .01);
     for (const v of [.06, .002, .333]) assert.equal(displayValue(v, .1), String(v));
     assert.equal(displayValue("{input:A} * 0.333", .1), "{input:A} × 0.333");
 });
@@ -218,8 +218,8 @@ test("Input steps advance among positive powers of ten times one, two, or five",
 
 test("Numeric drafts and committed edits agree on resolution and error wording", () => {
     const source = syntheticDesign();
-    source.inputs.B = { value: 2, range: [-1, 6, 1] };
-    source.inputs.C = { value: 4, range: [-1, 6, 1] };
+    source.inputs.B = { label: "B", value: 2, range: [-1, 6, 1] };
+    source.inputs.C = { label: "C", value: 4, range: [-1, 6, 1] };
     source.fields.F = { label: "F" };
     source.geoNodes.push(addLayer(source, "S", { type: "strip", of: ["T"], widths: [0, 1] }, { type: "batter", grade: "{input:B}" }));
     source.geoNodes.push(addLayer(source, "U", rect(-1, -1, 2, 2), {

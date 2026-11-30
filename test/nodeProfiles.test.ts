@@ -25,7 +25,7 @@ test("Each curve quantity interpolates from its own stops and an override keeps 
         { p: [4, 0], h: 12, slope: 4 }
     ]);
     n.function = { type: "mountain", ridges: [fixtureCurve(d, { curve }, ["h", "slope"])], valleys: [], peaks: [] };
-    d.inputs.reader = { value: "{" + key + ".h.node-1}", range: defaultInputRange("reader") };
+    d.inputs.reader = { label: "reader", value: "{" + key + ".h.node-1}", range: defaultInputRange("reader") };
     const h = key + ".h.node-1", slope = key + ".slope.node-2";
     const graph = expressionGraph(d), f = resolveDesign(parseDesign(d)).geoNodes[1].function;
     assert(f.type === "mountain");
@@ -153,7 +153,7 @@ test("Visibility switches block readers while dormant values and newly authored 
     await import("../configs/register-svelte.ts");
     const { Editor } = await import("../src/app/state/session.svelte.ts");
     const d: Design = syntheticDesign();
-    const n = d.geoNodes[1], input = (value: Expression) => ({ value, range: defaultInputRange("reader") });
+    const n = d.geoNodes[1], input = (value: Expression) => ({ label: "reader", value, range: defaultInputRange("reader") });
     d.marks.push(fixtureMark(d, { id: "R", kind: "scale", label: "A", point: [5, 5], follow: "map", length: 17 }));
     d.inputs.reader = input("{mark:R.length}");
     const editor = new Editor(testTerrainClient());

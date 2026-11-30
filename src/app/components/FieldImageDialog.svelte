@@ -31,8 +31,9 @@
 </style>
 
 <script lang="ts">
+    import { declarationName } from "../state/declarations.ts";
     import { onMount, untrack } from "svelte";
-    import { declarationEntries, fieldPrecision, heightId, isBuiltin } from "../../core/design/defaults.ts";
+    import { fieldIds, fieldPrecision, fieldSettings, heightId, isBuiltin } from "../../core/design/defaults.ts";
     import { displayReading } from "../../core/design/display.ts";
     import * as session from "../state/session.svelte.ts";
     import { errorText } from "../types.ts";
@@ -47,10 +48,10 @@
     let field = $state(untrack(() => editor.displayField)), depth = $state<"16" | "8">("16");
     let missing = $state<"min" | "transparent">("min"), ready = $state(false), loadError = $state<string>();
     let min = $state<number>(), max = $state<number>();
-    let declaration = $derived(editor.project?.design.fields[field]);
+    let declaration = $derived(editor.project && fieldSettings(editor.project.design.fields, field));
     let unit = $derived(declaration?.unit ?? "");
-    let options = $derived(declarationEntries("field", editor.project?.design.fields ?? {})
-        .map(([id, entry]) => ({ id, name: entry.label, builtin: isBuiltin("field", id) })));
+    let options = $derived(editor.project ? fieldIds(editor.project.design.fields)
+        .map(id => ({ id, name: declarationName(editor.project!.design, "field", id)!, builtin: isBuiltin("field", id) })) : []);
     let problem = $derived(ready && (min === undefined || max === undefined || max <= min) ? "最高值要大于最低值" : loadError);
 
     onMount(() => dialog.showModal());

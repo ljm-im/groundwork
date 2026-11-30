@@ -14,6 +14,7 @@
 </style>
 
 <script lang="ts">
+    import { fieldSettings } from "../../core/design/defaults.ts";
     import * as session from "../state/session.svelte.ts";
     import { type GeoNode } from "../../core/design/v5.ts";
     import { geoParameter, geoParameterName, type Address } from "../../core/design/parameters.ts";
@@ -30,6 +31,6 @@
     let slot = $derived(editor.numberEdits.slots.get(key));
     let spec = $derived(slot?.spec ?? geoParameter(node, path));
     let label = $derived(slot?.spec?.profile ? slot.spec.label : geoParameterName(d, node, path, false) ?? slot?.label ?? "数值");
-    let field = $derived(d.fields[node.field]);
+    let field = $derived(fieldSettings(d.fields, node.field));
     let unit = $derived(spec ? parameterUnit(spec, field?.unit) : "");
 </script>

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { type ClosedCurve, type Construction, type Curve, type Design, type Expression, type GeoFunction, type GeoNode,
     type Held, type Mark, type NodeQuantity, type NodeRecords, type Point, type PointHolder, type ProfileCurve, type ProfileNode,
     type ResolvedDesign, type ScaleMark, type Section, type TextMark } from "../src/core/design/v5.ts";
-import { defaultInputRange, heightId, reserved } from "../src/core/design/defaults.ts";
+import { defaultInputRange, heightId } from "../src/core/design/defaults.ts";
 import { geometryAt } from "../src/core/design/curveReferences.ts";
 import { writeCurveProfile } from "../src/core/design/polyline.ts";
 import { addGeometry, holdPoint } from "../src/core/edit/geoNodes.ts";
@@ -126,8 +126,8 @@ export const erosion = { type: "erosion" as const, droplets: 300, inertia: .2, c
 type SampleDesign = Omit<Design, "inputs"> & Pick<ResolvedDesign, "inputs">;
 export function syntheticDesign(layers: "default" | "ground" | "empty" = "default"): SampleDesign {
     const d: SampleDesign = {
-        version: 5, grid: { step: 1 }, fields: structuredClone(reserved.field), geometry: {},
-        inputs: { seed: { label: "种子", value: 31, range: defaultInputRange("seed") }, A: { value: 7, range: [1, 14, 1] } },
+        version: 5, grid: { step: 1 }, fields: {}, geometry: {},
+        inputs: { seed: { value: 31, range: defaultInputRange("seed") }, A: { label: "A", value: 7, range: [1, 14, 1] } },
         geoNodes: [], sections: [], marks: []
     };
     if (layers !== "empty") d.geoNodes.push(addLayer(d, "G", rect(-48, -48, 48, 48), { type: "ground", value: 4 }));

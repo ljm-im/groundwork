@@ -1,5 +1,5 @@
 import { type ClosedCurve, type GeoNode, type Point, type ResolvedDesign, type ResolvedGeoNode, type Design, type NodeQuantity, type ProfileCurve, type NodeRecords, type PointHolder } from "./v5.ts";
-import { defaultFieldPrecision, isBuiltin, reserved, seedId, heightId } from "./defaults.ts";
+import { fieldSettings, heightId, seedId } from "./defaults.ts";
 import { canWrite, expandKeys, functionParameters, functionTable, numericValid } from "./functionTable.ts";
 import { readAt, type Address } from "./address.ts";
 import { check, DesignError, type DesignProblem, type Location } from "./problems.ts";
@@ -170,23 +170,20 @@ export function validateGeo(d: ResolvedDesign, allowBrokenReferences = false) {
     for (const [id, v] of Object.entries(d.inputs)) {
         const at = (path: Address) => ({ kind: "input" as const, id, path }), r = v?.range;
         check(id && Number.isFinite(v?.value), "无效", at(["value"]));
-        check(v.label === undefined || typeof v.label === "string", "无效", at(["label"]));
+        if (id === seedId) {
+            for (const key of Object.keys(v))
+                check(key === "value" || key === "range", "无效", at([key]));
+        }
+        else check(typeof v.label === "string", "无效", at(["label"]));
         check(validInputRange(r), "无效", at(["range"]));
-        if (isBuiltin("input", id)) check(v.label === reserved.input[seedId].label, "必须是“" + reserved.input[seedId].label + "”", at(["label"]));
     }
     for (const [id, field] of Object.entries(d.fields)) {
         const at = (path: Address) => ({ kind: "field" as const, id, path });
-        check(id && record(field), "无效", at([]));
+        check(id && id !== heightId && record(field), "无效", at([]));
         check(typeof field.label === "string", "无效", at(["label"]));
         check(field.unit === undefined || typeof field.unit === "string", "无效", at(["unit"]));
         const { precision } = field;
         check(validFieldPrecision(precision), "必须是正的有限数", at(["precision"]));
-        if (isBuiltin("field", id)) {
-            const builtin = reserved.field[heightId];
-            check(field.label === builtin.label, "必须是“" + builtin.label + "”", at(["label"]));
-            check(field.unit === builtin.unit, "必须是“" + builtin.unit + "”", at(["unit"]));
-            check(precision === undefined || precision === defaultFieldPrecision, "必须是 " + defaultFieldPrecision, at(["precision"]));
-        }
     }
     const problems: DesignProblem[] = [];
     const upperPaths = new Map<string, ClosedCurve[]>();
@@ -202,7 +199,7 @@ export function validateGeo(d: ResolvedDesign, allowBrokenReferences = false) {
         const fn = (key: Address) => ["function", ...key];
         valid(c && ["outline", "strip"].includes(c.type), ["construction"]);
         valid(typeof n.field === "string" && n.field.length, ["field"]);
-        if (!Object.hasOwn(d.fields, n.field)) missing(["field"], "找不到场“" + n.field + "”");
+        if (!fieldSettings(d.fields, n.field)) missing(["field"], "找不到场“" + n.field + "”");
         valid(canWrite(f.type, n.field), ["field"]);
         valid(!spec.construction || c.type === spec.construction, ["construction", "type"]);
         const ps = functionParameters(f);

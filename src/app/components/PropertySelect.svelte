@@ -4,7 +4,7 @@
             pointerOpened = e.detail > 0; openingKey = undefined; open = !open;
         }} onkeydown={key}>
         {#if icon}<Icon name={icon} builtin={selected?.builtin} />{/if}
-        <span>{selected?.name ?? value}</span>
+        <span>{selected?.name ?? fallback ?? value}</span>
         <Icon name="collapse" />
     </button>
 </FieldRow>
@@ -26,10 +26,10 @@
     import FieldRow from "./FieldRow.svelte";
     import Icon, { type IconName } from "./Icon.svelte";
     import ChoiceList from "./ChoiceList.svelte";
-    let { label, group, icon, value, options, choose, attributes }: {
+    let { label, group, icon, value, options, choose, attributes, fallback }: {
         label: string; group?: string; icon?: IconName; value: string;
         options: { id: string; name: string; builtin?: boolean }[];
-        choose: (v: string) => void; attributes?: Record<string, string>;
+        choose: (v: string) => void; fallback?: string; attributes?: Record<string, string>;
     } = $props();
     let anchor = $state<HTMLButtonElement>(null!), open = $state(false), openingKey = $state<string>();
     let pointerOpened = $state(false);

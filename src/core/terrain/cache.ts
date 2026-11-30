@@ -1,3 +1,4 @@
+import { fieldSettings } from "../design/defaults.ts";
 import { type Design, type ResolvedDesign, type ResolvedGeoNode, type Point } from "../design/v5.ts";
 import { resolveDesign } from "../design/parameters.ts";
 import { fieldExpressions, functionTable } from "../design/functionTable.ts";
@@ -69,7 +70,7 @@ export class TerrainCache {
     }
 
     inputAt(d: ResolvedDesign, terrain: Terrain, owner: string, field: string, p: Point) {
-        if (!Object.hasOwn(d.fields, field)) return;
+        if (!fieldSettings(d.fields, field)) return;
         const { grid } = terrain, samples = emptyField(grid);
         const state = { grid, fields: { [field]: samples } };
         for (const n of d.geoNodes) {

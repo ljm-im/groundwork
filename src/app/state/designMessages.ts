@@ -1,3 +1,4 @@
+import { declarationName } from "./declarations.ts";
 import { geoParameterName, type Address } from "../../core/design/parameters.ts";
 import { curveParameterName } from "../../core/design/curveReferences.ts";
 import { DesignError, quotedLocation, type DesignProblem } from "../../core/design/problems.ts";
@@ -44,7 +45,7 @@ export function designProblemText({ location, message }: DesignProblem, d: Desig
     else if (kind === "geometry") label = d.geometry[id]?.label;
     else if (kind === "section") label = d.sections.find(s => s.id === id)?.label;
     else {
-        label = (kind === "field" ? d.fields[id] : d.inputs[id])?.label;
+        label = declarationName(d, kind, id);
         if (key === "unit") property = "单位";
         if (key === "precision") property = "精度";
         if (key === "range") property = "取值范围";

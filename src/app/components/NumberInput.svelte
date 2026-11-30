@@ -119,6 +119,7 @@
 </style>
 
 <script lang="ts">
+    import { declarationName } from "../state/declarations.ts";
     import { onDestroy, tick, untrack, type Snippet } from "svelte";
     import { SvelteMap } from "svelte/reactivity";
     import * as session from "../state/session.svelte.ts";
@@ -126,7 +127,7 @@
     import { readAt, type Address } from "../../core/design/parameters.ts";
     import { evaluate, sampleValue } from "../../core/design/expression.ts";
     import { parameterStep, parameterUnit } from "../../core/design/functionTable.ts";
-    import { declarationEntries, isBuiltin } from "../../core/design/defaults.ts";
+    import { fieldIds, fieldSettings, inputIds, isBuiltin } from "../../core/design/defaults.ts";
     import { adjustInputStep, adjustNumber, authoredCaret, caretOffsetAt, chipSpans, composingKey, editorSelection, flagOverflow,
         editorText, NumberDrag, numericCaret, numericText, referenceLabel, repeatButton, selectionOffsets, type Range } from "../state/numbers.ts";
     import { displayReading, displayValue } from "../../core/design/display.ts";
@@ -178,19 +179,19 @@
         const leaves = [...slots.values()].filter(s => allowed(s.key) && (kind === "field" || !s.field || typeof editor.numberEdits.get(s.key) === "number"));
         if (parent) return [{ title: leaves.find(s => s.owner + ":" + s.id === parent)?.name ?? "属性",
             items: leaves.filter(s => s.owner + ":" + s.id === parent).map((s): Option => {
-                const declaration = s.location.kind === "geo" ? base.fields[base.geoNodes[s.location.index!].field] : undefined;
+                const declaration = s.location.kind === "geo" ? fieldSettings(base.fields, base.geoNodes[s.location.index!].field) : undefined;
                 const reading = s.output && s.spec ? displayValue(editor.numberEdits.get(s.key) as number,
                     parameterStep(s.spec, declaration), parameterUnit(s.spec, declaration?.unit)) : undefined;
                 return { key: s.key, name: s.label, icon: s.output ? "outputValue" : "property", reading };
             }).filter(filter) }];
-        const items: Option[] = declarationEntries("input", base.inputs).flatMap(([id, input]) => {
+        const items: Option[] = inputIds(base.inputs).flatMap(id => {
             const key = "input:" + id;
-            return allowed(key) ? [{ key, name: input.label ?? id, icon: "inputs", builtin: isBuiltin("input", id) }] : [];
+            return allowed(key) ? [{ key, name: declarationName(base, "input", id)!, icon: "inputs", builtin: isBuiltin("input", id) }] : [];
         });
         const result: Group[] = [{ title: "数值变量", items: items.filter(filter) }];
         if (kind === "field") {
-            const fields = declarationEntries("field", base.fields).map(([id, field]) => ({
-                key: "field:" + id, name: field.label, icon: "field" as const, builtin: isBuiltin("field", id)
+            const fields = fieldIds(base.fields).map(id => ({
+                key: "field:" + id, name: declarationName(base, "field", id)!, icon: "field" as const, builtin: isBuiltin("field", id)
             }));
             result.push({ title: "场", items: fields.filter(filter) });
         }

@@ -155,9 +155,9 @@ export function requireUnused(uses: RemovalUse[]) {
     if (uses.length) throw Error("仍被引用：\n" + uses.map(removalUseName).join("\n"));
 }
 
-export function removeDeclaration(d: Design, kind: "input" | "field" | "geometry", id: string) {
+export function removeDeclaration(d: Design, kind: "input" | "field" | "geometry", id: string, builtinName?: string) {
     const table = kind === "input" ? d.inputs : kind === "field" ? d.fields : d.geometry;
-    if (kind !== "geometry" && isBuiltin(kind, id)) throw Error("“" + table[id].label + "”是内置" + (kind === "field" ? "场" : "数值变量"));
+    if (kind !== "geometry" && isBuiltin(kind, id)) throw Error((builtinName ? "“" + builtinName + "”是" : "") + "内置" + (kind === "field" ? "场" : "数值变量"));
     requireUnused(removalUses(d, kind, id));
     if (kind === "geometry") {
         if (!d.geometry[id].independent) throw Error("只能删除独立的几何对象");

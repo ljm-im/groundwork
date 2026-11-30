@@ -77,6 +77,7 @@
 </style>
 
 <script lang="ts">
+    import { namedField } from "../state/declarations.ts";
     import { onMount } from "svelte";
     import { readLayout, saveLayout } from "../state/layout.ts";
     import { clamp } from "../../core/math/geometry.ts";
@@ -89,7 +90,7 @@
     import Heading from "./Heading.svelte";
 
     let { editor, theme }: { editor: session.Editor; theme: Theme } = $props();
-    let field = $derived(editor.project?.design.fields[editor.displayField]);
+    let field = $derived(namedField(editor.project?.design, editor.displayField));
     let main: HTMLElement;
     let layout = $state(readLayout());
     $effect(() => {

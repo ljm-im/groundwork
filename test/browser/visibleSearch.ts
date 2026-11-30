@@ -12,7 +12,7 @@ export function checkVisibleSearch(url: string) {
     terrace.label = "台块甲";
     terrace.function = { type: "flat", amount: 27 };
     d.inputs["input-key"] = { label: "水位", value: 1, range: defaultInputRange("input-key") };
-    d.inputs["shown-key"] = { value: 1, range: defaultInputRange("shown-key") };
+    d.inputs["shown-key"] = { label: "升高", value: 1, range: defaultInputRange("shown-key") };
     d.fields["field-key"] = { label: "砂率" };
     d.geoNodes.push(
         { ...addLayer(d, "mountain-key", rect(1, 1, 8, 8), { type: "mountain", ridges: [], valleys: [], peaks: [] }), label: "山体乙" },
@@ -45,7 +45,7 @@ export function checkVisibleSearch(url: string) {
         await search("terrain-search", "");
         await click("[data-tab=inputs]");
         for (const [term, selector, present] of [
-            ["水位", "[data-select-input=input-key]", true], ["input-key", "[data-select-input]", false], ["shown-key", "[data-select-input=shown-key]", true],
+            ["水位", "[data-select-input=input-key]", true], ["input-key", "[data-select-input]", false], ["shown-key", "[data-select-input=shown-key]", false], ["升高", "[data-select-input=shown-key]", true],
             ["砂率", "[data-select-field=field-key]", true], ["field-key", "[data-select-field]", false]
         ] as const) {
             await search("variable-search", term);
@@ -69,7 +69,7 @@ export function checkVisibleSearch(url: string) {
             await paint();
         };
         for (const [term, id, present] of [
-            ["水位", "input:input-key", true], ["input-key", "input:input-key", false], ["shown-key", "input:shown-key", true],
+            ["水位", "input:input-key", true], ["input-key", "input:input-key", false], ["shown-key", "input:shown-key", false], ["升高", "input:shown-key", true],
             ["ground-key", "geo:ground-key", false], ["数值", "geo:ground-key", false], ["高度", "field:height", true],
             ["测点", "mark:mark-key", false], ["标尺甲", "mark:scale-key", true], ["scale-key", "mark:scale-key", false], ["底盘", "geo:ground-key", true]
         ] as const) {

@@ -155,6 +155,7 @@
 </style>
 
 <script lang="ts">
+    import { namedField } from "../state/declarations.ts";
     import { onMount } from "svelte";
     import { validateZoom, zoomPercentRange } from "../state/numbers.ts";
     import { type Box } from "../../core/math/geometry.ts";
@@ -174,7 +175,7 @@
     let drawView = $derived(editor.mapView && { view: editor.mapView, theme });
     let hint = $derived(editor.numberPreviewStep === undefined ? drawingHint(editor.tool, editor.geoDraft)
         : numberPreviewHint(editor.numberPreviewStep));
-    let field = $derived(editor.project?.design.fields[editor.displayField]);
+    let field = $derived(namedField(editor.project?.design, editor.displayField));
     let range = $derived(readingRange(editor.mapProject?.terrain.fields[editor.displayField]));
     let readings = $derived(positionReadings(editor.cursor, field, editor.project?.terrain.grid, range));
     let canvas: HTMLCanvasElement;

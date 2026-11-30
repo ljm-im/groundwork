@@ -37,8 +37,8 @@ test("Author inputs form one graph across stacks, array parameters and marks", (
     d.geoNodes.push(addLayer(d, "M", rect(-8, -8, 8, 8), { type: "mountain", valleys: [], peaks: [], ridges: [{
         curve: withNodeSlope(openCurve<Expression>([{ p: [0, 0], h: 2 }, { p: [2, 2], h: "{input:b}" }]), "{input:b}")
     }] }));
-    d.inputs.b = { range: defaultInputRange("b"), value: "{geo:T.value} + 1" };
-    d.inputs.c = { range: defaultInputRange("c"), value: "{geo:M.ridges.0.slope.node-0} + 1" };
+    d.inputs.b = { label: "b", range: defaultInputRange("b"), value: "{geo:T.value} + 1" };
+    d.inputs.c = { label: "c", range: defaultInputRange("c"), value: "{geo:M.ridges.0.slope.node-0} + 1" };
     d.marks.push(fixtureMark(d, { id: "B", label: "B", kind: "scale", follow: "map", point: [1, 2], length: "{input:c} - 1" }));
     const parsed = parseDesign(serializeDesign(d)), before = serializeDesign(parsed), numeric = resolveDesign(parsed);
     assert.equal(numeric.inputs.c.value, 9);
@@ -63,7 +63,7 @@ test("Format and type errors identify the authored slot and cycles name every pa
     assert.throws(() => parseDesign(d), e => e instanceof Error && ["“G.数值”", "“T.增量”", "“A”", "引用成环"].every(v => e.message.includes(v)));
     d.inputs.A.value = 4;
     for (const bad of ["{field:height}", "{geo:G.construction.outlines.0.curve.nodes.0.p.0}", "{building:A.padElevation}", "{edge:E.length}", "{node:a.point.1}", "1 + @"])
-        assert.throws(() => parseDesign({ ...d, inputs: { A: { value: bad } } }), /inputs.A.value/);
+        assert.throws(() => parseDesign({ ...d, inputs: { A: { label: "A", value: bad } } }), /inputs.A.value/);
     b.function = { type: "flat", amount: 1 };
     for (const old of [{ var: "A", offset: 1 }, { field: "height", scale: .5 }]) {
         Object.assign(b.function, { amount: old });
@@ -79,7 +79,7 @@ test("Format and type errors identify the authored slot and cycles name every pa
     assert.throws(() => parseDesign({ ...d, marks: [{ id: "A", label: "A", kind: "text", point: ["{input:A}", 0] }] }), /marks\[0\].point/);
     d.inputs.A.value = " 2.5 ";
     assert.equal(parseDesign(d).inputs.A.value, 2.5);
-    b.id = "T.B"; d.inputs.c = { range: defaultInputRange("c"), value: "{geo:T.B.feather}" }; a.function.value = 0;
+    b.id = "T.B"; d.inputs.c = { label: "c", range: defaultInputRange("c"), value: "{geo:T.B.feather}" }; a.function.value = 0;
     assert.deepEqual(referenceUses(d, "geo", "T"), []);
     assert(referenceUses(d, "geo", "T.B").some(v => v.includes("inputs.c.value")));
 });
@@ -158,7 +158,7 @@ test("Intermediate mountain slopes interpolate and mandatory endpoint slopes are
     const m = fixtureFunction(d, mountain);
     assert(m.type === "mountain" && "curve" in m.ridges[0]);
     d.geoNodes[1].function = m;
-    d.inputs.c = { range: defaultInputRange("c"), value: "{geo:T.floor} + {geo:T.seed} + {geo:T.ridges.0.slope.node-1}" };
+    d.inputs.c = { label: "c", range: defaultInputRange("c"), value: "{geo:T.floor} + {geo:T.seed} + {geo:T.ridges.0.slope.node-1}" };
     assert.equal(resolveDesign(parseDesign(d)).inputs.c.value, -999.25);
     delete m.ridges[0].slope!["node-0"];
     assert.throws(() => parseDesign(d), /首尾节点必须写明坡度/);
@@ -169,7 +169,7 @@ test("Geometry inputs expose concrete defaults without changing authored height 
     n.function = fixtureFunction(d, { type: "slope", kind: "path", lines: [{ curve: openCurve([
         { p: [0, 0], h: 2 }, { p: [2, 0] }, { p: [8, 0], h: 10 }
     ]), ease: true }], center: [0, 0], radius: 5, value: 2, rate: -.2 });
-    d.inputs.b = { range: defaultInputRange("b"), value: "{geo:T.lines.0.h.node-1} + {geo:T.lines.0.h.node-0}" };
+    d.inputs.b = { label: "b", range: defaultInputRange("b"), value: "{geo:T.lines.0.h.node-1} + {geo:T.lines.0.h.node-0}" };
     const g = expressionGraph(d), resolved = resolveDesign(parseDesign(d)), t = resolved.geoNodes[1].function;
     assert(t.type === "slope" && t.kind === "path");
     assert.equal(g.get("geo:T.lines.0.h.node-1"), 3.25);

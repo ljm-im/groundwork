@@ -1,3 +1,4 @@
+import { fieldIds } from "../design/defaults.ts";
 import { type Design, type ResolvedDesign } from "../design/v5.ts";
 import { rasterRegion, shapeLayout } from "../design/regions.ts";
 import { type Terrain, type FieldSamples } from "../design/results.ts";
@@ -19,7 +20,7 @@ export function emptyField(grid: Grid, shared = false): FieldSamples {
 }
 
 export function initialFields(d: ResolvedDesign, grid: Grid, shared = false): FieldState {
-    return { grid, fields: Object.fromEntries(Object.keys(d.fields).map(id => [id, emptyField(grid, shared)])) };
+    return { grid, fields: Object.fromEntries(fieldIds(d.fields).map(id => [id, emptyField(grid, shared)])) };
 }
 
 export function evaluateStack(source: Design) {

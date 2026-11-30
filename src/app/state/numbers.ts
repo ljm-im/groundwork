@@ -1,3 +1,4 @@
+import { declarationName } from "./declarations.ts";
 import { literalPattern, tokens } from "../../core/design/expression.ts";
 import { type Slot } from "../../core/design/parameters.ts";
 import { isBuiltin } from "../../core/design/defaults.ts";
@@ -107,9 +108,9 @@ export function repeatButton(change: () => void) {
 
 export function referenceLabel(key: string, d: Design, slots: Map<string, Slot>) {
     const kind = key.slice(0, key.indexOf(":")), id = key.slice(kind.length + 1);
-    if (kind === "field") return { icon: "field" as const, builtin: isBuiltin("field", id), name: d.fields[id]?.label ?? id };
+    if (kind === "field") return { icon: "field" as const, builtin: isBuiltin("field", id), name: declarationName(d, "field", id) ?? "找不到场“" + id + "”" };
     const s = slots.get(key);
-    if (kind === "input") return { icon: "inputs" as const, builtin: isBuiltin("input", id), name: d.inputs[id]?.label ?? id };
+    if (kind === "input") return { icon: "inputs" as const, builtin: isBuiltin("input", id), name: declarationName(d, "input", id) ?? "找不到数值变量“" + id + "”" };
     return { icon: s?.output ? "outputValue" : "property", builtin: false, name: s?.name ?? id, property: s?.label } as const;
 }
 // A reference chip occupies one caret stop and serializes to its full JSON reference.

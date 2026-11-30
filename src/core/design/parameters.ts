@@ -1,4 +1,5 @@
 import { readAt, writeAt, type Address } from "./address.ts";
+import { fieldSettings, seedId } from "./defaults.ts";
 import { expandKeys, functionParameters, functionTable, markParameters, matchesKey, parameterDefault, stripWidths, type NumericParameter } from "./functionTable.ts";
 import { curveGraph, curveParameterName, nodeQuantityPath, placedPoint, pointHolderSlots, resolvedCurvePath, type HolderSlot } from "./curveReferences.ts";
 import { interpolates, lineProfile, profileMix } from "./polyline.ts";
@@ -51,7 +52,7 @@ export function parameters(d: Design, geoIndex?: number, curves = curveGraph(d),
             value: (output || input === undefined ? fallback : input) as Expression, output, spec, aliases });
     }
     if (geoIndex === undefined)
-        for (const [id, v] of Object.entries(d.inputs)) add({ kind: "input", id, path: ["value"] }, v?.label ?? id, ["inputs", id], [], "当前值", "number", 0);
+        for (const [id, v] of Object.entries(d.inputs)) add({ kind: "input", id, path: ["value"] }, v?.label ?? (id === seedId ? "种子" : ""), ["inputs", id], [], "当前值", "number", 0);
     const nodes: Iterable<[number, GeoNode]> = geoIndex === undefined ? d.geoNodes.entries() : [[geoIndex, d.geoNodes[geoIndex]]];
     for (const [index, n] of nodes) {
         const f = n.function, c = n.construction;
@@ -142,7 +143,7 @@ export function expressionLookup(d: Design, slot: (key: string) => Slot | undefi
     function get(key: string): Value {
         if (key.startsWith("field:")) {
             const id = key.slice("field:".length);
-            if (!Object.hasOwn(d.fields, id)) throw Error("找不到场“" + id + "”");
+            if (!fieldSettings(d.fields, id)) throw Error("找不到场“" + id + "”");
             return fieldValue(id);
         }
         const inputKey = key;

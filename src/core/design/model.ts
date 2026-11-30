@@ -54,7 +54,6 @@ export function parseDesign(text: unknown, allowBrokenReferences = false): Desig
     check(record(d.inputs), "缺少数值变量声明");
     check(record(d.fields), "缺少场声明");
     if (!Object.hasOwn(d.inputs, seedId)) d.inputs[seedId] = structuredClone(reserved.input[seedId]);
-    if (!Object.hasOwn(d.fields, heightId)) d.fields = { ...structuredClone(reserved.field), ...d.fields };
     for (const [id, input] of Object.entries(d.inputs)) {
         check(record(input), "无效", { kind: "input", id, path: [] });
         if (input.range === undefined) input.range = defaultInputRange(id);

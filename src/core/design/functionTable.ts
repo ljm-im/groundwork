@@ -1,6 +1,6 @@
 import { type Address, readAt, writeAt } from "./address.ts";
-import { fieldPrecision, heightId, seedId } from "./defaults.ts";
-import { type Expression, type FieldDeclaration, type GeoFunction } from "./v5.ts";
+import { fieldPrecision, heightId, seedId, type FieldSettings } from "./defaults.ts";
+import { type Expression, type GeoFunction } from "./v5.ts";
 import { shiftDecimal } from "../math/interval.ts";
 
 type Unit = "" | "m" | "m/m" | "%" | "px" | "field" | "field/m";
@@ -159,7 +159,7 @@ export function parameterDefault(spec: NumericParameter, id: string): Expression
     return typeof spec.default === "function" ? spec.default(id) : spec.default;
 }
 
-export function parameterStep(spec: ParameterSpec, field?: FieldDeclaration) {
+export function parameterStep(spec: ParameterSpec, field?: FieldSettings) {
     if (spec.step !== "field") return spec.step;
     const precision = fieldPrecision(field);
     return spec.unit === "field/m" ? Math.max(Number.MIN_VALUE, shiftDecimal(precision, -1)) : precision;

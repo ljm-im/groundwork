@@ -1,3 +1,4 @@
+import { fieldSettings } from "../design/defaults.ts";
 import { type Address } from "../design/address.ts";
 import { curveGraph, geoPointSlots, geometryAt, markPointSlot, pointGeometryId, profileIndex, sectionPointSlot, type CurveSlot } from "../design/curveReferences.ts";
 import { neighbor, pathHandle } from "../design/path.ts";
@@ -131,7 +132,7 @@ export function existsSelection(design: Design, root: Selection) {
         case "section": return design.sections.some(s => s.id === root.id);
         case "mark": return design.marks.some(m => m.id === root.id);
         case "input": return Object.hasOwn(design.inputs, root.id);
-        case "field": return Object.hasOwn(design.fields, root.id);
+        case "field": return !!fieldSettings(design.fields, root.id);
         case "geometry": return Object.hasOwn(design.geometry, root.id);
     }
 }

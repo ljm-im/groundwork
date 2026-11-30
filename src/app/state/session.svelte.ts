@@ -1,3 +1,4 @@
+import { declarationName } from "./declarations.ts";
 import { tick } from "svelte";
 import { type ProjectView } from "../../core/project.ts";
 import { TerrainClient, type ProjectModel } from "./terrainClient.ts";
@@ -9,7 +10,7 @@ import { copyAt, readAt, writeAt, type Address } from "../../core/design/address
 import { readDisplaySettings, saveDisplaySettings } from "./layers.ts";
 import { visibleSectionRange, type GridDisplay, type SectionRange } from "../../core/edit/display.ts";
 import { bounds, distance, type Box } from "../../core/math/geometry.ts";
-import { heightId, isBuiltin } from "../../core/design/defaults.ts";
+import { fieldSettings, heightId, isBuiltin } from "../../core/design/defaults.ts";
 import { defaultFollow, type Curve, type GeoNode, type GeoFunction, type PlacedGeoNode, type CurveNode, type NodeQuantity, type Section, type CurveGeometry, type PointHolder } from "../../core/design/v5.ts";
 import { geoParameter, slotName, type Slot } from "../../core/design/parameters.ts";
 import { numberEdits, type NumberChange } from "../../core/design/numberEdit.ts";
@@ -502,7 +503,7 @@ export class Editor {
             this.issueStart = undefined;
         }
         if (this.viewport && !this.project.design.geoNodes.some(n => n.id === this.viewport)) this.viewport = null;
-        if (!Object.hasOwn(this.project.design.fields, this.displayField)) this.displayField = heightId;
+        if (!fieldSettings(this.project.design.fields, this.displayField)) this.displayField = heightId;
         if (reset) {
             this.sectionRanges = new Map();
             this.clearSectionReading();
@@ -1533,7 +1534,7 @@ export class Editor {
             if (kind === "geometry" && !d.geometry[h.id].independent)
                 return this.blockRemoval(deletionTitle(item.label ?? h.id), [], "只能删除独立的几何对象。");
             return this.edit(d => {
-                removeDeclaration(d, kind, h.id);
+                removeDeclaration(d, kind, h.id, kind === "geometry" ? undefined : declarationName(d, kind, h.id));
                 if (this.selection?.kind === h.kind && this.selection.id === h.id) return null;
             });
         }

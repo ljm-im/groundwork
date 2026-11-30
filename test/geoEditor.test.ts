@@ -322,7 +322,7 @@ test("Curves, handles, tangency and insertion use the editable geometry", () => 
 test("Removing a mountain member keeps references to siblings and reports references to the removed member", () => {
     const d = syntheticDesign(), m = d.geoNodes[1];
     m.function = { type: "mountain", valleys: [], ridges: [], peaks: [2, 4, 6].map(h => ({ at: holdPoint(d, [h, 3]), height: h, radius: 2, scale: 3, noise: 0 })) };
-    d.inputs.B = { range: defaultInputRange("B"), value: 1 };
+    d.inputs.B = { label: "B", range: defaultInputRange("B"), value: 1 };
     const v: Design = d;
     v.inputs.B.value = "{geo:T.peaks.2.height} - {geo:T.peaks.0.radius}";
     const before = serializeDesign(d);
@@ -339,7 +339,7 @@ test("Copying a mountain member preserves its geometry and the targets of existi
         { at: holdPoint(d, [-18, -10]), height: 6, radius: "{geo:T.peaks.1.radius}", scale: 2, noise: 0 },
         { at: holdPoint(d, [-12, -6]), height: 7, radius: 3, scale: 2, noise: 0 }
     ] };
-    d.inputs.B = { range: defaultInputRange("B"), value: 1 };
+    d.inputs.B = { label: "B", range: defaultInputRange("B"), value: 1 };
     const design: Design = d;
     design.inputs.B.value = "{geo:T.peaks.1.height}";
     copyGeometryItem(design, n, ["peaks"], 0);

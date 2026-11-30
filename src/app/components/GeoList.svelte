@@ -45,10 +45,11 @@
 </style>
 
 <script lang="ts">
+    import { declarationName } from "../state/declarations.ts";
     import { onDestroy, onMount } from "svelte";
     import { SvelteMap } from "svelte/reactivity";
     import * as session from "../state/session.svelte.ts";
-    import { heightId } from "../../core/design/defaults.ts";
+    import { fieldSettings, heightId } from "../../core/design/defaults.ts";
     import { functionTable, isBuiltinFunction, parameterDefault, parameterStep } from "../../core/design/functionTable.ts";
     import { geoParameter } from "../../core/design/parameters.ts";
     import { flagOverflow, referenceLabel } from "../state/numbers.ts";
@@ -95,14 +96,14 @@
             name: functionTable[f.type].name,
             amount: f.type === "flat" ? flatAmount(n, f.amount) : undefined,
             along: c.type === "strip" ? "沿 " + c.of.map(id => "“" + (d.geoNodes.find(n => n.id === id)?.label ?? id) + "”").join("、") : undefined,
-            field: n.field !== heightId ? d.fields[n.field]?.label ?? n.field : undefined
+            field: n.field !== heightId ? declarationName(d, "field", n.field) ?? "找不到场“" + n.field + "”" : undefined
         };
     }
     function flatAmount(n: GeoNode, authored: Expression | undefined) {
         const p = geoParameter(n, ["function", "amount"]);
         if (!p || p.type === "geometry") return "";
         const value = authored ?? parameterDefault(p, n.id);
-        return (typeof value === "number" && value < 0 ? "" : "+") + displayValue(value, parameterStep(p, d.fields[n.field]), "", key => {
+        return (typeof value === "number" && value < 0 ? "" : "+") + displayValue(value, parameterStep(p, fieldSettings(d.fields, n.field)), "", key => {
             const item = referenceLabel(key, d, slots);
             return item.name + (item.property ? "." + item.property : "");
         });

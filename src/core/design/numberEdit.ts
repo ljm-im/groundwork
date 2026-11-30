@@ -1,5 +1,5 @@
 import { readAt, type Address } from "./address.ts";
-import { defaultFieldPrecision, isBuiltin } from "./defaults.ts";
+import { isBuiltin } from "./defaults.ts";
 import { gridStep, numericValid } from "./functionTable.ts";
 import { literalPattern } from "./expression.ts";
 import { expressionGraph, expressionLookup, resolveParameterValues, resolvedPaths, slotDependencies, type Slot } from "./parameters.ts";
@@ -23,7 +23,7 @@ function literalChange(design: Design, address: Address, value: Expression): Num
     else if (group === "fields" && property === "precision" && typeof id === "string") {
         const location: Location = { kind: "field", id, path: ["precision"] };
         check(validFieldPrecision(value), "必须是正的有限数", location);
-        if (isBuiltin("field", id)) check(value === defaultFieldPrecision, "必须是 " + defaultFieldPrecision, location);
+        check(!isBuiltin("field", id), "无效", location);
     }
     else check(group === "grid" && id === "step" && numericValid(gridStep, value), "无效", { kind: "project", path: address });
     return { address, value, resolved: [{ address, value }] };

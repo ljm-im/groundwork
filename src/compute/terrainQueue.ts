@@ -1,3 +1,4 @@
+import { declarationName } from "../app/state/declarations.ts";
 import { type Command, type Reply, type Request, TerrainSender, failure, transfers } from "./messages.ts";
 import { parseDesign } from "../core/design/model.ts";
 import { heightId } from "../core/design/defaults.ts";
@@ -124,7 +125,7 @@ export class TerrainQueue {
                 return;
             }
             if (request.kind === "image") {
-                const bytes = await exportProjectImage(exportTerrain, request.design.fields, request.image);
+                const bytes = await exportProjectImage(exportTerrain, request.design.fields, request.image, id => declarationName(request.design, "field", id));
                 this.send({ kind: "export", id, bytes }, [bytes.buffer]);
                 return;
             }

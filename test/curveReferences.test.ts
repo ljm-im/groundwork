@@ -53,7 +53,7 @@ function fixture() {
 
 test("Geometry resolves independently for each holder while same-object references keep the source placement and values", () => {
     const { d, first } = fixture();
-    d.inputs.grade = { value: "{geo:B.ridges.0.slope.p2}", range: defaultInputRange("grade") };
+    d.inputs.grade = { label: "grade", value: "{geo:B.ridges.0.slope.p2}", range: defaultInputRange("grade") };
     const before = structuredClone(d), result = resolveDesign(parseDesign(serializeDesign(d)));
     assert.deepEqual(d, before);
     const base = literalCurve(d, first).nodes.map(n => n.p);
@@ -181,7 +181,7 @@ test("Shared profiles edit independently and synchronize node records without re
     f.ridges.push(second);
     primary.h!.p0 = 15;
     assert.equal(expressionGraph(d).get("geo:T.ridges.1.h.p0"), 10);
-    d.inputs.end = { value: "{geo:T.ridges.0.h.p2} + {geo:T.ridges.1.h.p2}", range: defaultInputRange("end") };
+    d.inputs.end = { label: "end", value: "{geo:T.ridges.0.h.p2} + {geo:T.ridges.1.h.p2}", range: defaultInputRange("end") };
     const added = insertCurveNode(d, t, { role: "segment", path: -1, index: 0, point: [-12, -10.2] })!;
     assert(added);
     const { id } = added, other = geo(d, "C").function;
@@ -192,7 +192,7 @@ test("Shared profiles edit independently and synchronize node records without re
     }
     assert.equal(expressionGraph(d).get("input:end"), 52);
     assert.equal(d.inputs.end.value, "{geo:T.ridges.0.h.p2} + {geo:T.ridges.1.h.p2}");
-    d.inputs.removed = { value: "{geo:B.ridges.0.h." + id + "}", range: defaultInputRange("removed") };
+    d.inputs.removed = { label: "removed", value: "{geo:B.ridges.0.h." + id + "}", range: defaultInputRange("removed") };
     assert.throws(() => removeCurveNode(d, t, vertex(added.p, -1, 1)), /仍被引用.*removed/s);
     delete d.inputs.removed;
     removeCurveNode(d, t, vertex(added.p, -1, 1));
@@ -266,7 +266,7 @@ test("Subitem edits shift holder indices and keep node IDs and quantities", () =
     const other = { ...structuredClone(primary), h: { p0: 10, p2: 20 } };
     t.function.ridges.push(other);
     primary.h!.p0 = "{geo:T.ridges.1.h.p0}";
-    d.inputs.reader = { value: "{geo:T.ridges.1.h.p2}", range: defaultInputRange("reader") };
+    d.inputs.reader = { label: "reader", value: "{geo:T.ridges.1.h.p2}", range: defaultInputRange("reader") };
     copyGeometryItem(d, t, ["ridges"], 0);
     const [a, b, c] = t.function.ridges.map(owned);
     assert.equal(a.curve, b.curve, "Outside holders keep using the same geometry");

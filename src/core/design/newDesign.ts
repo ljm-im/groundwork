@@ -5,7 +5,7 @@ import { defaultFollow, type Design, type Point } from "./v5.ts";
 export function newDesign(screen: Point = [0, 0], point: Point = [0, 0]): Design {
     const min = -32, max = 32;
     const points: Point[] = [[min, min], [max, min], [max, max], [min, max]];
-    const design: Design = { version: 5, grid: { step: gridStep.default as number }, fields: structuredClone(reserved.field), geometry: {},
+    const design: Design = { version: 5, grid: { step: gridStep.default as number }, fields: {}, geometry: {},
         inputs: { ...structuredClone(reserved.input), base: { value: 2, label: "地面标高", range: [0, 20, .5] } },
         geoNodes: [], sections: [], marks: [] };
     const curve = "curve-1", scale = "point-1";

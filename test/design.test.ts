@@ -6,10 +6,11 @@ import { designFixtures, fixtureOptions } from "../configs/read-fixture.ts";
 import { parseDesign, serializeDesign } from "../src/core/design/model.ts";
 import { type Design } from "../src/core/design/v5.ts";
 import { newDesign } from "../src/core/design/newDesign.ts";
-import { fieldPrecision } from "../src/core/design/defaults.ts";
+import { fieldPrecision, fieldSettings } from "../src/core/design/defaults.ts";
 import { isBuiltinFunction } from "../src/core/design/functionTable.ts";
 import { resolveDesign } from "../src/core/design/parameters.ts";
 import { removeDeclaration, holdPoint } from "../src/core/edit/geoNodes.ts";
+import { declarationName } from "../src/app/state/declarations.ts";
 import { DesignError } from "../src/core/design/problems.ts";
 import { generateTerrain } from "../src/core/terrain/terrain.ts";
 import { fixtureMark, fixtureSection, syntheticDesign, rect, addLayer, polygon, literalCurve, fixtureCurve } from "./scenarios.ts";
@@ -52,7 +53,7 @@ test("Geo references report their location and reject invalid field writers", ()
 test("Peak height has its own numeric address and its position is a coordinate", () => {
     const d: Design = syntheticDesign(), n = d.geoNodes[1], at = [-18, -10] satisfies [number, number];
     n.function = { type: "mountain", valleys: [], ridges: [], peaks: [{ at: holdPoint(d, at), height: "{input:A} + 10", radius: 3, scale: 1, noise: 0 }] };
-    d.inputs.B = { value: "{geo:T.peaks.0.height}", range: [0, 30, 1] };
+    d.inputs.B = { label: "B", value: "{geo:T.peaks.0.height}", range: [0, 30, 1] };
     const parsed = parseDesign(serializeDesign(d)), resolved = resolveDesign(parsed);
     const mountain = resolved.geoNodes[1].function;
     assert(mountain.type === "mountain");
@@ -103,7 +104,7 @@ test("Supported owners preserve optional prompts, whitespace and empty prompt om
 test("Expressions reject unsupported reference namespaces", () => {
     const d = syntheticDesign();
     for (const value of ["{var:A}", "{building:A.value}", "{edge:A.value}", "{node:A.value}"])
-        assert.throws(() => parseDesign({ ...d, inputs: { A: { value } } }), /inputs.A.value.*未知的变量/);
+        assert.throws(() => parseDesign({ ...d, inputs: { A: { label: "A", value } } }), /inputs.A.value.*未知的变量/);
 });
 
 test("Labels omit their defaults and marks round-trip with expressions and anchors", () => {
@@ -187,7 +188,7 @@ test("Built-in seed and ranges materialize while zero-radius harbor parameters s
     delete raw.inputs.seed;
     delete raw.inputs.A.range;
     const hydrated = parseDesign(raw), f = hydrated.geoNodes.at(-1)!.function;
-    assert.deepEqual(hydrated.inputs.seed, { label: "种子", value: 1, range: [-10000, 10000, 1] });
+    assert.deepEqual(hydrated.inputs.seed, { value: 1, range: [-10000, 10000, 1] });
     assert.deepEqual(hydrated.inputs.A.range, [-10000, 10000, .1]);
     assert(f.type === "coast");
     assert.deepEqual({ ...f.harbor, center: placedPoint(hydrated, f.harbor.center) }, { center: [5, 4], radius: 0, span: 3 });
@@ -205,9 +206,10 @@ test("Built-in seed and ranges materialize while zero-radius harbor parameters s
     assert.match(serializeDesign(hydrated), /"harbor"/);
     Object.assign(f.harbor, { radius: "{input:A} - 7" });
     assert.match(serializeDesign(hydrated), /"harbor"/);
-    assert.throws(() => removeDeclaration(hydrated, "input", "seed"), /内置输入/);
+    assert.throws(() => removeDeclaration(hydrated, "input", "seed", declarationName(hydrated, "input", "seed")), /“种子”是内置数值变量/);
     assert.throws(() => parseDesign({ ...raw, inputs: { ...raw.inputs, seed: { label: "A", value: 1 } } }), /inputs.seed.label/);
-    assert.throws(() => parseDesign({ ...raw, inputs: { ...raw.inputs, seed: { value: 1 } } }), /inputs.seed.label/);
+    assert.equal(parseDesign({ ...raw, inputs: { ...raw.inputs, seed: { value: 4 } } }).inputs.seed.value, 4);
+    assert.throws(() => parseDesign({ ...raw, inputs: { A: { value: 1 } } }), /inputs.A.label/);
     assert.throws(() => parseDesign({ ...raw, inputs: { A: { range: null, value: 1 } } }), /inputs.A/);
 });
 
@@ -217,17 +219,19 @@ test("Only registered function IDs count as built-in", () => {
     assert(!isBuiltinFunction("constructor"));
 });
 
-test("Built-in height is hydrated and reserved declaration metadata is protected", () => {
+test("Built-in declaration metadata comes from the editor without entering the design", () => {
     const d = syntheticDesign();
     const input = structuredClone(d);
-    delete input.fields.height; Reflect.deleteProperty(input.geoNodes[0], "field");
+    Reflect.deleteProperty(input.geoNodes[0], "field");
     const parsed = parseDesign(input);
-    assert.deepEqual(parsed.fields.height, { label: "高度", unit: "m" });
+    assert(!Object.hasOwn(parsed.fields, "height"));
+    assert(!Object.hasOwn(parsed.inputs.seed, "label"));
+    assert.equal(declarationName(parsed, "input", "seed"), "种子");
+    assert.equal(declarationName(parsed, "field", "height"), "高度");
+    assert.deepEqual(fieldSettings(parsed.fields, "height"), { unit: "m", precision: .1 });
     assert.equal(parsed.geoNodes[0].field, "height");
-    for (const [key, value] of [["label", "A"], ["unit", "s"], ["unit", undefined]] as const) {
-        const fields = { height: { label: "高度", unit: "m", [key]: value } };
-        assert.throws(() => parseDesign({ ...d, fields }), new RegExp("fields.height." + key));
-    }
+    assert.throws(() => parseDesign({ ...d, fields: { height: { label: "高度", unit: "m" } } }), /fields.height/);
+    assert.throws(() => parseDesign({ ...d, fields: { A: { unit: "m" } } }), /fields.A.label/);
     assert.throws(() => removeDeclaration(parsed, "field", "height"), /内置场/);
     assert.throws(() => parseDesign({ ...d, marks: [{ ...fixtureMark(d, { id: "A", label: "A", kind: "text", point: [0, 0], follow: "map" }), follow: "ground" }] }),
         /marks\[0\].follow/);
@@ -243,7 +247,7 @@ test("Field precision defaults to a tenth and only custom overrides are saved", 
     d.fields.A = { label: "A" };
     assert.equal(fieldPrecision(parseDesign(d).fields.A), .1);
     const baseline = serializeDesign(d);
-    d.fields.height.precision = d.fields.A.precision = .1;
+    d.fields.A.precision = .1;
     assert.equal(serializeDesign(parseDesign(d)), baseline);
     d.fields.A.precision = .01;
     const saved = parseDesign(serializeDesign(d));
@@ -252,6 +256,6 @@ test("Field precision defaults to a tenth and only custom overrides are saved", 
         const fields = { ...d.fields, A: { label: "A", precision } };
         assert.throws(() => parseDesign({ ...d, fields }), /fields.A.precision.*正的有限数/);
     }
-    d.fields.height.precision = .01;
-    assert.throws(() => parseDesign(d), /fields.height.precision.*0.1/);
+    assert(!Object.hasOwn(d.fields, "height"));
+    assert(!Object.hasOwn(d.inputs.seed, "label"));
 });

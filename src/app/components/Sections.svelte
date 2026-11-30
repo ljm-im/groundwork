@@ -22,7 +22,7 @@
 
 <script lang="ts">
     import { type Section } from "../../core/design/v5.ts";
-    import { fieldPrecision } from "../../core/design/defaults.ts";
+    import { fieldPrecision, fieldSettings } from "../../core/design/defaults.ts";
     import { type Terrain } from "../../core/design/results.ts";
     import { visibleSectionRange, type SectionRange } from "../../core/edit/display.ts";
     import { clamp } from "../../core/math/geometry.ts";
@@ -31,7 +31,7 @@
     import * as session from "../state/session.svelte.ts";
     import { wheelInput } from "../state/wheel.ts";
     let { editor, theme }: { editor: session.Editor; theme: Theme } = $props();
-    let field = $derived(editor.project?.design.fields[editor.displayField]);
+    let field = $derived(editor.project && fieldSettings(editor.project.design.fields, editor.displayField));
     let precision = $derived(fieldPrecision(field));
 
     interface PlotData {

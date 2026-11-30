@@ -81,7 +81,7 @@
                 <PropertySelect label="函数" group="函数" icon="function" value={f.type}
                     options={allowedFunctions(n).map(id => ({ id, name: functionTable[id].name, builtin: isBuiltinFunction(id) }))}
                     choose={id => editor.switchFunction(n, id as GeoFunction["type"])} />
-                <PropertySelect label="输出到" group="场" icon="field" value={n.field} options={fields}
+                <PropertySelect label="输出到" group="场" icon="field" value={n.field} options={fields} fallback={declarationName(d, "field", n.field) ?? "找不到场“" + n.field + "”"}
                     choose={id => editor.editNode(n.id, v => v.field = id)} />
                 {#if f.type === "slope"}
                     <PropertySelect label="坡面形式" value={f.kind} options={[{ id: "path", name: "沿路径" }, { id: "radial", name: "径向" }]}
@@ -129,11 +129,12 @@
 </PropertyPane>
 
 <script lang="ts">
+    import { declarationName } from "../state/declarations.ts";
     import * as session from "../state/session.svelte.ts";
     import { allowedFunctions } from "../../core/edit/geoNodes.ts";
     import { geometrySlot, memberLabel, profileGroups, profileIndex, type FunctionMember, type ProfileGroup } from "../../core/design/curveReferences.ts";
     import { type ProfileCurve, type GeoFunction, type Strip } from "../../core/design/v5.ts";
-    import { declarationEntries, isBuiltin } from "../../core/design/defaults.ts";
+    import { fieldIds, isBuiltin } from "../../core/design/defaults.ts";
     import { canWrite, functionParameters, functionTable, isBuiltinFunction, smoothIncrement } from "../../core/design/functionTable.ts";
     import { geoAt } from "../state/geoTools.ts";
     import { geoParameter, type Address } from "../../core/design/parameters.ts";
@@ -157,8 +158,8 @@
     let d = $derived(editor.project.design), n = $derived(geoAt(d, editor.selection!.id));
     let resolved = $derived(geoAt(editor.project.resolved, n.id));
     let c = $derived(n.construction), f = $derived(n.function);
-    let fields = $derived(declarationEntries("field", d.fields).filter(([id]) => canWrite(f.type, id))
-        .map(([id, field]) => ({ id, name: field.label, builtin: isBuiltin("field", id) })));
+    let fields = $derived(fieldIds(d.fields).filter(id => canWrite(f.type, id))
+        .map(id => ({ id, name: declarationName(d, "field", id)!, builtin: isBuiltin("field", id) })));
     let specs = $derived(functionParameters(f));
     let mainParameters = $derived(specs.filter(p => !p.advanced && !p.key.includes("*") && (p.type !== "geometry" || p.default !== "empty")));
     let advancedParameters = $derived(specs.filter(p => p.advanced));

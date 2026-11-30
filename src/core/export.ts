@@ -1,5 +1,5 @@
 import { type FieldDeclaration, type Point } from "./design/v5.ts";
-import { heightId } from "./design/defaults.ts";
+import { fieldSettings, heightId } from "./design/defaults.ts";
 import { serializeDesign } from "./design/model.ts";
 import { type Issue, type Terrain } from "./design/results.ts";
 import { writeReliefPixels } from "./terrain/relief.ts";
@@ -83,7 +83,7 @@ async function sha256(bytes: Uint8Array<ArrayBuffer>) {
 
 type ExportProject = Pick<Project, "design" | "resolved" | "terrain" | "issues">;
 
-export function exportProjectImage(terrain: Terrain, fields: Record<string, FieldDeclaration>, image: ImageExport) {
+export function exportProjectImage(terrain: Terrain, fields: Record<string, FieldDeclaration>, image: ImageExport, name: (id: string) => string | undefined) {
     const { grid } = terrain, { width, height, step, size } = grid;
     if (image.kind === "relief") {
         const pixels = new Uint8ClampedArray(size * 4);
@@ -91,8 +91,10 @@ export function exportProjectImage(terrain: Terrain, fields: Record<string, Fiel
         return png(width, height, pixels);
     }
     const { options } = image, { field } = options;
+    const label = name(field), settings = fieldSettings(fields, field);
+    if (label === undefined || !settings) throw Error("找不到场“" + field + "”");
     return exportFieldImage({
-        width, height, step, origin: [grid.x(0), grid.y(0)], ...terrain.fields[field], ...fields[field]
+        width, height, step, origin: [grid.x(0), grid.y(0)], ...terrain.fields[field], label, unit: settings.unit
     }, options);
 }
 

@@ -1,3 +1,4 @@
+import { declarationName } from "./declarations.ts";
 import { flushSync } from "svelte";
 import { History } from "../../core/edit/history.ts";
 import { serializeDesign } from "../../core/design/model.ts";
@@ -225,7 +226,7 @@ export class DesignFiles {
         this.choosingExport = true;
         try {
             const suffix = !image ? "-建模资料.zip" : image.kind === "relief" ? "-晕渲.png" :
-                "-" + e.project.design.fields[image.options.field].label.replace(/[<>:"/\\|?*]/g, "-") + ".png";
+                "-" + (declarationName(e.project.design, "field", image.options.field) ?? "场").replace(/[<>:"/\\|?*]/g, "-") + ".png";
             commitFocusedInput();
             const target = await window.showSaveFilePicker!({ types: image ? pngTypes : zipTypes, suggestedName: baseName + suffix });
             if (e.busy) await e.finishWork();

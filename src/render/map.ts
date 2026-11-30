@@ -1,7 +1,7 @@
 import { type PlacedGeoNode, type Curve, type Design, type GeometryObject, type Mark, type TextMark, type Point, type Section } from "../core/design/v5.ts";
 import { geometryAt, samePointSource, type curveGraph } from "../core/design/curveReferences.ts";
 import { displaySteps, markParameters } from "../core/design/functionTable.ts";
-import { fieldPrecision, heightId } from "../core/design/defaults.ts";
+import { fieldPrecision, fieldSettings, heightId } from "../core/design/defaults.ts";
 import { sampleField, type Issue, type Terrain } from "../core/design/results.ts";
 import { type GeoDraft, type Handle, type PointChoice, type Selection } from "../core/edit/types.ts";
 import { type ProjectView } from "../core/project.ts";
@@ -739,7 +739,7 @@ export class ProjectMap {
                 ctx.stroke(moved ?? regionOutline(region, g.step).path);
             }
         }
-        const contours = view.layers.contours && samples ? fieldContours(g, samples, fieldPrecision(d.fields[view.displayField]), scale) : undefined;
+        const contours = view.layers.contours && samples ? fieldContours(g, samples, fieldPrecision(fieldSettings(d.fields, view.displayField)), scale) : undefined;
         contours?.paths.forEach((path, rank) => {
             if (!path) return;
             ctx.strokeStyle = contourColors.lines[rank] ?? contourColors.zero;
@@ -1123,6 +1123,6 @@ function addOffset([x, y]: Point, [dx, dy]: Point): Point {
 
 function markReading(mark: TextMark<"resolved">, view: Pick<MapView, "project" | "displayField"> | undefined, point: Point) {
     if (!view || !mark.showValue || mark.follow === "screen") return mark.label;
-    const { project, displayField } = view, field = project.design.fields[displayField];
+    const { project, displayField } = view, field = fieldSettings(project.design.fields, displayField);
     return displayReading(sampleField(project.terrain, displayField, point), fieldPrecision(field), field?.unit);
 }

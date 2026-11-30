@@ -24,7 +24,9 @@ export type Mark<N = Expression, State extends GeometryState = "authored"> = Tex
 
 export const defaultFollow = (kind: Mark["kind"]): MarkFollow => kind === "scale" ? "screen" : "map";
 
-export interface CustomInput<N = Expression> { value: N; label?: string; range: [number, number, number] }
+interface InputValue<N> { value: N; range: [number, number, number] }
+export interface CustomInput<N = Expression> extends InputValue<N> { label: string }
+export type InputDeclaration<N = Expression> = CustomInput<N> | InputValue<N> & { label?: never };
 export type NodeQuantity = "h" | "slope";
 export interface CurveNode {
     id: string;
@@ -116,7 +118,7 @@ export interface DesignData<N, State extends GeometryState = "authored"> {
     version: 5;
     prompt?: string;
     grid: { step: number };
-    inputs: Record<string, CustomInput<N>>;
+    inputs: Record<string, InputDeclaration<N>>;
     fields: Record<string, FieldDeclaration>;
     geometry: Record<string, GeometryObject>;
     geoNodes: GeoNode<N, State>[];
