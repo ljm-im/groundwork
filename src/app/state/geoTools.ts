@@ -281,7 +281,7 @@ export function draftPointer(e: Editor, phase: "down" | "move" | "up", raw: Poin
     }
     const { tool, downRaw } = draft;
     const pen = doubleClickTools.includes(tool);
-    const dragged = phase !== "down" && !!downRaw && distance(downRaw, raw) * e.map.scale > 3;
+    const dragged = phase !== "down" && !!downRaw && distance(downRaw, raw) * e.map.scale > 8;
     const result = snapDraft(e, draft, raw, pen && dragged, ev), at = result.point;
     e.snapGuides = phase === "up" ? undefined : result.guides;
     draft.handle = pen && dragged ? at : undefined;
