@@ -1,7 +1,11 @@
 import assert from "node:assert/strict";
 import { type Point } from "../../src/core/design/v5.ts";
 import { distance } from "../../src/core/math/geometry.ts";
+import { shapePath } from "../../src/core/edit/paths.ts";
 import { Project } from "../../src/core/project.ts";
+import { mapColors } from "../../src/render/palette.ts";
+import { addLayer, rect, syntheticDesign } from "../scenarios.ts";
+import { withCurveMap } from "./curveMapFixture.ts";
 import { withLayeredMap } from "./layeredMapFixture.ts";
 
 export async function checkStripSelection(url: string) {
@@ -69,4 +73,56 @@ export async function checkStripSelection(url: string) {
         assert.equal(await text(status + " span"), "沿“台地 A”、“G”，回车确认");
         await key("Escape");
     });
+    await checkStripOverlay(url);
+}
+
+async function checkStripOverlay(url: string) {
+    const design = syntheticDesign("empty");
+    let index = 0;
+    const circle = shapePath("circle", [0, 0], [9, 0], () => String(index++));
+    design.geoNodes.push(
+        addLayer(design, "G", rect(-22, -18, 0, 18), { type: "ground", value: 4 }),
+        addLayer(design, "A", { type: "outline", outlines: [{ curve: circle }] }, { type: "flat", amount: 2 }),
+        addLayer(design, "B", { type: "strip", of: ["A"], widths: [2, 3] }, { type: "blend" })
+    );
+    await withCurveMap(url, "strip-vector", async ({ click, disk, evaluate, frame, paint, pixels, pointer, screenshot, tap, tool, wait }) => {
+        const fieldTab = "[data-property-tab=function]", regionTab = "[data-property-tab=region]";
+        const before = await disk();
+        await click("[data-geo-node=B]"); await click(regionTab);
+        await click("button[aria-label=边]");
+        assert.match(await evaluate(() => document.querySelector(".drawing-status strong")?.textContent ?? ""), /重选/);
+        await click(fieldTab); await paint();
+        assert(await evaluate(() => !document.querySelector(".drawing-status")));
+        assert.equal(await disk(), before);
+
+        await tool("地件", "pen");
+        await tap([-14, 5]); await tap([-9, 10]);
+        assert.equal(await evaluate(() => window.curveMapProbe.editor!.geoDraft?.nodes.length), 2);
+        await click(regionTab); await paint();
+        assert(await evaluate(() => !document.querySelector(".drawing-status")));
+        assert.equal(await disk(), before);
+
+        const world = await evaluate(() => {
+            const { terrain } = window.curveMapProbe.editor!.mapProject;
+            const edge = terrain.regions.get("B")!.shape.boundary().flat().find(({ a, b }) =>
+                a[0] > terrain.grid.xMax + 4 && a[0] !== b[0] && a[1] !== b[1])!;
+            return [edge.a, edge.b];
+        });
+        const view = await frame(), points = world.map(p => pixels(view, p, true));
+        await evaluate(points => window.curveMapProbe.pathChecks = points, points);
+        await click("[data-geo-node=B]"); await paint();
+        const boundary = () => evaluate(color => window.curveMapProbe.pathStrokes.find(s => s.color === color && s.hits?.every(Boolean)), mapColors.light.accent);
+        assert.equal((await boundary())?.alpha, 1);
+        await screenshot("round45-strip-selected");
+
+        await tap([20, 15]);
+        const row = await evaluate(() => {
+            const { left, top, width, height } = document.querySelector("[data-geo-node=B]")!.getBoundingClientRect();
+            return [left + width / 2, top + height / 2] as Point;
+        });
+        await pointer("mouseMoved", row, 0, "none");
+        await wait(() => window.curveMapProbe.frame?.hovered?.id === "B");
+        assert.equal((await boundary())?.alpha, .3);
+        await screenshot("round45-strip-hover");
+    }, design);
 }

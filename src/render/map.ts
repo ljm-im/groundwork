@@ -25,9 +25,9 @@ import { sectionHandles } from "../core/edit/controls.ts";
 import { type SnapGuide } from "../core/edit/snapping.ts";
 import { relief } from "./relief.ts";
 import { fieldFill } from "./fieldFill.ts";
+import { regionOutline } from "./regionOutline.ts";
 
-import { regionMaskAt, type Region, type RegionShape } from "../core/design/regions.ts";
-import { type Grid } from "../core/math/geometry.ts";
+import { type RegionShape } from "../core/design/regions.ts";
 
 type Context = CanvasRenderingContext2D;
 export type LabelTarget = { kind: "geoNode" | "section"; id: string };
@@ -185,46 +185,6 @@ function stroke(ctx: Context, points: Point[], color: string, width: number, das
     ctx.setLineDash([]);
 }
 
-const outlines = new WeakMap<Region, Path2D>();
-function regionOutline(region: Region, g: Grid) {
-    const cached = outlines.get(region);
-    if (cached) return cached;
-    const outline = new Path2D();
-    if (!region.shape.cross) {
-        for (const edges of region.shape.boundary()) {
-            if (!edges.length) continue;
-            outline.moveTo(...edges[0].a);
-            for (const { b } of edges) outline.lineTo(...b);
-            outline.closePath();
-        }
-    }
-    else if (!region.cells.length) {
-        for (const path of region.shape.boundary()) for (const { a, b } of path) {
-            outline.moveTo(...a); outline.lineTo(...b);
-        }
-    }
-    else {
-        for (const k of region.cells) {
-            const i = k % g.width, j = Math.floor(k / g.width), x = g.xMin + i * g.step, y = g.yMax - j * g.step;
-            const right = x + g.step, bottom = y - g.step;
-            if (!i || !regionMaskAt(region, k - 1)) {
-                outline.moveTo(x, y); outline.lineTo(x, bottom);
-            }
-            if (!j || !regionMaskAt(region, k - g.width)) {
-                outline.moveTo(x, y); outline.lineTo(right, y);
-            }
-            if (i + 1 === g.width || !regionMaskAt(region, k + 1)) {
-                outline.moveTo(right, y); outline.lineTo(right, bottom);
-            }
-            if (j + 1 === g.height || !regionMaskAt(region, k + g.width)) {
-                outline.moveTo(x, bottom); outline.lineTo(right, bottom);
-            }
-        }
-    }
-    outlines.set(region, outline);
-    return outline;
-}
-
 function previewOutline(c: PlacedGeoNode["construction"], tolerance: number) {
     if (c.type !== "outline") return;
     const outline = new Path2D();
@@ -238,34 +198,11 @@ function previewOutline(c: PlacedGeoNode["construction"], tolerance: number) {
     return outline;
 }
 
-interface RegionBitmap { color: string; canvas: OffscreenCanvas }
-const regionFills = new WeakMap<Region, RegionBitmap>(), regionHighlights = new WeakMap<Region, RegionBitmap>();
-function drawRegionArea(ctx: Context, region: Region, g: Grid, color: string, cache = regionFills) {
-    ctx.fillStyle = color;
-    if (!region.shape.cross) {
-        ctx.fill(regionOutline(region, g), "evenodd");
-        return;
+function drawRegionArea(ctx: Context, { path, closed }: ReturnType<typeof regionOutline>, color: string) {
+    if (closed) {
+        ctx.fillStyle = color;
+        ctx.fill(path, "evenodd");
     }
-    if (!region.cells.length) return;
-    const fill = ctx.fillStyle as string;
-    let bitmap = cache.get(region);
-    if (bitmap?.color !== fill) {
-        const canvas = new OffscreenCanvas(region.width, region.height), layer = canvas.getContext("2d")!;
-        const pixels = layer.createImageData(region.width, region.height);
-        for (let k = 0; k < region.mask.length; k++) if (region.mask[k]) pixels.data[k * 4 + 3] = 255;
-        layer.putImageData(pixels, 0, 0);
-        layer.globalCompositeOperation = "source-in";
-        layer.fillStyle = fill;
-        layer.fillRect(0, 0, region.width, region.height);
-        bitmap = { canvas, color: fill };
-        cache.set(region, bitmap);
-    }
-    ctx.save();
-    ctx.translate(g.xMin + region.left * g.step, g.yMax - region.top * g.step);
-    ctx.scale(1, -1);
-    ctx.imageSmoothingEnabled = false;
-    ctx.drawImage(bitmap.canvas, 0, 0, region.width * g.step, region.height * g.step);
-    ctx.restore();
 }
 
 function circle(ctx: Context, x: number, y: number, r: number, fill: string | null, outline?: string | null, width = 1) {
@@ -700,12 +637,12 @@ export class ProjectMap {
                     ctx.fillStyle = n.fill;
                     ctx.fill(moved, "evenodd");
                 }
-                else drawRegionArea(ctx, region, g, n.fill);
+                else drawRegionArea(ctx, regionOutline(region, g.step), n.fill);
             }
             if (n.id !== draggedRegionId && (moved || showsGeoBoundary(n, view.layers, empty))) {
                 ctx.strokeStyle = moved ? colors.accentHover : base.boundary;
                 ctx.lineWidth = overlay.boundaryWidth / scale;
-                ctx.stroke(moved ?? regionOutline(region, g));
+                ctx.stroke(moved ?? regionOutline(region, g.step).path);
             }
         }
         const contours = view.layers.contours && samples ? fieldContours(g, samples, fieldPrecision(d.fields[view.displayField]), scale) : undefined;
@@ -722,7 +659,8 @@ export class ProjectMap {
         for (const id of outlined) {
             const r = t.regions.get(id), state = this.outlineState(view, "geoNode", id);
             if (!r || !state) continue;
-            if (r.shape.spine) drawRegionArea(ctx, r, g, colors.stripArea, regionHighlights);
+            const outline = regionOutline(r, g.step);
+            if (r.shape.spine) drawRegionArea(ctx, outline, colors.stripArea);
             strokeHighlight(ctx, colors, state, overlay.selectedWidth / scale, () => {
                 for (const edge of r.shape.spine ?? []) {
                     line(ctx, [edge.a, edge.b]);
@@ -730,10 +668,10 @@ export class ProjectMap {
                 }
                 if (id === draggedRegionId && !view.dragCommitting) {
                     ctx.strokeStyle = colors.dragOrigin;
-                    ctx.stroke(regionOutline(r, g));
+                    ctx.stroke(outline.path);
                     ctx.strokeStyle = colors.accent;
                 }
-                ctx.stroke(movedOutlines?.get(id) ?? regionOutline(r, g));
+                ctx.stroke(movedOutlines?.get(id) ?? outline.path);
             });
         }
         this.drawIssueShapes(ctx, view, colors);
