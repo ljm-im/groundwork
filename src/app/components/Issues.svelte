@@ -1,8 +1,9 @@
-{#if errors.length}<Part title="错误"><IssueRows {editor} issues={errors} /></Part>{/if}
-{#if warnings.length}<Part title="警告"><IssueRows {editor} issues={warnings} /></Part>{/if}
-{#if !errors.length && !warnings.length}<EmptyState text="没有问题" />{/if}
+{#if errors.length}<Part title={i18n.t("issues.error")}><IssueRows {editor} issues={errors} /></Part>{/if}
+{#if warnings.length}<Part title={i18n.t("issues.warning")}><IssueRows {editor} issues={warnings} /></Part>{/if}
+{#if !errors.length && !warnings.length}<EmptyState text={i18n.t("issues.none")} />{/if}
 
 <script lang="ts">
+    import * as i18n from "../i18n.svelte.ts";
     import * as session from "../state/session.svelte.ts";
     import IssueRows from "./IssueRows.svelte";
     import Part from "./Part.svelte";

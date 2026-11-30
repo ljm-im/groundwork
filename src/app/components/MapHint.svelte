@@ -3,7 +3,7 @@
 {#snippet glyphs(item: HintItem)}
     <span class="hint-glyphs">
         {#each item.glyphs as glyph, i (i)}
-            {#if glyph === "plus" || glyph === "or"}<span>{glyph === "plus" ? "+" : "或"}</span>
+            {#if glyph === "plus" || glyph === "or"}<span>{glyph === "plus" ? "+" : i18n.t("common.or")}</span>
             {:else if "key" in glyph}<kbd><span>{glyph.key}</span></kbd>
             {:else}
                 <span class="hint-mouse">
@@ -23,7 +23,7 @@
 {/snippet}
 
 <div class="hint-area" class:stacked bind:this={area}>
-    <div id="mode-hint" class="map-chip" role="group" aria-label={hasMore ? "更多操作" : undefined}
+    <div id="mode-hint" class="map-chip" role="group" aria-label={hasMore ? i18n.t("map.moreActions") : undefined}
         aria-describedby={hasMore ? id : undefined} hidden={!visible.length} bind:this={chip}>
         {#each visible as item (item.text)}{@render entry(item)}{/each}
     </div>
@@ -31,7 +31,7 @@
         {#each primary as item (item.text)}{@render entry(item)}{/each}
     </div>
     <div {id} class="popup hint-details" data-mode-hint-details popover="manual" bind:this={popup}>
-        <ul aria-label="更多操作">
+        <ul aria-label={i18n.t("map.moreActions")}>
             {#each items as item (item.text)}
                 <li>{@render glyphs(item)}<span class="hint-text">{item.text}</span></li>
             {/each}
@@ -103,13 +103,14 @@
 </style>
 
 <script lang="ts">
+    import * as i18n from "../i18n.svelte.ts";
     import { onMount } from "svelte";
     import { type HintItem } from "../state/mapText.ts";
     import Icon from "./Icon.svelte";
 
     const id = $props.id(), gap = 4;
     const mouseIcons = { left: "mouseLeft", right: "mouseRight", middle: "mouseMiddle", wheel: "mouseWheel" } as const;
-    const mouseNames = { left: "左键", right: "右键", middle: "中键", wheel: "滚轮" };
+    const mouseNames = { left: i18n.t("map.leftButton"), right: i18n.t("map.rightButton"), middle: i18n.t("map.middleButton"), wheel: i18n.t("map.wheel") };
     let { items, chip = $bindable() }: { items: readonly HintItem[]; chip?: HTMLDivElement } = $props();
     let area: HTMLDivElement, measure: HTMLDivElement, popup: HTMLDivElement;
     let primary = $derived(items.filter(item => item.primary));

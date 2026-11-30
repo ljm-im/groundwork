@@ -1,5 +1,5 @@
-<Part title="描述">
-    <textarea rows="4" aria-label="描述" value={editor.description(target)} use:pendingInput={commit}
+<Part title={i18n.t("common.description")}>
+    <textarea rows="4" aria-label={i18n.t("common.description")} value={editor.description(target)} use:pendingInput={commit}
         bind:this={field} onfocus={() => group = Symbol()} oninput={input}
         oncompositionstart={() => {
             beforeComposition = field.value;
@@ -16,6 +16,7 @@
 </style>
 
 <script lang="ts">
+    import * as i18n from "../i18n.svelte.ts";
     import { onDestroy } from "svelte";
     import * as session from "../state/session.svelte.ts";
     import { pendingInput } from "../state/pendingInput.ts";

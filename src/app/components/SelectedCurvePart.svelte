@@ -1,7 +1,7 @@
 {#if curve.nodes[control.index]}
     {@const index = control.index}
     {@const segment = control.role === "segment"}
-    {@const name = segment ? "线段" : "节点"}
+    {@const name = segment ? i18n.t("common.segment") : i18n.t("common.node")}
     {@const id = curve.nodes[index].id}
     {@const step = segment ? segmentNeighbor : neighbor}
     {@const removable = segment ? segmentRemovalIndex(curve, index) !== undefined : canRemoveNode(curve)}
@@ -9,12 +9,12 @@
         curveNode={segment ? undefined : id} curveSegment={segment ? id : undefined}
         onmouseenter={() => editor.hoverCurvePart(control)} onmouseleave={() => editor.hoverSelection()}>
         {#snippet actions()}
-            <button class="icon-button" aria-label={"上一个" + name} data-tip={"上一个" + name} disabled={step(curve, index, -1) === undefined}
+            <button class="icon-button" aria-label={i18n.t("geometry.previous", { name })} data-tip={i18n.t("geometry.previous", { name })} disabled={step(curve, index, -1) === undefined}
                 onclick={() => editor.stepCurvePart(-1, control)}><Icon name="chevronLeft" /></button>
-            <button class="icon-button" aria-label={"下一个" + name} data-tip={"下一个" + name} disabled={step(curve, index, 1) === undefined}
+            <button class="icon-button" aria-label={i18n.t("geometry.next", { name })} data-tip={i18n.t("geometry.next", { name })} disabled={step(curve, index, 1) === undefined}
                 onclick={() => editor.stepCurvePart(1, control)}><Icon name="chevronRight" /></button>
             {#if removable}
-                <button class="icon-button danger" aria-label={"删除" + name} data-tip={"删除" + name}
+                <button class="icon-button danger" aria-label={i18n.t("common.delete", { name })} data-tip={i18n.t("common.delete", { name })}
                     onclick={() => editor.removeCurvePart(editor.selection!, control)}><Icon name="delete" /></button>
             {/if}
         {/snippet}
@@ -24,6 +24,7 @@
 {/if}
 
 <script lang="ts">
+    import * as i18n from "../i18n.svelte.ts";
     import { type Snippet } from "svelte";
     import * as session from "../state/session.svelte.ts";
     import { type Curve } from "../../core/design/v5.ts";

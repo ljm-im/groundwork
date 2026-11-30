@@ -1,14 +1,15 @@
+import * as i18n from "../i18n.svelte.ts";
 import { type FunctionMember } from "../../core/design/curveReferences.ts";
 import { type GeometryObject } from "../../core/design/v5.ts";
 import { type HolderGroup } from "../../core/edit/selection.ts";
 import { type Selection } from "../../core/edit/types.ts";
 
-const label = ["label", "名称与描述", "tag"] as const;
-const issues = ["issues", "问题", "issues"] as const;
+const label = ["label", i18n.t("inspector.nameDescription"), "tag"] as const;
+const issues = ["issues", i18n.t("issues.title"), "issues"] as const;
 const single = [["general", "", "project"]] as const;
 const tabs = {
-    geoNode: [label, ["region", "区域", "region"], ["function", "函数", "function"], issues],
-    section: [label, ["section", "剖面线", "section"]]
+    geoNode: [label, ["region", i18n.t("common.region"), "region"], ["function", i18n.t("common.function"), "function"], issues],
+    section: [label, ["section", i18n.t("common.section"), "section"]]
 } as const;
 
 export type PropertyTab = (typeof tabs)[keyof typeof tabs][number][0] | "general";
@@ -24,7 +25,7 @@ export function propertyTabs(selection: Selection | null, mark?: "scale" | "text
     switch (selection?.kind) {
         case "geoNode": return tabs.geoNode;
         case "section": return tabs.section;
-        case "mark": return mark ? [["general", mark === "scale" ? "比例尺" : "文字标记", mark === "scale" ? "scaleMark" : "textMark"]] as const : single;
+        case "mark": return mark ? [["general", mark === "scale" ? i18n.t("marks.scale") : i18n.t("marks.text"), mark === "scale" ? "scaleMark" : "textMark"]] as const : single;
         default: return single;
     }
 }
@@ -36,8 +37,8 @@ export function tabForSelection(selection: Selection | null, current: PropertyTa
 
 export const geometryIcon = (item: GeometryObject) => "point" in item ? "point" : item.curve.closed ? "closedPath" : "curve";
 
-export const nodeModes = [["corner", "尖角", "nodeCorner"], ["auto", "自动平滑", "nodeAuto"], ["manual", "手动平滑", "nodeManual"]] as const;
-export const segmentTypes = [["line", "直线", "segmentLine"], ["curve", "曲线", "segmentCurve"], ["arc", "圆弧", "segmentArc"]] as const;
+export const nodeModes = [["corner", i18n.t("geometry.corner"), "nodeCorner"], ["auto", i18n.t("geometry.auto"), "nodeAuto"], ["manual", i18n.t("geometry.manual"), "nodeManual"]] as const;
+export const segmentTypes = [["line", i18n.t("geometry.straight"), "segmentLine"], ["curve", i18n.t("common.curve"), "segmentCurve"], ["arc", i18n.t("geometry.arc"), "segmentArc"]] as const;
 
 export function matchesSearch(query: string, ...terms: (string | undefined)[]) {
     const text = query.trim().toLowerCase();

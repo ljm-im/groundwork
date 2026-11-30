@@ -1,3 +1,4 @@
+import * as i18n from "../i18n.svelte.ts";
 import { type Design, type NodeRecords, type Point, type ProfileCurve, type ResolvedDesign } from "../../core/design/v5.ts";
 import { heightId } from "../../core/design/defaults.ts";
 import { fillFunctionParameters } from "../../core/design/functionTable.ts";
@@ -36,11 +37,11 @@ export function startCurveDrawing(e: Editor, tool: "redrawCurve" | "continueCurv
     const owner = slot.location.kind === "geo" ? slot.location.id : undefined;
     const draft = startDrawing(e, tool, owner);
     const kind = slot.holder?.kind;
-    const curveName = kind === "valley" ? "山谷线" : kind === "line" ? "坡线" : undefined;
+    const curveName = kind === "valley" ? i18n.t("drawing.valleyLine") : kind === "line" ? i18n.t("drawing.slopeLine") : undefined;
     const source = graph.source(slot), ownPage = geometryPage || !slot.holder;
     const name = ownPage ? source.slot.name : curveSlotName(slot);
-    const label = kind === "outline" ? slot.holder!.label : curveName ?? (kind === "ridge" ? "山脊线" : slot.holder && holderLabel(slot.holder));
-    const redrawTitle = ownPage ? "重画“" + source.slot.name + "”" : "重画“" + slot.name + "”的" + label;
+    const label = kind === "outline" ? slot.holder!.label : curveName ?? (kind === "ridge" ? i18n.t("drawing.ridgeLine") : slot.holder && holderLabel(slot.holder));
+    const redrawTitle = ownPage ? i18n.t("geometry.redrawNamed", { name: source.slot.name }) : i18n.t("geometry.redrawPart", { name: slot.name, part: label });
     draft.curve = { key, endpoint, name, redrawTitle, original: graph.materialize(slot),
         pen: ownPage || slot.location.path[0] === "construction" ? "boundary" : "terrain",
         requiredClosed: ownPage ? source.curve.closed : graph.needsClosed(source.slot),
@@ -185,7 +186,7 @@ export function finishDraft(d: Design, terrain: Terrain, draft: GeoDraft) {
     const group = profileGroupForTool(tool);
     if (group && n) {
         const f = n.function, closed = !!draft.closed;
-        if (draft.nodes.length < (closed ? 3 : 2)) throw Error(closed ? "闭合曲线至少需要三个节点" : "曲线至少需要两个节点");
+        if (draft.nodes.length < (closed ? 3 : 2)) throw Error(closed ? i18n.t("errors.closedNodes") : i18n.t("errors.openNodes"));
         const id = nodeIds(d), line = penPath(draft.nodes.map(v => ({ ...v, id: id() })), closed);
         const slot = member === undefined ? undefined : geometrySlot(d, n.id, profileIndex(f, group, member));
         const height = (p: Point) => tenth(sampleField(terrain, heightId, p));
@@ -195,7 +196,7 @@ export function finishDraft(d: Design, terrain: Terrain, draft: GeoDraft) {
         }, { redraw: height });
         else {
             const members = f.type === "mountain" && group !== "lines" ? f[group] : f.type === "slope" && f.kind === "path" && group === "lines" ? f.lines : undefined;
-            if (!members) throw Error("当前函数不能添加" + profileGroups[group].label);
+            if (!members) throw Error(i18n.t("errors.functionMember", { name: profileGroups[group].label }));
             const quantities = nodeQuantities(profileGroups[group].kind);
             const profile: ProfileCurve = structuredClone(line), records: NodeRecords = {};
             writeCurveProfile(records, seedProfile(profile, quantities, d.grid.step / 8, group !== "lines", height), quantities);
@@ -205,7 +206,7 @@ export function finishDraft(d: Design, terrain: Terrain, draft: GeoDraft) {
     }
     if (pointTools.includes(tool)) {
         const p = draft.nodes[0]?.p;
-        if (!p) throw Error("请先在地图上选择一个点");
+        if (!p) throw Error(i18n.t("errors.choosePoint"));
         const h = tenth(sampleField(terrain, heightId, p));
         if (tool === "peak" && n?.function.type === "mountain") {
             const path = ["peaks", n.function.peaks.length];
@@ -306,7 +307,7 @@ export function draftPointer(e: Editor, phase: "down" | "move" | "up", raw: Poin
 
         }
         else if (tool === "sector") {
-            if (distance(draft.start!, at) < 1e-6) throw Error("请选取不同的圆心和起始点");
+            if (distance(draft.start!, at) < 1e-6) throw Error(i18n.t("errors.sameCircleStart"));
             draft.radius = at;
 
         }
@@ -324,7 +325,7 @@ export function draftPointer(e: Editor, phase: "down" | "move" | "up", raw: Poin
         }
         else if (tool === "section") {
             const first = draft.nodes[0];
-            if (first && distance(first.p, node.p) === 0) throw Error("请选择不同的起点和终点");
+            if (first && distance(first.p, node.p) === 0) throw Error(i18n.t("errors.sameEndpoint"));
             draft.nodes = first ? [first, node] : [node];
             complete = !!first;
         }

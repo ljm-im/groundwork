@@ -1,3 +1,4 @@
+import * as i18n from "../i18n.svelte.ts";
 import { declarationName } from "./declarations.ts";
 import { flushSync } from "svelte";
 import { History } from "../../core/edit/history.ts";
@@ -10,10 +11,10 @@ import { commitFocusedInput } from "./pendingInput.ts";
 import * as session from "./session.svelte.ts";
 
 const draftKey = "terrain-editor/unsaved-v1";
-const types = [{ description: "项目设计 JSON", accept: { "application/json": [".json"] } }];
-const zipTypes = [{ description: "建模资料", accept: { "application/zip": [".zip"] } }];
-const pngTypes = [{ description: "导出 PNG", accept: { "image/png": [".png"] } }];
-const permissionWarning = "未获得写入权限，修改不会写入文件";
+const types = [{ description: i18n.t("files.designType"), accept: { "application/json": [".json"] } }];
+const zipTypes = [{ description: i18n.t("export.materials"), accept: { "application/zip": [".zip"] } }];
+const pngTypes = [{ description: i18n.t("files.pngType"), accept: { "image/png": [".png"] } }];
+const permissionWarning = i18n.t("files.permissionWarning");
 
 interface DesignHandle extends WriteHandle {
     name: string;
@@ -28,7 +29,7 @@ declare global {
 }
 
 export type FileAction = "new" | "open";
-export type SaveState = "已保存" | "未保存" | "正在保存" | "保存失败";
+export type SaveState = "saved" | "dirty" | "saving" | "failed";
 
 function cancelled(error: unknown) {
     return typeof error === "object" && error !== null && "name" in error && error.name === "AbortError";
@@ -63,7 +64,7 @@ export class DesignFiles {
         try {
             const draft: unknown = JSON.parse(stored);
             if (!draft || typeof draft !== "object" || !("text" in draft) || typeof draft.text !== "string")
-                throw Error("缺少项目设计");
+                throw Error(i18n.t("files.missingDesign"));
             const filename = "filename" in draft && typeof draft.filename === "string" && draft.filename || "project.json";
             const unbound = "unbound" in draft && draft.unbound === true;
             const dirty = !unbound || !("dirty" in draft) || draft.dirty !== false;
@@ -71,7 +72,7 @@ export class DesignFiles {
             await this.restore(draft.text, filename, unbound, dirty, pending);
         }
         catch (error) {
-            this.editor.message("草稿无法恢复：" + errorText(error));
+            this.editor.message(i18n.t("files.draftFailed", { reason: errorText(error) }));
         }
     }
     remember(pending?: Design | string) {
@@ -85,13 +86,13 @@ export class DesignFiles {
             else localStorage.removeItem(draftKey);
         }
         catch {
-            if (keep) e.message("浏览器草稿空间不可用，请保存到文件");
+            if (keep) e.message(i18n.t("files.draftUnavailable"));
         }
     }
     private status(state: SaveState) {
         const e = this.editor;
         e.saveState = state;
-        e.dirty = e.history.dirty || state === "正在保存" || state === "保存失败";
+        e.dirty = e.history.dirty || state === "saving" || state === "failed";
         this.remember();
     }
     syncHistory(changed: boolean) {
@@ -103,12 +104,12 @@ export class DesignFiles {
                 return;
             }
         }
-        if (e.saveState === "正在保存" || !changed && e.saveState === "保存失败") this.status(e.saveState);
-        else this.status(e.history.dirty || this.handle && !this.writable ? "未保存" : "已保存");
+        if (e.saveState === "saving" || !changed && e.saveState === "failed") this.status(e.saveState);
+        else this.status(e.history.dirty || this.handle && !this.writable ? "dirty" : "saved");
     }
     private restore(text: string, filename: string, unbound: boolean, dirty: boolean, pending?: string) {
         const e = this.editor;
-        return e.working("正在恢复草稿…", async () => {
+        return e.working(i18n.t("files.restoringDraft"), async () => {
             let recovered = false;
             if (pending !== undefined) {
                 try {
@@ -120,8 +121,8 @@ export class DesignFiles {
                 }
             }
             if (!recovered) await this.install(text, filename, { unbound, recovered: dirty ? "dirty" : "clean" });
-            e.message("已恢复未保存的草稿");
-        }, error => e.message("草稿无法恢复：" + errorText(error)));
+            e.message(i18n.t("files.restoredDraft"));
+        }, error => e.message(i18n.t("files.draftFailed", { reason: errorText(error) })));
     }
     private install(design: Design | string, filename: string, source: {
         handle?: DesignHandle; writable?: boolean; original?: string; unbound?: boolean; recovered?: "clean" | "dirty";
@@ -143,7 +144,7 @@ export class DesignFiles {
             this.rebindingFor = null;
             e.history = history;
             e.filename = filename;
-            e.saveState = "已保存";
+            e.saveState = "saved";
             e.syncHistory();
             flushSync();
         });
@@ -158,19 +159,19 @@ export class DesignFiles {
             e.fileRequest = action;
             return;
         }
-        const label = action === "new" ? "正在新建设计…" : "正在打开项目设计…";
+        const label = action === "new" ? i18n.t("files.creating") : i18n.t("files.opening");
         return e.working(label, async () => {
             if (action === "new") {
                 const box = e.map?.canvas?.getBoundingClientRect();
-                await this.install(newDesign(box && [box.width * .1, box.height * .9]), "未命名", { unbound: true });
-                e.message("已新建设计");
+                await this.install(newDesign(box && [box.width * .1, box.height * .9]), i18n.t("common.unnamed"), { unbound: true });
+                e.message(i18n.t("files.created"));
             }
             else {
                 const [handle] = await window.showOpenFilePicker!({ types, multiple: false });
                 await this.open(handle);
             }
         }, error => {
-            if (!cancelled(error)) e.message((action === "new" ? "新建失败：" : "打开失败：") + errorText(error));
+            if (!cancelled(error)) e.message(i18n.t(action === "new" ? "files.createFailed" : "files.openFailed", { reason: errorText(error) }));
         });
     }
     private async permission(handle: DesignHandle) {
@@ -187,17 +188,17 @@ export class DesignFiles {
         // Keep a UTF-8 BOM, original whitespace and line endings for an untouched design.
         const text = new TextDecoder("utf-8", { ignoreBOM: true }).decode(await file.arrayBuffer());
         await this.install(text.replace(/^\uFEFF/, ""), file.name, { handle, writable, original: text });
-        this.editor.message(writable ? "已打开“" + file.name + "”" : permissionWarning);
+        this.editor.message(writable ? i18n.t("files.opened", { name: file.name }) : permissionWarning);
     }
     private writeTo(target: DesignHandle, manual = false, bind = false) {
         const e = this.editor, handle = this.handle, history = e.history;
         const canonical = history.states[history.index];
-        this.status("正在保存");
+        this.status("saving");
         return this.writes.request(target, bind ? canonical : this.original ?? canonical, result => {
             if (history !== e.history || handle !== this.handle) return;
             if (!result.ok) {
-                this.status("保存失败");
-                e.message("保存失败：" + errorText(result.error));
+                this.status("failed");
+                e.message(i18n.t("files.saveFailed", { reason: errorText(result.error) }));
                 return;
             }
             if (bind) {
@@ -210,11 +211,11 @@ export class DesignFiles {
             }
             history.saved = canonical;
             // Edits made while the new file was being written follow it after close.
-            if (!this.writable) this.status("未保存");
+            if (!this.writable) this.status("dirty");
             else if (history.dirty) void this.writeTo(target, manual);
             else {
-                this.status("已保存");
-                if (manual || e.toast?.text === permissionWarning || e.toast?.text.startsWith("保存失败：")) e.message("已保存“" + e.filename + "”");
+                this.status("saved");
+                if (manual || e.toast?.text === permissionWarning || e.toast?.text.startsWith(i18n.t("files.saveFailed", { reason: "" }))) e.message(i18n.t("files.saved", { name: e.filename }));
             }
         });
     }
@@ -222,20 +223,20 @@ export class DesignFiles {
         const e = this.editor;
         if (!this.supported || !e.project || e.busy || e.gesture || e.fileRequest || this.choosingExport) return;
         const history = e.history, baseName = this.unbound ? "project" : e.filename.replace(/\.json$/i, "") || "project";
-        const report = (error: unknown) => e.message("导出失败：" + errorText(error));
+        const report = (error: unknown) => e.message(i18n.t("files.exportFailed", { reason: errorText(error) }));
         this.choosingExport = true;
         try {
-            const suffix = !image ? "-建模资料.zip" : image.kind === "relief" ? "-晕渲.png" :
-                "-" + (declarationName(e.project.design, "field", image.options.field) ?? "场").replace(/[<>:"/\\|?*]/g, "-") + ".png";
+            const suffix = !image ? i18n.t("export.materialsSuffix") : image.kind === "relief" ? i18n.t("export.reliefSuffix") :
+                "-" + (declarationName(e.project.design, "field", image.options.field) ?? i18n.t("common.field")).replace(/[<>:"/\\|?*]/g, "-") + ".png";
             commitFocusedInput();
             const target = await window.showSaveFilePicker!({ types: image ? pngTypes : zipTypes, suggestedName: baseName + suffix });
             if (e.busy) await e.finishWork();
             if (history !== e.history || e.busy || e.gesture || e.fileRequest) return;
             const project = e.project;
             e.toast = null;
-            await e.working("正在导出…", async () => {
+            await e.working(i18n.t("files.exporting"), async () => {
                 await writeFile(target, await project.export(image));
-                e.message("已导出“" + target.name + "”");
+                e.message(i18n.t("files.exported", { name: target.name }));
             }, report);
         }
         catch (error) {
@@ -270,7 +271,7 @@ export class DesignFiles {
                 if (history !== e.history || handle !== this.handle) return;
                 this.writable = writable;
                 if (!writable) {
-                    if (e.saveState !== "正在保存") this.status("未保存");
+                    if (e.saveState !== "saving") this.status("dirty");
                     e.message(permissionWarning);
                     return;
                 }
@@ -279,8 +280,8 @@ export class DesignFiles {
         }
         catch (error) {
             if (history === e.history && !cancelled(error)) {
-                this.status("保存失败");
-                e.message("保存失败：" + errorText(error));
+                this.status("failed");
+                e.message(i18n.t("files.saveFailed", { reason: errorText(error) }));
             }
         }
         finally {

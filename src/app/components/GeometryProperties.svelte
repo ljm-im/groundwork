@@ -1,16 +1,16 @@
 <PropertyPane {editor}>
     {#snippet title()}
-        <PropertyTitle name={item.label} icon={geometryIcon(item)} {category} label={category + "名称"}
+        <PropertyTitle name={item.label} icon={geometryIcon(item)} {category} label={i18n.t("geometry.name", { name: category })}
             rename={label => editor.edit(d => {
                 d.geometry[id].label = label;
             })}
             redraw={() => pointTarget || "point" in item ? editor.movePointOnMap(pointTarget ?? id) : editor.redrawGeometry(id)}
-            redrawLabel={pointSlot ? "选取或移动" + pointSlot.label.split(".").at(-1) : "point" in item ? "移动点" :
-                slot ? "选取或重画" + placementRedrawLabel(slot) : undefined}
+            redrawLabel={pointSlot ? i18n.t("common.selectOrMove", { name: pointSlot.label.split(".").at(-1) }) : "point" in item ? i18n.t("geometry.movePoint") :
+                slot ? i18n.t("common.selectOrRedraw", { name: placementRedrawLabel(slot) }) : undefined}
             redrawing={pointTarget || "point" in item ? editor.pointToolActive(pointTarget ?? id) : editor.curveToolActive(slot?.key ?? curveKey(id))}
             copy={() => editor.duplicateGeometry(id)} remove={() => editor.removeElement({ kind: "geometry", id })} />
     {/snippet}
-    <CheckboxRow label="独立" checked={!!item.independent} change={value => editor.setGeometryIndependent(id, value)} />
+    <CheckboxRow label={i18n.t("geometry.independent")} checked={!!item.independent} change={value => editor.setGeometryIndependent(id, value)} />
     {#if "curve" in item}
         <SelectedCurvePart {editor} curve={item.curve} control={control(item.curve, "vertex", nodeId)}>
             {#snippet values(index, nodeId)}
@@ -19,9 +19,9 @@
                     <Part title={name}>
                         {#each nodeQuantities(profileGroups[holder.group].kind) as quantity (quantity)}
                             {@const address = [holder.group, holder.index, ...nodeQuantityPath(nodeId, quantity)]}
-                            {@const label = quantity === "slope" ? "坡度" : holder.group === "lines" ? "增量" : "高度"}
+                            {@const label = quantity === "slope" ? i18n.t("common.slope") : holder.group === "lines" ? i18n.t("common.increment") : i18n.t("builtin.field.height")}
                             {#if !needsNodeValue(curve, index)}
-                                <CheckboxRow label={"覆盖" + label + "插值"} checked={!interpolates(curve.nodes[index], quantity)}
+                                <CheckboxRow label={i18n.t("geometry.overrideInterpolation", { name: label })} checked={!interpolates(curve.nodes[index], quantity)}
                                     change={value => editor.setNodeOverride(slot!.key, index, quantity, value)} />
                             {/if}
                             <Parameter {editor} {node} {address} />
@@ -35,6 +35,7 @@
 </PropertyPane>
 
 <script lang="ts">
+    import * as i18n from "../i18n.svelte.ts";
     import { type Curve, type GeometryObject } from "../../core/design/v5.ts";
     import { geometryPath, type GeoControl } from "../../core/edit/geoControls.ts";
     import { curveKey, memberLabel, nodeQuantities, nodeQuantityPath, profileGroups } from "../../core/design/curveReferences.ts";
@@ -50,7 +51,7 @@
     import Parameter from "./Parameter.svelte";
 
     let { editor, id, item, path = -1 }: { editor: session.Editor; id: string; item: GeometryObject; path?: number } = $props();
-    let category = $derived("curve" in item ? "曲线" : "点");
+    let category = $derived("curve" in item ? i18n.t("common.curve") : i18n.t("common.point"));
     let slot = $derived(editor.geometryPage?.slot);
     let pointTarget = $derived(editor.geometryPage?.point && editor.selection ? { root: editor.selection, holder: editor.geometryPage.holder } : undefined);
     let pointSlot = $derived(pointTarget && pointSlotForSelection(editor.project.design, pointTarget));

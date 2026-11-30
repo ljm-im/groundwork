@@ -25,12 +25,12 @@
         }}></div></div>
 {/snippet}
 {#snippet variableMenuButton()}
-    {#if kind !== "literal"}<button class="reference-toggle" data-tip="插入变量" aria-label={"为" + actionLabel + "插入变量"} aria-expanded={opened}
+    {#if kind !== "literal"}<button class="reference-toggle" data-tip={i18n.t("variables.insert")} aria-label={i18n.t("variables.insertFor", { name: actionLabel })} aria-expanded={opened}
         onpointerdown={e => e.preventDefault()} onclick={toggleMenu}><Icon name="collapse" /></button>{/if}
 {/snippet}
 {#snippet control()}
     <div class="number-box input-box" class:danger={!!error} class:invalid={!!error} class:warning={outside} bind:this={box}>
-        {#if stepButtons}<button class="step" aria-label={"减小" + actionLabel} data-tip="减小" onpointerdown={e => beginGesture(e, -1)} onclick={e => keyboardStep(e, -1)}><Icon name="chevronLeft" /></button>{/if}
+        {#if stepButtons}<button class="step" aria-label={i18n.t("variables.decreaseFor", { name: actionLabel })} data-tip={i18n.t("variables.decrease")} onpointerdown={e => beginGesture(e, -1)} onclick={e => keyboardStep(e, -1)}><Icon name="chevronLeft" /></button>{/if}
         {#if editing && !expanded}
             {@render editControl()}
         {:else}
@@ -44,7 +44,7 @@
                 </span>
             </button>
         {/if}
-        {#if stepButtons}<button class="step" aria-label={"增大" + actionLabel} data-tip="增大" onpointerdown={e => beginGesture(e, 1)} onclick={e => keyboardStep(e, 1)}><Icon name="chevronRight" /></button>{/if}
+        {#if stepButtons}<button class="step" aria-label={i18n.t("variables.increaseFor", { name: actionLabel })} data-tip={i18n.t("variables.increase")} onpointerdown={e => beginGesture(e, 1)} onclick={e => keyboardStep(e, 1)}><Icon name="chevronRight" /></button>{/if}
         {#if !expanded}{@render variableMenuButton()}
 {:else if kind !== "literal"}<span class="menu-spacer"></span>{/if}
     </div>
@@ -58,7 +58,7 @@
     {/if}
     {#if editing}<div hidden bind:this={mirror}>{@render formatted(draft, false)}</div>{/if}
     {#if editing && expanded}
-        <div class="expanded-edit popup" role="group" aria-label={"编辑" + actionLabel} popover="manual" bind:this={expandedBox}
+        <div class="expanded-edit popup" role="group" aria-label={i18n.t("variables.edit", { name: actionLabel })} popover="manual" bind:this={expandedBox}
             use:placePopup={{ anchor: box, close: () => finish(true), expanded: true }}>
             <div class="expanded-line number-box input-box" class:danger={!!error} class:invalid={!!error}>{@render editControl()}{@render variableMenuButton()}</div>
             {#if error}<div class="number-error danger" role="alert">{error}</div>{/if}
@@ -66,7 +66,7 @@
     {/if}
     {#if opened}
         {#key parent}
-            <ChoiceList label="可用变量" variant="reference-menu" empty="没有可用的变量"
+            <ChoiceList label={i18n.t("variables.available")} variant="reference-menu" empty={i18n.t("variables.noAvailable")}
                 groups={groups.map(group => ({ title: group.title, items: group.items.map(item => ({
                     ...item, id: item.key, selected: draft.trim() === "{" + item.key + "}"
                 })) }))} anchor={expandedBox ?? box} viewport={expanded} keyboardTarget={input} pointerOpened={!!menuSelection} searching={!!query}
@@ -119,6 +119,7 @@
 </style>
 
 <script lang="ts">
+    import * as i18n from "../i18n.svelte.ts";
     import { declarationName } from "../state/declarations.ts";
     import { onDestroy, tick, untrack, type Snippet } from "svelte";
     import { SvelteMap } from "svelte/reactivity";
@@ -166,7 +167,7 @@
     let result = $derived(currentResult(shown));
     let reading = $derived(result?.value);
     let outside = $derived(reading !== undefined && range && (reading < range[0] || reading > range[1]));
-    let tip = $derived(typeof shown === "string" ? (reading === undefined ? "= 未定义" :
+    let tip = $derived(typeof shown === "string" ? (reading === undefined ? i18n.t("variables.undefinedReading") :
         "= " + (result?.sampled ? displayReading(reading, step, unit) : displayValue(reading, step, unit))) : undefined);
     let cleanup: (() => void) | undefined, version = 0;
     type Option = { key: string; name: string; reading?: string; icon: IconName; builtin?: boolean; branch?: boolean };
@@ -177,7 +178,7 @@
         const excluded = self ? editor.numberEdits.affected([self]) : undefined;
         const allowed = (key: string) => !excluded?.has(key);
         const leaves = [...slots.values()].filter(s => allowed(s.key) && (kind === "field" || !s.field || typeof editor.numberEdits.get(s.key) === "number"));
-        if (parent) return [{ title: leaves.find(s => s.owner + ":" + s.id === parent)?.name ?? "属性",
+        if (parent) return [{ title: leaves.find(s => s.owner + ":" + s.id === parent)?.name ?? i18n.t("common.properties"),
             items: leaves.filter(s => s.owner + ":" + s.id === parent).map((s): Option => {
                 const declaration = s.location.kind === "geo" ? fieldSettings(base.fields, base.geoNodes[s.location.index!].field) : undefined;
                 const reading = s.output && s.spec ? displayValue(editor.numberEdits.get(s.key) as number,
@@ -188,14 +189,14 @@
             const key = "input:" + id;
             return allowed(key) ? [{ key, name: declarationName(base, "input", id)!, icon: "inputs", builtin: isBuiltin("input", id) }] : [];
         });
-        const result: Group[] = [{ title: "数值变量", items: items.filter(filter) }];
+        const result: Group[] = [{ title: i18n.t("variables.numeric"), items: items.filter(filter) }];
         if (kind === "field") {
             const fields = fieldIds(base.fields).map(id => ({
                 key: "field:" + id, name: declarationName(base, "field", id)!, icon: "field" as const, builtin: isBuiltin("field", id)
             }));
-            result.push({ title: "场", items: fields.filter(filter) });
+            result.push({ title: i18n.t("common.field"), items: fields.filter(filter) });
         }
-        for (const [owner, title, icon] of [["geo", "地件", "terrain"], ["mark", "标记", "marks"]] as const) {
+        for (const [owner, title, icon] of [["geo", i18n.t("common.terrainElement"), "terrain"], ["mark", i18n.t("common.mark"), "marks"]] as const) {
             const items = new SvelteMap<string, Option>();
             for (const s of leaves) if (s.owner === owner && !items.has(s.id))
                 items.set(s.id, { key: owner + ":" + s.id, name: s.name, icon, branch: true });
@@ -306,7 +307,7 @@
                 committed = candidate(parsed)?.value ?? parsed;
             }
             catch (e) {
-                editor.message("未保存：" + designErrorText(e, base, "message"));
+                editor.message(i18n.t("variables.editFailed", { reason: designErrorText(e, base, "message") }));
             }
         }
         editing = expanded = false; closeMenu(); error = "";
@@ -392,7 +393,7 @@
             return property ? name + "." + property : name;
         });
         const reason = designErrorText(cause, base, "message");
-        return "值 " + reading + (reason === "无效" ? " " : "：") + reason;
+        return i18n.t(reason === i18n.t("errors.invalid") ? "variables.stepInvalid" : "variables.stepRejected", { value: reading, reason });
     }
     function advance(n: number) {
         const next = adjusted(live, n);

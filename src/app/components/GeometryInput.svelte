@@ -1,21 +1,21 @@
 <FieldRow {label} forInput={id} {onmouseenter} {onmouseleave}>
     <div class="geometry-control input-box" bind:this={box}>
         <button {id} class="geometry-box" aria-label={label} aria-pressed={active} data-tip={item?.label ?? summary} {onclick}>
-            <Icon name={item ? geometryIcon(item) : icon} /><span>{item?.label ?? summary ?? "线段"}</span>
+            <Icon name={item ? geometryIcon(item) : icon} /><span>{item?.label ?? summary ?? i18n.t("common.segment")}</span>
         </button>
         {#if redraw}
             <button class="icon-button geometry-redraw" data-tip={redrawLabel} aria-label={redrawLabel}
                 aria-pressed={redrawing} onclick={redraw}><Icon name="pen" /></button>
         {/if}
         {#if reference}
-            <button class="icon-button geometry-reference" data-tip={menuLabel} aria-label={"为“" + (reference.name ?? label) + "”" + menuLabel}
+            <button class="icon-button geometry-reference" data-tip={menuLabel} aria-label={i18n.t("geometry.referenceFor", { name: reference.name ?? label, action: menuLabel })}
                 aria-expanded={opened} bind:this={toggle} onclick={e => {
                     pointerOpened = e.detail > 0;
                     if (opened) close();
                     else opened = true;
                 }}><Icon name="collapse" /></button>
             {#if opened}
-                <ChoiceList label={menuLabel} variant="reference-menu" anchor={box} groups={choices} empty={"没有可用的" + category}
+                <ChoiceList label={menuLabel} variant="reference-menu" anchor={box} groups={choices} empty={i18n.t("geometry.noAvailable", { name: category })}
                     singleLine={!!pointReference} {pointerOpened} close={focus => close(focus)} {choose} {hover} />
             {/if}
         {/if}
@@ -30,6 +30,7 @@
 </style>
 
 <script lang="ts">
+    import * as i18n from "../i18n.svelte.ts";
     import { onDestroy, tick } from "svelte";
     import { curveKey, geometryAt, isHolderRef, type CurveSlot } from "../../core/design/curveReferences.ts";
     import { canUnlinkPoint } from "../../core/edit/geoNodes.ts";
@@ -40,7 +41,7 @@
     import ChoiceList from "./ChoiceList.svelte";
     import FieldRow from "./FieldRow.svelte";
     const id = $props.id();
-    let { label, icon = "point", summary, active, onclick, redraw, redrawLabel = "重画" + label, redrawing = false, onmouseenter, onmouseleave, reference }: {
+    let { label, icon = "point", summary, active, onclick, redraw, redrawLabel = i18n.t("common.redraw", { name: label }), redrawing = false, onmouseenter, onmouseleave, reference }: {
         label: string; icon?: IconName; summary?: string; active: boolean; onclick: () => void;
         reference?: { editor: session.Editor; name?: string } & ({ slot: CurveSlot } | { target: PointTarget });
         redraw?: () => void; redrawLabel?: string; redrawing?: boolean; onmouseenter?: () => void; onmouseleave?: () => void;
@@ -50,8 +51,8 @@
     let curveReference = $derived(reference && "slot" in reference ? reference : undefined);
     let pointReference = $derived(reference && "target" in reference ? reference : undefined);
     let pointSlot = $derived(pointReference && pointSlotForSelection(pointReference.editor.project.design, pointReference.target));
-    let category = $derived(pointReference ? "点" : "曲线");
-    let menuLabel = $derived("引用" + category);
+    let category = $derived(pointReference ? i18n.t("common.point") : i18n.t("common.curve"));
+    let menuLabel = $derived(i18n.t("geometry.reference", { name: category }));
     let current = $derived(curveReference?.editor.curves.source(curveReference.slot).id);
     let item = $derived(current === undefined ? undefined : geometryAt(curveReference!.editor.project.design, current));
     let shoreAlias = $derived(curveReference?.slot.holder?.kind === "shore" && isHolderRef(curveReference.slot.holder.value));
@@ -61,14 +62,14 @@
             const editor = pointReference.editor, design = editor.project.design, { value } = pointSlot;
             const points = Object.entries(design.geometry).flatMap(([id, item]) => "point" in item ?
                 [{ id: "point:" + id, name: item.label, icon: "point" as const, selected: "point" in value && value.point === id }] : []);
-            return [...(canUnlinkPoint(design, value, editor.geometryUses) ? [{ items: [{ id: "unlink", name: "解除引用" }] }] : []),
-                { title: "点", items: points }].filter(group => group.items.length);
+            return [...(canUnlinkPoint(design, value, editor.geometryUses) ? [{ items: [{ id: "unlink", name: i18n.t("geometry.unlink") }] }] : []),
+                { title: i18n.t("common.point"), items: points }].filter(group => group.items.length);
         }
         const { editor: { curves }, slot } = curveReference!;
         const shapes = [...curves.slots.values()].flatMap(candidate => candidate.holder || !curves.canUse(slot, candidate) ? [] :
             [{ id: candidate.key, name: candidate.name, icon: candidate.value.closed ? "closedPath" as const : "curve" as const, selected: candidate.id === current }]);
-        return [...(shoreAlias || curves.canUnlinkShape(slot) ? [{ items: [{ id: "unlink", name: "解除引用" }] }] : []),
-            { title: slot.closed ? "闭合曲线" : "曲线", items: shapes }].filter(group => group.items.length);
+        return [...(shoreAlias || curves.canUnlinkShape(slot) ? [{ items: [{ id: "unlink", name: i18n.t("geometry.unlink") }] }] : []),
+            { title: slot.closed ? i18n.t("common.closedCurve") : i18n.t("common.curve"), items: shapes }].filter(group => group.items.length);
     });
     onDestroy(() => {
         if (opened) hover();

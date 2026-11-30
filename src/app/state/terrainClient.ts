@@ -18,7 +18,7 @@ function workerChannel(receive: ReplyHandler, fail: (error: Error) => void): Com
     const worker = new Worker(new URL("../../compute/terrainWorker.ts", import.meta.url), { type: "module" });
     worker.onmessage = event => receive(event.data);
     worker.onerror = event => fail(Error(event.message));
-    worker.onmessageerror = () => fail(Error("地形计算结果无法读取"));
+    worker.onmessageerror = () => fail(Error("Could not read the terrain worker response"));
     return { send: command => worker.postMessage(command), close: () => worker.terminate() };
 }
 
@@ -49,7 +49,7 @@ class TerrainReceiver {
                 if (geometry?.type === "strip" && contour !== undefined) geometry.contour = contour;
             }
             else {
-                if (!data) throw Error("缺少地件区域");
+                if (!data) throw Error("Missing terrain element region");
                 const { shape, ...layout } = data;
                 region = { ...layout, shape: rebuildShape(shape, below, terrain.grid.step / 8) };
                 const ref = new WeakRef(region);
@@ -125,7 +125,7 @@ export class TerrainClient {
     async generate(design: Design | string, reset: boolean, started: (missing: Missing) => void) {
         const { known, retained } = this.terrain.retain();
         const reply = await this.request({ kind: "generate", design, reset, known }, started);
-        if (reply?.kind !== "project") throw Error("缺少地形计算结果");
+        if (reply?.kind !== "project") throw Error("Missing terrain worker result");
         return this.model(reply.id, reply.project, retained);
     }
 
@@ -148,13 +148,13 @@ export class TerrainClient {
 
     async fieldRange(source: number, field: string) {
         const reply = await this.request({ kind: "fieldRange", source, field });
-        if (reply?.kind !== "fieldRange") throw Error("缺少场的值域");
+        if (reply?.kind !== "fieldRange") throw Error("Missing field range response");
         return reply.range;
     }
 
     async export(source: number, design: Design, image?: ImageExport) {
         const reply = await this.request(image ? { kind: "image", source, design, image } : { kind: "export", source, design });
-        if (reply?.kind !== "export") throw Error("缺少导出结果");
+        if (reply?.kind !== "export") throw Error("Missing export response");
         return reply.bytes;
     }
 
@@ -171,7 +171,7 @@ export class TerrainClient {
     }
 
     close() {
-        this.fail(Error("地形计算已关闭"));
+        this.fail(Error("Terrain worker closed"));
     }
 }
 

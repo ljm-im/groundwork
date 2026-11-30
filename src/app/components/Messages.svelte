@@ -41,12 +41,13 @@
 </style>
 
 <script lang="ts">
+    import * as i18n from "../i18n.svelte.ts";
     import * as session from "../state/session.svelte.ts";
     let { editor }: { editor: session.Editor } = $props();
     let toast: HTMLDivElement;
     let busyReady = $state(false);
     let waiting = $derived(!editor.toast && !!editor.busyText && !busyReady);
-    let busyText = $derived(editor.busyText === "正在生成地形…" || editor.busyText === "正在更新地件…" ? "计算中" : editor.busyText ?? "");
+    let busyText = $derived(editor.busyText === i18n.t("inspector.generating") || editor.busyText === i18n.t("inspector.updating") ? i18n.t("inspector.calculating") : editor.busyText ?? "");
     let text = $derived(editor.toast?.text ?? busyText);
     $effect(() => {
         busyReady = false;

@@ -2,10 +2,10 @@
     {#each rows as row (row.key)}
         {@const insertion = mark === row.key + "-before" ? "before" : mark === row.key + "-after" ? "after" : undefined}
         {#if !row.node}
-            <ListRow icon="eye" name={anchor ? "视口：上方 " + hiddenCount + " 个未显示" : "视口"} {insertion}
+            <ListRow icon="eye" name={anchor ? i18n.t("inspector.viewportHidden", { count: hiddenCount }) : i18n.t("inspector.viewport")} {insertion}
                 rowAttributes={{ "data-stack-row": row.key }} ondragstart={e => start(e, null)} ondragend={clear}>
                 {#snippet actions()}
-                    {#if anchor}<button class="icon-button" data-tip="回到顶部" aria-label="回到顶部" onclick={() => editor.showThrough(null)}><Icon name="up" /></button>{/if}
+                    {#if anchor}<button class="icon-button" data-tip={i18n.t("inspector.backToTop")} aria-label={i18n.t("inspector.backToTop")} onclick={() => editor.showThrough(null)}><Icon name="up" /></button>{/if}
                 {/snippet}
             </ListRow>
         {:else}
@@ -33,7 +33,7 @@
                 {/snippet}
             </ListRow>
         {/if}
-    {:else}<EmptyState search={!!editor.terrainFilter.trim()} text="没有地件" />{/each}
+    {:else}<EmptyState search={!!editor.terrainFilter.trim()} text={i18n.t("inspector.noTerrain")} />{/each}
 </div>
 
 <style>
@@ -45,6 +45,7 @@
 </style>
 
 <script lang="ts">
+    import * as i18n from "../i18n.svelte.ts";
     import { declarationName } from "../state/declarations.ts";
     import { onDestroy, onMount } from "svelte";
     import { SvelteMap } from "svelte/reactivity";
@@ -95,8 +96,8 @@
         return {
             name: functionTable[f.type].name,
             amount: f.type === "flat" ? flatAmount(n, f.amount) : undefined,
-            along: c.type === "strip" ? "沿 " + c.of.map(id => "“" + (d.geoNodes.find(n => n.id === id)?.label ?? id) + "”").join("、") : undefined,
-            field: n.field !== heightId ? declarationName(d, "field", n.field) ?? "找不到场“" + n.field + "”" : undefined
+            along: c.type === "strip" ? i18n.t("inspector.along", { names: c.of.map(id => "“" + (d.geoNodes.find(n => n.id === id)?.label ?? id) + "”").join("、") }) : undefined,
+            field: n.field !== heightId ? declarationName(d, "field", n.field) ?? i18n.t("errors.missingField", { id: n.field }) : undefined
         };
     }
     function flatAmount(n: GeoNode, authored: Expression | undefined) {

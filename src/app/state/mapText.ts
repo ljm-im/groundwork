@@ -1,3 +1,4 @@
+import * as i18n from "../i18n.svelte.ts";
 import { displayReading, displayValue } from "../../core/design/display.ts";
 import { fieldPrecision } from "../../core/design/defaults.ts";
 import { displaySteps, gridStep } from "../../core/design/functionTable.ts";
@@ -6,10 +7,9 @@ import { type FieldDeclaration, type Point } from "../../core/design/v5.ts";
 import { type GridSpec } from "../../core/math/geometry.ts";
 import { type Tool } from "../types.ts";
 
-const lineEnd = "回车或双击结束，单击首个节点闭合";
-const continueEnd = "回车或双击完成，单击另一端闭合";
-const pickPointHint = "单击点或节点换用它，单击空白处移到那里";
-const pickCurveHint = "单击曲线换用它，单击空白处开始画，按住 Ctrl 单击在曲线上开始画，Esc 取消";
+const lineEnd = i18n.t("drawing.finishLine");
+const pickPointHint = i18n.t("drawing.pickPoint");
+const pickCurveHint = i18n.t("drawing.pickCurve");
 
 export type HintGlyph = { key: string } | { mouse: "left" | "right" | "middle" | "wheel" } | "plus" | "or";
 export interface HintItem { glyphs: HintGlyph[]; text: string; primary?: boolean }
@@ -18,103 +18,103 @@ const left = { mouse: "left" } as const;
 const right = { mouse: "right" } as const;
 const esc = { key: "Esc" }, enter = { key: "Enter" }, alt = { key: "Alt" }, shift = { key: "Shift" }, ctrl = { key: "Ctrl" };
 const hint = (text: string, glyphs: HintGlyph[], primary = false): HintItem => ({ glyphs, text, primary });
-const cancel = hint("取消", [esc], true);
-const node = hint("放置节点", [left], true);
-const square = hint("画正方形", [shift]), noSnap = hint("不吸附", [ctrl]);
-const penControls = [hint("切换尖角和自动平滑", [{ key: "S" }]), hint("约束方向", [shift]), noSnap];
-const alternate = hint("选被遮住的地件", [alt, "plus", left]);
+const cancel = hint(i18n.t("common.cancel"), [esc], true);
+const node = hint(i18n.t("drawing.placeNode"), [left], true);
+const square = hint(i18n.t("drawing.square"), [shift]), noSnap = hint(i18n.t("drawing.noSnap"), [ctrl]);
+const penControls = [hint(i18n.t("drawing.switchNode"), [{ key: "S" }]), hint(i18n.t("drawing.constrain"), [shift]), noSnap];
+const alternate = hint(i18n.t("drawing.selectCovered"), [alt, "plus", left]);
 const navigate = [
-    hint("拖动平移", [{ mouse: "middle" }, "or", { key: "Space" }, "plus", left]),
-    hint("缩放", [{ mouse: "wheel" }])
+    hint(i18n.t("drawing.pan"), [{ mouse: "middle" }, "or", { key: "Space" }, "plus", left]),
+    hint(i18n.t("map.zoom"), [{ mouse: "wheel" }])
 ];
-const closedPen = [node, hint("闭合", [enter], true), cancel, hint("双击或单击首个节点闭合", [left]), ...penControls];
-const lineEndHints = [node, hint("结束", [enter], true), cancel, hint("双击结束", [left])];
-const line = [...lineEndHints, hint("单击首个节点闭合", [left]), ...penControls];
-const radius = hint("拖出半径，或单击圆心和圆周", [left], true);
-const finishAngle = hint("确定终止角", [left], true);
-const point = (label: string) => [hint("放置" + label, [left], true), cancel];
+const closedPen = [node, hint(i18n.t("drawing.close"), [enter], true), cancel, hint(i18n.t("drawing.closeOnFirst"), [left]), ...penControls];
+const lineEndHints = [node, hint(i18n.t("drawing.end"), [enter], true), cancel, hint(i18n.t("drawing.doubleClickEnd"), [left])];
+const line = [...lineEndHints, hint(i18n.t("drawing.clickFirst"), [left]), ...penControls];
+const radius = hint(i18n.t("drawing.dragRadius"), [left], true);
+const finishAngle = hint(i18n.t("drawing.finishAngle"), [left], true);
+const point = (label: string) => [hint(i18n.t("drawing.place", { name: label }), [left], true), cancel];
 
 export const hints: Record<Tool, readonly HintItem[]> = {
-    select: [hint("逐层选中", [left], true), hint("退回一层", [esc], true),
-        hint("切换重叠的对象", [alt, "plus", left], true), hint("打开菜单", [right])],
+    select: [hint(i18n.t("drawing.select"), [left], true), hint(i18n.t("drawing.backLevel"), [esc], true),
+        hint(i18n.t("drawing.cycleSelection"), [alt, "plus", left], true), hint(i18n.t("drawing.openMenu"), [right])],
     pen: closedPen,
-    rect: [hint("拖动或单击两个对角", [left], true), cancel, square, noSnap],
+    rect: [hint(i18n.t("drawing.dragCorners"), [left], true), cancel, square, noSnap],
     circle: [radius, cancel],
-    sector: [radius, hint("再单击确定终止角", [left], true), cancel],
-    strip: [hint("单击要沿的地件", [left], true), cancel, alternate],
+    sector: [radius, hint(i18n.t("drawing.clickFinishAngle"), [left], true), cancel],
+    strip: [hint(i18n.t("drawing.followTerrain"), [left], true), cancel, alternate],
     addOutline: closedPen,
     shore: closedPen,
     ridge: line,
     valley: line,
     slopeLine: line,
-    peak: point("山峰"),
-    center: point("圆心"),
-    pointPlacement: [hint("单击点或节点换用它", [left], true), hint("单击空白处移到那里", [left], true), cancel,
-        hint("直接移到单击处", [ctrl, "plus", left])],
-    textMark: point("文字标记"),
-    scaleMark: point("比例尺"),
-    section: [hint("单击起点和终点", [left], true), cancel],
-    geometryPoint: point("点"),
-    geometryCurve: [node, hint("双击结束", [left], true), cancel],
+    peak: point(i18n.t("drawing.peak")),
+    center: point(i18n.t("drawing.center")),
+    pointPlacement: [hint(i18n.t("drawing.swapPoint"), [left], true), hint(i18n.t("drawing.moveToBlank"), [left], true), cancel,
+        hint(i18n.t("drawing.moveDirectly"), [ctrl, "plus", left])],
+    textMark: point(i18n.t("marks.text")),
+    scaleMark: point(i18n.t("marks.scale")),
+    section: [hint(i18n.t("drawing.sectionEndpoints"), [left], true), cancel],
+    geometryPoint: point(i18n.t("common.point")),
+    geometryCurve: [node, hint(i18n.t("drawing.doubleClickEnd"), [left], true), cancel],
     geometryClosed: closedPen,
     redrawCurve: line,
-    continueCurve: [node, hint("完成", [enter], true), hint("放弃这次加的节点", [esc], true),
-        hint("双击完成", [left]), hint("单击另一端闭合", [left]), hint("删除上一个节点", [{ key: "Backspace" }]), ...penControls]
+    continueCurve: [node, hint(i18n.t("common.complete"), [enter], true), hint(i18n.t("drawing.discardNodes"), [esc], true),
+        hint(i18n.t("drawing.doubleClickFinish"), [left]), hint(i18n.t("drawing.closeOtherEnd"), [left]), hint(i18n.t("drawing.deletePreviousNode"), [{ key: "Backspace" }]), ...penControls]
 };
-const pickCurve = [hint("单击曲线换用它", [left], true), hint("单击空白处开始画", [left], true), cancel,
-    hint("在曲线上开始画", [ctrl, "plus", left])];
+const pickCurve = [hint(i18n.t("drawing.swapCurve"), [left], true), hint(i18n.t("drawing.startAtBlank"), [left], true), cancel,
+    hint(i18n.t("drawing.startOnCurve"), [ctrl, "plus", left])];
 
 export function drawingStatus(mode: Exclude<Tool, "select">, name: string, owner?: string, member?: number, names: string[] = [], curve?: GeoDraft["curve"], position?: GeoDraft["point"]) {
-    const label = "“" + name + "”", pen = "回车、双击或单击首点结束", point = "单击地图放置";
+    const label = "“" + name + "”", pen = i18n.t("drawing.finishPen"), point = i18n.t("drawing.placeOnMap");
     const text: Record<Exclude<Tool, "select">, [string, string, boolean]> = {
-        pen: ["新建地件（钢笔）", pen, true],
-        rect: ["新建地件（矩形）", "单击或拖出两个对角", false],
-        circle: ["新建地件（圆）", "单击或拖出圆心和半径", false],
-        sector: ["新建地件（扇形）", "单击圆心和圆周，再单击终止角", false],
-        strip: owner ? ["重选" + label + "的边", "单击起止节点，Tab 交换，回车确认", true] :
-            ["新建地件（条带）", names.length ? "沿" + names.map(name => "“" + name + "”").join("、") + "，回车确认" : "单击要沿的地件", true],
-        addOutline: ["给" + label + "添加轮廓", pen, true],
-        shore: ["重画" + label + "的海岸线", pen, true],
-        ridge: [member === undefined ? "给" + label + "添加山脊" : "重画" + label + "的山脊线", lineEnd, true],
-        valley: [member === undefined ? "给" + label + "添加山谷" : "重画" + label + "的山谷线", lineEnd, true],
-        peak: ["给" + label + "添加山峰", point, false],
-        slopeLine: [member === undefined ? "给" + label + "添加坡线" : "重画" + label + "的坡线", lineEnd, true],
-        center: ["选择" + label + "的圆心", point, false],
-        pointPlacement: [position?.title ?? "", position?.target ? pickPointHint : "单击地图移到那里", false],
-        textMark: ["新建文字标记", point, false],
-        scaleMark: ["新建比例尺", point, false],
-        section: ["新建剖面线", "单击起点和终点", false],
-        geometryPoint: ["新建点", "单击地图放置", false],
-        geometryCurve: ["新建曲线", "单击添加节点，双击结束", true],
-        geometryClosed: ["新建闭合曲线", pen, true],
-        redrawCurve: [curve?.redrawTitle ?? "重画" + label, curve?.requiredClosed ? pen : curve?.openOnly ? "单击添加节点，双击结束" : lineEnd, true],
-        continueCurve: ["继续画" + label, continueEnd + "，Esc 取消", true]
+        pen: [i18n.t("drawing.newPen"), pen, true],
+        rect: [i18n.t("drawing.newRectangle"), i18n.t("drawing.pickRectangle"), false],
+        circle: [i18n.t("drawing.newCircle"), i18n.t("drawing.pickRadius"), false],
+        sector: [i18n.t("drawing.newSector"), i18n.t("drawing.pickSector"), false],
+        strip: owner ? [i18n.t("drawing.reselectStrip", { name: label }), i18n.t("drawing.confirmEndpoints"), true] :
+            [i18n.t("drawing.newStrip"), names.length ? i18n.t("drawing.confirmStrip", { names: names.map(name => "“" + name + "”").join("、") }) : i18n.t("drawing.followTerrain"), true],
+        addOutline: [i18n.t("drawing.addOutline", { name: label }), pen, true],
+        shore: [i18n.t("drawing.redrawShore", { name: label }), pen, true],
+        ridge: [member === undefined ? i18n.t("drawing.addRidge", { name: label }) : i18n.t("drawing.redrawRidge", { name: label }), lineEnd, true],
+        valley: [member === undefined ? i18n.t("drawing.addValley", { name: label }) : i18n.t("drawing.redrawValley", { name: label }), lineEnd, true],
+        peak: [i18n.t("drawing.addPeak", { name: label }), point, false],
+        slopeLine: [member === undefined ? i18n.t("drawing.addSlopeLine", { name: label }) : i18n.t("drawing.redrawSlopeLine", { name: label }), lineEnd, true],
+        center: [i18n.t("drawing.pickCenter", { name: label }), point, false],
+        pointPlacement: [position?.title ?? "", position?.target ? pickPointHint : i18n.t("drawing.moveOnMap"), false],
+        textMark: [i18n.t("drawing.newTextMark"), point, false],
+        scaleMark: [i18n.t("drawing.newScale"), point, false],
+        section: [i18n.t("drawing.newSection"), i18n.t("drawing.sectionEndpoints"), false],
+        geometryPoint: [i18n.t("drawing.newPoint"), i18n.t("drawing.placeOnMap"), false],
+        geometryCurve: [i18n.t("drawing.newCurve"), i18n.t("drawing.addNodes"), true],
+        geometryClosed: [i18n.t("drawing.newClosedCurve"), pen, true],
+        redrawCurve: [curve?.redrawTitle ?? i18n.t("common.redraw", { name: label }), curve?.requiredClosed ? pen : curve?.openOnly ? i18n.t("drawing.addNodes") : lineEnd, true],
+        continueCurve: [i18n.t("drawing.continueNamed", { name: label }), i18n.t("drawing.finishContinuation"), true]
     };
-    if (curve?.pick) return { title: "选取或重画" + curve.pick.label, end: pickCurveHint, finish: false, owner, member };
+    if (curve?.pick) return { title: i18n.t("common.selectOrRedraw", { name: curve.pick.label }), end: pickCurveHint, finish: false, owner, member };
     const [title, end, finish] = text[mode];
     return { title, end, finish, owner, member };
 }
 
 function stripHints(draft: GeoDraft) {
-    const swap = hint("交换方向", [{ key: "Tab" }], true);
-    const confirm = hint("确认", [enter], true);
-    const range = hint("单击起止节点只取一段", [left], true);
-    if (draft.anchors.length === 1) return [hint("单击终止节点", [left], true), cancel];
+    const swap = hint(i18n.t("drawing.swapDirection"), [{ key: "Tab" }], true);
+    const confirm = hint(i18n.t("common.confirm"), [enter], true);
+    const range = hint(i18n.t("drawing.stripPart"), [left], true);
+    if (draft.anchors.length === 1) return [hint(i18n.t("drawing.clickEnd"), [left], true), cancel];
     if (draft.anchors.length === 2) return [swap, confirm, cancel];
-    if (draft.owner) return [hint("单击起止节点", [left], true), swap, confirm, { ...cancel, primary: false }];
-    if (draft.ids.length === 1) return [hint("单击另一个地件改沿公共边", [left], true), range, cancel,
-        hint("取整圈", [enter]), alternate];
-    if (draft.ids.length === 2) return [range, hint("取整条公共边", [enter], true), cancel];
+    if (draft.owner) return [hint(i18n.t("drawing.clickEndpoints"), [left], true), swap, confirm, { ...cancel, primary: false }];
+    if (draft.ids.length === 1) return [hint(i18n.t("drawing.useSharedEdge"), [left], true), range, cancel,
+        hint(i18n.t("drawing.wholeLoop"), [enter]), alternate];
+    if (draft.ids.length === 2) return [range, hint(i18n.t("drawing.wholeEdge"), [enter], true), cancel];
     return hints.strip;
 }
 
 export function drawingHint(tool: Tool, draft?: GeoDraft): HintItem[] {
     let items = hints[tool];
     if (draft?.curve?.pick) items = pickCurve;
-    else if (draft?.point?.id) items = [hint("移到单击处", [left], true), cancel];
+    else if (draft?.point?.id) items = [hint(i18n.t("drawing.moveToClick"), [left], true), cancel];
     else if (draft?.radius) items = [finishAngle, cancel];
-    else if (draft?.sizing) items = tool === "rect" ? [hint("确定对角", [left], true), cancel, square, noSnap] :
-        [hint("确定半径", [left], true), cancel];
+    else if (draft?.sizing) items = tool === "rect" ? [hint(i18n.t("drawing.finishRectangle"), [left], true), cancel, square, noSnap] :
+        [hint(i18n.t("drawing.finishRadius"), [left], true), cancel];
     else if (tool === "redrawCurve" && draft?.curve?.requiredClosed) items = closedPen;
     else if (tool === "redrawCurve" && draft?.curve?.openOnly) items = [...lineEndHints, ...penControls];
     else if (tool === "strip" && draft) items = stripHints(draft);
@@ -123,7 +123,7 @@ export function drawingHint(tool: Tool, draft?: GeoDraft): HintItem[] {
 
 export function numberPreviewHint(step: number): HintItem[] {
     const spacing = Number(displayValue(step, gridStep.step));
-    return [hint("拖动中按 " + spacing + " " + gridStep.unit + " 间距预览", [], true)];
+    return [hint(i18n.t("drawing.previewSpacing", { spacing, unit: gridStep.unit }), [], true)];
 }
 
 export { fieldRange as readingRange } from "../../core/design/results.ts";

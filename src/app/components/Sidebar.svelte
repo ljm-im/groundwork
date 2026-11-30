@@ -1,6 +1,6 @@
 <aside class="inspector" class:closed={layout.propertiesClosed} style:--upper={layout.upper * 100 + "%"} inert={!!editor.busy}>
     <div class="list-pane">
-        <nav class="side-tabs" aria-label="列表选项卡">
+        <nav class="side-tabs" aria-label={i18n.t("sidebar.tabs")}>
             {#each tabs as [tab, label, icon] (tab)}
                 <button class="icon-button" data-tab={tab} data-tip={label} aria-label={label} aria-pressed={editor.tab === tab} onclick={() => editor.changeTab(tab)}>
                     <Icon name={icon} />{#if tab === "issues" && errors}<i class="count-dot danger" id="issue-dot"></i>{/if}
@@ -12,9 +12,9 @@
                 <Heading kind="panel-heading" title={tabs.find(([id]) => id === editor.tab)?.[1]}>
                     {#snippet actions()}
                         {#if editor.tab === "terrain"}
-                            <AddButton label="新建地件" options={geoTools} choose={start} active={geoTools.some(({ id }) => editor.toolActive(id))} />
+                            <AddButton label={i18n.t("sidebar.newTerrain")} options={geoTools} choose={start} active={geoTools.some(({ id }) => editor.toolActive(id))} />
                         {:else if editor.tab === "marks"}
-                            <AddButton label="新建标记" options={markTools} choose={start} active={markTools.some(({ id }) => editor.toolActive(id))} />
+                            <AddButton label={i18n.t("sidebar.newMark")} options={markTools} choose={start} active={markTools.some(({ id }) => editor.toolActive(id))} />
                         {/if}
                     {/snippet}
                 </Heading>
@@ -29,7 +29,7 @@
             {/if}
         </div>
     </div>
-    <button class="split horizontal" data-split="upper" data-tip="调整属性区" aria-label="调整属性区" onpointerdown={onresize} ondblclick={ontoggle} onkeydown={onkey}></button>
+    <button class="split horizontal" data-split="upper" data-tip={i18n.t("sidebar.resize")} aria-label={i18n.t("sidebar.resize")} onpointerdown={onresize} ondblclick={ontoggle} onkeydown={onkey}></button>
     <div id="properties" hidden={layout.propertiesClosed}>
         {#if editor.project}
             {#key inspected}
@@ -90,6 +90,7 @@
 </style>
 
 <script lang="ts">
+    import * as i18n from "../i18n.svelte.ts";
     import * as session from "../state/session.svelte.ts";
     import { type Layout } from "../state/layout.ts";
     import Terrain from "./Terrain.svelte";
@@ -110,16 +111,16 @@
     let { editor, layout, onresize, ontoggle, onkey }: {
         editor: session.Editor; layout: Layout; onresize: (e: PointerEvent) => void; ontoggle: () => void; onkey: (e: KeyboardEvent) => void;
     } = $props();
-    const tabs = [["terrain", "地件", "terrain"], ["inputs", "变量", "inputs"], ["marks", "标记", "marks"],
-        ["issues", "问题", "issues"], ["layers", "显示", "display"]] as const;
-    const geoTools = [{ id: "pen", name: "钢笔", icon: "pen" }, { id: "rect", name: "矩形", icon: "rect" },
-        { id: "circle", name: "圆", icon: "circle" }, { id: "sector", name: "扇形", icon: "sector" }, { id: "strip", name: "条带", icon: "strip" }] as const;
-    const markTools = [{ id: "textMark", name: "文字标记", icon: "textMark" }, { id: "scaleMark", name: "比例尺", icon: "scaleMark" },
-        { id: "section", name: "剖面线", icon: "sectionMark" }] as const;
+    const tabs = [["terrain", i18n.t("common.terrainElement"), "terrain"], ["inputs", i18n.t("sidebar.variables"), "inputs"], ["marks", i18n.t("common.mark"), "marks"],
+        ["issues", i18n.t("issues.title"), "issues"], ["layers", i18n.t("sidebar.display"), "display"]] as const;
+    const geoTools = [{ id: "pen", name: i18n.t("sidebar.pen"), icon: "pen" }, { id: "rect", name: i18n.t("sidebar.rectangle"), icon: "rect" },
+        { id: "circle", name: i18n.t("sidebar.circle"), icon: "circle" }, { id: "sector", name: i18n.t("sidebar.sector"), icon: "sector" }, { id: "strip", name: i18n.t("sidebar.strip"), icon: "strip" }] as const;
+    const markTools = [{ id: "textMark", name: i18n.t("marks.text"), icon: "textMark" }, { id: "scaleMark", name: i18n.t("marks.scale"), icon: "scaleMark" },
+        { id: "section", name: i18n.t("common.section"), icon: "sectionMark" }] as const;
     const searches = {
-        terrain: { id: "terrain-search", label: "查找地件", key: "terrainFilter" },
-        inputs: { id: "variable-search", label: "查找变量", key: "variableFilter" },
-        marks: { id: "mark-search", label: "查找标记", key: "markFilter" },
+        terrain: { id: "terrain-search", label: i18n.t("sidebar.findTerrain"), key: "terrainFilter" },
+        inputs: { id: "variable-search", label: i18n.t("sidebar.findVariable"), key: "variableFilter" },
+        marks: { id: "mark-search", label: i18n.t("sidebar.findMark"), key: "markFilter" },
         issues: undefined, layers: undefined
     } as const;
     let search = $derived(searches[editor.tab]);

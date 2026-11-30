@@ -341,9 +341,9 @@ export function checkFileMenu(url: string) {
         });
         assert.equal(center.height, 40);
         assert(Math.abs(center.offset) < 1);
-        for (const { state, token } of [
-            { state: "已保存", token: "--accent" }, { state: "未保存", token: "--warning" },
-            { state: "正在保存", token: "--text-secondary" }, { state: "保存失败", token: "--danger" }
+        for (const { state, label, token } of [
+            { state: "saved", label: "已保存", token: "--accent" }, { state: "dirty", label: "未保存", token: "--warning" },
+            { state: "saving", label: "正在保存", token: "--text-secondary" }, { state: "failed", label: "保存失败", token: "--danger" }
         ] as const) {
             await evaluate(state => window.curveMapProbe.editor!.saveState = state, state);
             const dot = await evaluate(token => {
@@ -356,10 +356,10 @@ export function checkFileMenu(url: string) {
                 reference.remove();
                 return actual;
             }, token);
-            assert.deepEqual(dot, { state, color: dot.expected, expected: dot.expected, tip: null, items: ["dirty-dot", "filename"],
+            assert.deepEqual(dot, { state: label, color: dot.expected, expected: dot.expected, tip: null, items: ["dirty-dot", "filename"],
                 text: "round46-file-menu.json" });
         }
-        await evaluate(() => window.curveMapProbe.editor!.saveState = "已保存");
+        await evaluate(() => window.curveMapProbe.editor!.saveState = "saved");
 
         const before = await evaluate(() => window.probe.opens);
         await key("o", 2);

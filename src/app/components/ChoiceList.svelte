@@ -5,7 +5,7 @@
     }}>
     {#if back}
         <button class="ref-back" role="option" aria-selected={current === backId} onclick={back}>
-            <Icon name="chevronLeft" />返回
+            <Icon name="chevronLeft" />{i18n.t("common.back")}
         </button>
     {/if}
     {#each groups as group, index (index)}
@@ -33,6 +33,7 @@
 </style>
 
 <script lang="ts">
+    import * as i18n from "../i18n.svelte.ts";
     import { onMount, tick } from "svelte";
     import { composingKey } from "../state/numbers.ts";
     import { focusPopupButton, focusPopupOnOpen, menuDirection, movePopupButton, placePopup, popupButtons } from "../state/popup.ts";
@@ -81,7 +82,7 @@
         e.preventDefault(); e.stopPropagation();
         const focused = inputNavigation ? currentButton : targets.find(button => button === document.activeElement);
         const button = pointerOpened && !focused && (e.key === "ArrowDown" || e.key === "ArrowUp") ?
-                itemButton(targets, selected) ?? (e.key === "ArrowDown" ? targets[0] : targets.at(-1)) :
+            itemButton(targets, selected) ?? (e.key === "ArrowDown" ? targets[0] : targets.at(-1)) :
                 movePopupButton(targets, focused, e.key, currentButton);
         if (!button) return;
         if (inputNavigation) {

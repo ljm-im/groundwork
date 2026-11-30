@@ -1,12 +1,13 @@
+import * as i18n from "../i18n.svelte.ts";
 import { gridDefaults, layerDefaults, type GridDisplay } from "../../core/edit/display.ts";
 
 export const layerNames = {
-    geoNodes: "地件轮廓",
-    sections: "剖面线",
-    labels: "地件名称",
-    marks: "标记",
-    issues: "问题位置",
-    geometry: "几何变量"
+    geoNodes: i18n.t("layers.terrainOutlines"),
+    sections: i18n.t("common.section"),
+    labels: i18n.t("layers.terrainNames"),
+    marks: i18n.t("common.mark"),
+    issues: i18n.t("layers.issuePositions"),
+    geometry: i18n.t("layers.geometryVariables")
 };
 
 const storageKey = "groundwork/map-display-v1";

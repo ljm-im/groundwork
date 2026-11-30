@@ -3,7 +3,7 @@
 {/snippet}
 {#snippet curveInput(label: string, curve: ProfileCurve, index: number, holder: HolderLayer)}
     {@const slot = geometrySlot(d, n.id, index)!}
-    {@const redrawLabel = "选取或重画" + placementRedrawLabel(slot)}
+    {@const redrawLabel = i18n.t("common.selectOrRedraw", { name: placementRedrawLabel(slot) })}
     <GeometryInput {label} active={holder.group === "shore" && editor.holderSelected("shore")}
         onclick={() => editor.openCurve(slot)} onmouseenter={() => editor.hoverHolder(holder.group, holder.index, true)} onmouseleave={clearHover}
         redraw={() => editor.pickOrRedrawCurve(slot.key, placementRedrawLabel(slot))} {redrawLabel} redrawing={editor.curveToolActive(slot.key)}
@@ -14,21 +14,21 @@
             change={ease => editor.setLineEase(slot.key, ease)} />
     {/if}
     {#if holder.group === "ridges" || holder.group === "valleys" || holder.group === "lines"}
-        <CheckboxRow label="闭合" checked={curve.closed} disabled={curve.nodes.length < 3}
+        <CheckboxRow label={i18n.t("drawing.close")} checked={curve.closed} disabled={curve.nodes.length < 3}
             change={closed => editor.setCurveClosed(n.id, index, closed)} />
     {/if}
 {/snippet}
 {#snippet memberActions(group: FunctionMember, index: number)}
     {@const name = memberLabel(group)}
-    {@const copy = "复制" + name}
-    {@const remove = "删除" + name}
+    {@const copy = i18n.t("common.copy", { name })}
+    {@const remove = i18n.t("common.delete", { name })}
     <button class="icon-button" aria-label={copy} data-tip={copy} onclick={() => editor.changeMember(n.id, group, index, true)}><Icon name="copy" /></button>
     <button class="icon-button danger" aria-label={remove} data-tip={remove} onclick={() => editor.changeMember(n.id, group, index, false)}><Icon name="delete" /></button>
 {/snippet}
 {#snippet profileMembers(group: ProfileGroup, count: number)}
     {@const spec = profileGroups[group]}
     <Part title={spec.label}>
-        {#snippet actions()}<AddButton label={"添加" + spec.label} active={editor.toolActive(spec.tool, n.id)} action={() => editor.setTool(spec.tool, n.id)} />{/snippet}
+        {#snippet actions()}<AddButton label={i18n.t("common.add", { name: spec.label })} active={editor.toolActive(spec.tool, n.id)} action={() => editor.setTool(spec.tool, n.id)} />{/snippet}
         {#each Array(count).keys() as j (editor.subitemKey(n.id, group, j))}
             {@const path = profileIndex(f, group, j)}
             <Subitem label={spec.label + " " + (j + 1)} open={editor.subitemOpen(n.id, group, j)} onclick={() => editor.toggleSubitem(n.id, group, j)}
@@ -42,7 +42,7 @@
 {/snippet}
 <PropertyPane {editor}>
     {#snippet title()}
-        <PropertyTitle name={n.label} category="地件" icon="terrain" rename={name => editor.editNode(n.id, item => item.label = name)} disabled={!!n.disabled}
+        <PropertyTitle name={n.label} category={i18n.t("common.terrainElement")} icon="terrain" rename={name => editor.editNode(n.id, item => item.label = name)} disabled={!!n.disabled}
             toggle={() => editor.toggle(n.id)} copy={() => editor.duplicate(n.id)} remove={() => editor.removeGeo(n.id)} />
     {/snippet}
     {#snippet children(tab)}
@@ -51,25 +51,25 @@
                 setLabelVisibility={visible => editor.editNode(n.id, item => item.showLabel = visible)} />
         {:else if tab === "region"}
             {#if c.type === "outline"}
-                <Part title="区域">
-                    {#snippet actions()}<AddButton label="添加轮廓" active={editor.toolActive("addOutline", n.id)} action={() => editor.setTool("addOutline", n.id)} />{/snippet}
+                <Part title={i18n.t("common.region")}>
+                    {#snippet actions()}<AddButton label={i18n.t("inspector.addOutline")} active={editor.toolActive("addOutline", n.id)} action={() => editor.setTool("addOutline", n.id)} />{/snippet}
                     {#each c.outlines.keys() as i (editor.subitemKey(n.id, "outlines", i))}
                         {@const outline = geometryPath(resolved, i)!}
-                        <Subitem label={"轮廓 " + (i + 1)} open={editor.subitemOpen(n.id, "outlines", i)} onclick={() => editor.toggleSubitem(n.id, "outlines", i)}
+                        <Subitem label={i18n.t("common.indexedName", { name: i18n.t("common.outline"), index: i + 1 })} open={editor.subitemOpen(n.id, "outlines", i)} onclick={() => editor.toggleSubitem(n.id, "outlines", i)}
                             outline={outline.nodes[0].id} selected={editor.holderSelected("outlines", i)} onmouseenter={() => editor.hoverHolder("outlines", i)} onmouseleave={clearHover}
                             reference={{ editor, slot: geometrySlot(d, n.id, i)! }}>
                             {#snippet actions()}
                                 {#if c.outlines.length > 1}
-                                    <button class="icon-button danger" aria-label="删除轮廓" data-tip="删除轮廓" onclick={() => editor.removeOutline(n.id, i)}><Icon name="delete" /></button>
+                                    <button class="icon-button danger" aria-label={i18n.t("inspector.deleteOutline")} data-tip={i18n.t("inspector.deleteOutline")} onclick={() => editor.removeOutline(n.id, i)}><Icon name="delete" /></button>
                                 {/if}
                             {/snippet}
-                            {@render curveInput("曲线", outline, i, holderLayer("outlines", i))}
+                            {@render curveInput(i18n.t("common.curve"), outline, i, holderLayer("outlines", i))}
                         </Subitem>
                     {/each}
                 </Part>
             {:else if c.type === "strip"}
-                <Part title="区域">
-                    <GeometryInput label="边" icon="curve" summary={stripSummary(c)} active={editor.toolActive("strip", n.id)}
+                <Part title={i18n.t("common.region")}>
+                    <GeometryInput label={i18n.t("common.edge")} icon="curve" summary={stripSummary(c)} active={editor.toolActive("strip", n.id)}
                         onclick={() => editor.setTool("strip", n.id)} />
                     {#each [0, 1] as i (i)}
                         <Parameter {editor} node={n} address={["widths", i]} construction />
@@ -78,13 +78,13 @@
             {/if}
         {:else if tab === "function"}
             <Part>
-                <PropertySelect label="函数" group="函数" icon="function" value={f.type}
+                <PropertySelect label={i18n.t("common.function")} group={i18n.t("common.function")} icon="function" value={f.type}
                     options={allowedFunctions(n).map(id => ({ id, name: functionTable[id].name, builtin: isBuiltinFunction(id) }))}
                     choose={id => editor.switchFunction(n, id as GeoFunction["type"])} />
-                <PropertySelect label="输出到" group="场" icon="field" value={n.field} options={fields} fallback={declarationName(d, "field", n.field) ?? "找不到场“" + n.field + "”"}
+                <PropertySelect label={i18n.t("common.outputTo")} group={i18n.t("common.field")} icon="field" value={n.field} options={fields} fallback={declarationName(d, "field", n.field) ?? i18n.t("errors.missingField", { id: n.field })}
                     choose={id => editor.editNode(n.id, v => v.field = id)} />
                 {#if f.type === "slope"}
-                    <PropertySelect label="坡面形式" value={f.kind} options={[{ id: "path", name: "沿路径" }, { id: "radial", name: "径向" }]}
+                    <PropertySelect label={i18n.t("inspector.slopeForm")} value={f.kind} options={[{ id: "path", name: i18n.t("inspector.alongPath") }, { id: "radial", name: i18n.t("inspector.radial") }]}
                         choose={kind => editor.switchFunction(n, "slope", kind === "radial" ? "radial" : "path")} />
                 {/if}
                 {#each mainParameters as p (p.key.join("."))}
@@ -100,7 +100,7 @@
             </Part>
             {#if advancedParameters.length}
                 <Part>
-                    <Subitem label="高级" open={editor.subitemOpen(n.id, "advanced")} onclick={() => editor.toggleSubitem(n.id, "advanced")}>
+                    <Subitem label={i18n.t("inspector.advanced")} open={editor.subitemOpen(n.id, "advanced")} onclick={() => editor.toggleSubitem(n.id, "advanced")}>
                         {#each advancedParameters as p (p.key.join("."))}{@render param(p.key)}{/each}
                     </Subitem>
                 </Part>
@@ -108,10 +108,10 @@
             {#if f.type === "mountain"}
                 {@render profileMembers("ridges", f.ridges.length)}
                 {@render profileMembers("valleys", f.valleys.length)}
-                <Part title="山峰">
-                    {#snippet actions()}<AddButton label="添加山峰" active={editor.toolActive("peak", n.id)} action={() => editor.setTool("peak", n.id)} />{/snippet}
+                <Part title={i18n.t("drawing.peak")}>
+                    {#snippet actions()}<AddButton label={i18n.t("inspector.addPeak")} active={editor.toolActive("peak", n.id)} action={() => editor.setTool("peak", n.id)} />{/snippet}
                     {#each f.peaks.keys() as j (editor.subitemKey(n.id, "peaks", j))}
-                        <Subitem label={"山峰 " + (j + 1)} open={editor.subitemOpen(n.id, "peaks", j)} onclick={() => editor.toggleSubitem(n.id, "peaks", j)}
+                        <Subitem label={i18n.t("common.indexedName", { name: i18n.t("drawing.peak"), index: j + 1 })} open={editor.subitemOpen(n.id, "peaks", j)} onclick={() => editor.toggleSubitem(n.id, "peaks", j)}
                             selected={editor.holderSelected("peaks", j)} onmouseenter={() => editor.hoverHolder("peaks", j)} onmouseleave={clearHover}>
                             {#snippet actions()}{@render memberActions("peaks", j)}{/snippet}
                             <PointInput {editor} label={geoParameter(n, ["function", "peaks", j, "at"])!.label} holder={holderLayer("peaks", j)} />
@@ -129,6 +129,7 @@
 </PropertyPane>
 
 <script lang="ts">
+    import * as i18n from "../i18n.svelte.ts";
     import { declarationName } from "../state/declarations.ts";
     import * as session from "../state/session.svelte.ts";
     import { allowedFunctions } from "../../core/edit/geoNodes.ts";
@@ -174,8 +175,8 @@
     }
     function stripSummary(construction: Strip) {
         const names = construction.of.map(id => "“" + nameOf(id) + "”");
-        const edge = names.length === 2 ? names.join("和") + "的公共边" : names[0] + "的轮廓";
+        const edge = names.length === 2 ? i18n.t("inspector.sharedEdge", { first: names[0], second: names[1] }) : i18n.t("inspector.outlineOf", { name: names[0] });
         const range = construction.range;
-        return range ? edge + "，从“" + range.from + "”到“" + range.to + "”" : edge;
+        return range ? i18n.t("inspector.edgeRange", { edge, from: range.from, to: range.to }) : edge;
     }
 </script>

@@ -1,10 +1,11 @@
 <PropertyPane {editor}>
-    {#snippet title()}<PropertyTitle name="项目" category="项目" icon="project" />{/snippet}
+    {#snippet title()}<PropertyTitle name={i18n.t("common.project")} category={i18n.t("common.project")} icon="project" />{/snippet}
     <Description {editor} target={{ group: "design" }} />
-    <Part title="地形计算"><NumberInput {editor} label={gridStep.label} unit={gridStep.unit} step={gridStep.step} kind="literal" address={gridStep.key} /></Part>
+    <Part title={i18n.t("inspector.calculation")}><NumberInput {editor} label={gridStep.label} unit={gridStep.unit} step={gridStep.step} kind="literal" address={gridStep.key} /></Part>
 </PropertyPane>
 
 <script lang="ts">
+    import * as i18n from "../i18n.svelte.ts";
     import * as session from "../state/session.svelte.ts";
     import Part from "./Part.svelte";
     import Description from "./Description.svelte";

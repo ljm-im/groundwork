@@ -1,3 +1,4 @@
+import * as i18n from "../i18n.svelte.ts";
 import { declarationName } from "./declarations.ts";
 import { literalPattern, tokens } from "../../core/design/expression.ts";
 import { type Slot } from "../../core/design/parameters.ts";
@@ -23,7 +24,7 @@ export function numericText(text: string, literal: boolean, unit = "") {
     if (literal && unit && text.trimEnd().endsWith(unit)) text = text.trimEnd().slice(0, -unit.length);
     const trimmed = text.trim().replaceAll("×", "*").replaceAll("÷", "/").replaceAll("−", "-");
     if (literalPattern.test(trimmed) && Number.isFinite(Number(trimmed))) return Number(trimmed);
-    if (literal) throw Error("这里只能输入一个数");
+    if (literal) throw Error(i18n.t("errors.numberOnly"));
     return trimmed;
 }
 export function adjustInputStep(value: number, steps: number) {
@@ -108,9 +109,9 @@ export function repeatButton(change: () => void) {
 
 export function referenceLabel(key: string, d: Design, slots: Map<string, Slot>) {
     const kind = key.slice(0, key.indexOf(":")), id = key.slice(kind.length + 1);
-    if (kind === "field") return { icon: "field" as const, builtin: isBuiltin("field", id), name: declarationName(d, "field", id) ?? "找不到场“" + id + "”" };
+    if (kind === "field") return { icon: "field" as const, builtin: isBuiltin("field", id), name: declarationName(d, "field", id) ?? i18n.t("errors.missingField", { id }) };
     const s = slots.get(key);
-    if (kind === "input") return { icon: "inputs" as const, builtin: isBuiltin("input", id), name: declarationName(d, "input", id) ?? "找不到数值变量“" + id + "”" };
+    if (kind === "input") return { icon: "inputs" as const, builtin: isBuiltin("input", id), name: declarationName(d, "input", id) ?? i18n.t("errors.missingInput", { id }) };
     return { icon: s?.output ? "outputValue" : "property", builtin: false, name: s?.name ?? id, property: s?.label } as const;
 }
 // A reference chip occupies one caret stop and serializes to its full JSON reference.
@@ -259,5 +260,5 @@ export function numericCaret(input: HTMLElement) {
 
 export const zoomPercentRange: Range = [5, 3000, 1];
 export function validateZoom(value: number) {
-    if (!Number.isFinite(value) || value < zoomPercentRange[0] || value > zoomPercentRange[1]) throw Error("请输入 5% 到 3000% 之间的数字");
+    if (!Number.isFinite(value) || value < zoomPercentRange[0] || value > zoomPercentRange[1]) throw Error(i18n.t("errors.zoomRange"));
 }

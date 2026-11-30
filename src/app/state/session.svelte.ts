@@ -1,3 +1,4 @@
+import * as i18n from "../i18n.svelte.ts";
 import { declarationName } from "./declarations.ts";
 import { tick } from "svelte";
 import { type ProjectView } from "../../core/project.ts";
@@ -43,8 +44,8 @@ import { showsParameterGeometry } from "../../render/geoOverlay.ts";
 import { DesignFiles, type FileAction, type SaveState } from "./files.ts";
 import { errorText, type Design, type Expression, type Gesture, type Issue, type Layer, type Mark, type Point, type Selection, type Tab, type Tool } from "../types.ts";
 
-const unavailableParameters = "切换后不再使用的参数仍被引用，请先修改以下引用位置。";
-const deletionTitle = (name: string) => "无法删除“" + name + "”";
+const unavailableParameters = i18n.t("dialogs.unavailableParameters");
+const deletionTitle = (name: string) => i18n.t("dialogs.cannotDelete", { name });
 function nextSectionId(d: Design) {
     const ids = new Set(d.sections.map(section => section.id));
     return [..."ABCDEFGHIJKLMNOPQRSTUVWXYZ"].find(id => !ids.has(id)) ?? nextId(ids, "S");
@@ -212,8 +213,8 @@ export class Editor {
     toast = $state.raw<{ text: string; point?: Point } | null>(null);
     removal = $state.raw<{ title: string; items?: RemovalItem[]; detail: string; action?: string; perform?: () => void } | null>(null);
     fileRequest = $state<FileAction | null>(null);
-    filename = $state("未打开文件");
-    saveState = $state<SaveState>("已保存");
+    filename = $state(i18n.t("files.noFile"));
+    saveState = $state<SaveState>("saved");
     dirty = $state(false);
     canUndo = $state(false);
     canRedo = $state(false);
@@ -545,12 +546,12 @@ export class Editor {
         if (typeof target === "string") {
             const item = geometryAt(design, target);
             if (!item || !("point" in item)) return;
-            point = { id: target, title: "移动点" };
+            point = { id: target, title: i18n.t("geometry.movePoint") };
         }
         else {
             const slot = pointSlotForSelection(design, target);
             if (!slot) return;
-            point = { target, title: "选取或移动“" + slot.name + "”的" + slot.label.split(".")[0] };
+            point = { target, title: i18n.t("geometry.pickPointTitle", { name: slot.name, part: slot.label.split(".")[0] }) };
         }
         this.setTool("pointPlacement");
         this.geoDraft = { ...startDrawing(this, "pointPlacement"), point };
@@ -691,7 +692,7 @@ export class Editor {
         const { id, slot: source } = graph.source(slot), pointUsers = curveNodePointUsers(this.project.design, id);
         if (!pointUsers.length) return false;
         this.cancelDrawing();
-        this.blockRemoval("无法重画“" + source.name + "”", pointUsers.map(slot => this.removalItem({ kind: "geometry", slot })));
+        this.blockRemoval(i18n.t("geometry.cannotRedraw", { name: source.name }), pointUsers.map(slot => this.removalItem({ kind: "geometry", slot })));
         return true;
     }
     drawCurve(key: string, endpoint?: number, ownPage = false, pickLabel?: string) {
@@ -703,7 +704,7 @@ export class Editor {
         this.geoDraft = startCurveDrawing(this, mode, key, endpoint, ownPage);
         if (pickLabel && slot.holder) {
             const label = slot.holder.kind === "outline" ? slot.holder.label : pickLabel;
-            this.geoDraft.curve!.pick = { label: "“" + slot.name + "”的" + label };
+            this.geoDraft.curve!.pick = { label: i18n.t("geometry.pickCurveLabel", { name: slot.name, part: label }) };
         }
         updatePreview(this, this.geoDraft);
         this.map.canvas.focus({ preventScroll: true });
@@ -884,7 +885,7 @@ export class Editor {
     private generate(design: Design | string, reset = false, immediate = false) {
         return this.compute.generate(design, reset, missing => {
             if (immediate) return;
-            this.busyText = missing === "base" ? "正在生成地形…" : missing === "natural" ? "正在更新地件…" : null;
+            this.busyText = missing === "base" ? i18n.t("inspector.generating") : missing === "natural" ? i18n.t("inspector.updating") : null;
         });
     }
     async replace(design: Design | string, reset = false, state = reset ? null : this.selectionPath) {
@@ -984,7 +985,7 @@ export class Editor {
         if (!this.geoDraft) return;
         const draft = $state.snapshot(this.geoDraft);
         if (draft.tool === "strip" && !this.drawingReady) {
-            this.message(draft.ids.length ? "请选择起止节点" : "请先在地图上选择地件");
+            this.message(draft.ids.length ? i18n.t("drawing.chooseEndpoints") : i18n.t("drawing.chooseTerrain"));
             return;
         }
         if (draft.tool === "continueCurve" && !this.drawingReady) {
@@ -993,7 +994,7 @@ export class Editor {
         }
         if (draft.tool === "geometryPoint" || draft.tool === "geometryCurve" || draft.tool === "geometryClosed" || draft.curve) {
             if (!this.drawingReady) {
-                this.message(draft.tool === "geometryClosed" || draft.curve?.requiredClosed || draft.closed ? "闭合曲线至少需要三个节点" : "曲线至少需要两个节点");
+                this.message(draft.tool === "geometryClosed" || draft.curve?.requiredClosed || draft.closed ? i18n.t("errors.closedNodes") : i18n.t("errors.openNodes"));
                 return;
             }
             const info = draft.curve;
@@ -1021,7 +1022,7 @@ export class Editor {
         }
         if (draft.tool === "section") return this.edit(d => {
             const id = nextSectionId(d);
-            const label = nextId(d.sections.map(section => section.label), "剖面线 ");
+            const label = nextId(d.sections.map(section => section.label), i18n.t("defaultNames.sectionPrefix"));
             d.sections.push({ id, label, points: [holdPoint(d, draft.nodes[0].p), holdPoint(d, draft.nodes[1].p)] });
             return { kind: "section", id };
         }, () => this.revealSections?.());
@@ -1051,7 +1052,7 @@ export class Editor {
         if (type === f.type && (!form || f.kind === slope)) return;
         const uses = parameterRemovalUses(this.project.design, at => at.kind === "geo" && at.id === n.id && at.path[0] === "function" &&
             (!form || (f.kind === "path" ? at.path[1] === "lines" : at.path[1] !== "lines")));
-        if (uses.length) return this.blockRemoval(form ? "无法切换坡面形式" : "无法切换函数", uses.map(use => this.removalItem(use)), unavailableParameters);
+        if (uses.length) return this.blockRemoval(form ? i18n.t("dialogs.cannotChangeSlope") : i18n.t("dialogs.cannotChangeFunction"), uses.map(use => this.removalItem(use)), unavailableParameters);
         return this.edit(d => {
             const node = geoAt(d, n.id);
             if (form && node.function.type === "slope") {
@@ -1225,16 +1226,16 @@ export class Editor {
             } };
         }
         const { id, label } = use.node;
-        return use.kind === "strip" ? this.geoReference(id, label, "边", "region") : this.geoReference(id, label, "输出到", "function");
+        return use.kind === "strip" ? this.geoReference(id, label, i18n.t("common.edge"), "region") : this.geoReference(id, label, i18n.t("common.outputTo"), "function");
     }
-    private blockRemoval(title: string, items: RemovalItem[], detail = "请先修改以下引用位置。") {
+    private blockRemoval(title: string, items: RemovalItem[], detail = i18n.t("dialogs.references")) {
         this.removal = { title, detail, items };
     }
     removeOutline(id: string, index: number) {
         const d = this.project.design, c = geoAt(d, id).construction;
         if (c.type !== "outline" || c.outlines.length < 2 || !c.outlines[index]) return;
         const uses = geometryItemCurveUses(d, id, ["construction", "outlines"], index);
-        if (uses.length) return this.blockRemoval(deletionTitle("轮廓 " + (index + 1)), uses.map(use => this.removalItem(use)));
+        if (uses.length) return this.blockRemoval(deletionTitle(i18n.t("common.indexedName", { name: i18n.t("common.outline"), index: index + 1 })), uses.map(use => this.removalItem(use)));
         const affected = rangeUsers(d, id, geometryPath(geoAt(this.project.resolved, id), index)!.nodes.map(v => v.id));
         const perform = () => {
             this.edit(draft => {
@@ -1244,8 +1245,8 @@ export class Editor {
                 this.shiftSelectedHolder(id, "outlines", index, false);
             });
         };
-        this.removal = { title: "删除这条轮廓？", detail: affected.length ? "以下条带将找不到范围节点。" : "",
-            items: affected.map(v => this.geoReference(v.id, v.label, "边", "region")), action: "删除轮廓", perform };
+        this.removal = { title: i18n.t("dialogs.confirmOutline"), detail: affected.length ? i18n.t("dialogs.outlineUsedByStrip") : "",
+            items: affected.map(v => this.geoReference(v.id, v.label, i18n.t("common.edge"), "region")), action: i18n.t("inspector.deleteOutline"), perform };
     }
     removeGeo(id: string) {
         const d = this.project.design, n = geoAt(d, id);
@@ -1266,7 +1267,7 @@ export class Editor {
         const d = this.project.design, graph = this.curves, slot = geometrySlot(d, h.id, control.path, h.kind === "geometry")!;
         const uses = curveNodeUsers(d, slot, index, graph);
         if (uses.parameters.length || uses.points.length)
-            return this.blockRemoval(deletionTitle((segment ? "线段 " : "节点 ") + (control.index + 1)), [
+            return this.blockRemoval(deletionTitle(i18n.t("common.indexedName", { name: i18n.t(segment ? "common.segment" : "common.node"), index: control.index + 1 })), [
                 ...uses.parameters.map(use => this.referenceItem(use)), ...uses.points.map(slot => this.removalItem({ kind: "geometry", slot }))
             ]);
         const source = graph.source(slot).slot.key, affected = new Map<string, GeoNode>();
@@ -1282,9 +1283,9 @@ export class Editor {
                 if (next) this.selectNode(h, control.path, next.id);
             });
         };
-        const action = segment ? "删除线段" : "删除节点";
-        if (affected.size) this.removal = { title: action + "？", detail: "以下条带的范围将报告找不到节点。",
-            action, items: [...affected.values()].map(r => this.geoReference(r.id, r.label, "边", "region")), perform };
+        const action = segment ? i18n.t("contextMenu.deleteSegment") : i18n.t("contextMenu.deleteNode");
+        if (affected.size) this.removal = { title: i18n.t("dialogs.confirmPart", { action }), detail: i18n.t("dialogs.missingStripNodes"),
+            action, items: [...affected.values()].map(r => this.geoReference(r.id, r.label, i18n.t("common.edge"), "region")), perform };
         else return perform();
     }
     setLineEase(key: string, ease: boolean) {
@@ -1453,8 +1454,8 @@ export class Editor {
             const id = nextId(d.marks.map(m => m.id), "mark-");
             const follow = defaultFollow(kind), [x, y] = this.map.world(...screen);
             const point = holdPoint(d, [+x.toFixed(2), +y.toFixed(2)]);
-            d.marks.push(kind === "scale" ? { id, kind, label: "比例尺", point, screen, follow, length: markParameters.scale.default } :
-                { id, kind, label: "文字标记 " + id.slice(5), point, screen, follow });
+            d.marks.push(kind === "scale" ? { id, kind, label: i18n.t("marks.scale"), point, screen, follow, length: markParameters.scale.default } :
+                { id, kind, label: i18n.t("defaultNames.textMark", { index: id.slice(5) }), point, screen, follow });
             return { kind: "mark", id };
         });
     }
@@ -1463,7 +1464,7 @@ export class Editor {
         if (!current || current.follow === follow) return;
         if (current.kind === "scale" && follow === "screen") {
             const uses = parameterRemovalUses(design, at => at.kind === "mark" && at.id === id && at.path[0] === "length");
-            if (uses.length) return this.blockRemoval("无法改为跟随屏幕", uses.map(use => this.removalItem(use)), unavailableParameters);
+            if (uses.length) return this.blockRemoval(i18n.t("dialogs.cannotFollowScreen"), uses.map(use => this.removalItem(use)), unavailableParameters);
         }
         const resolved = this.project.resolved.marks.find(m => m.id === id)!;
         const point = this.map.visibleMarkPoint(resolved);
@@ -1484,7 +1485,7 @@ export class Editor {
         return this.edit(d => {
             const copy = structuredClone(d.marks.find(m => m.id === id)!);
             copy.id = nextId(d.marks.map(m => m.id), "mark-");
-            copy.label += " 副本";
+            copy.label = i18n.t("common.copyName", { name: copy.label });
             copyHeldGeometry(d, [copy.point], at => at.kind === "mark" && at.id === id);
             d.marks.push(copy);
             return { kind: "mark", id: copy.id };
@@ -1494,7 +1495,7 @@ export class Editor {
         return this.edit(d => {
             const copy = structuredClone(d.sections.find(s => s.id === id)!);
             copy.id = nextSectionId(d);
-            copy.label += " 副本";
+            copy.label = i18n.t("common.copyName", { name: copy.label });
             copyHeldGeometry(d, copy.points, at => at.kind === "section" && at.id === id);
             d.sections.push(copy);
             return { kind: "section", id: copy.id };
@@ -1516,9 +1517,9 @@ export class Editor {
             if (group === "outlines") return this.removeOutline(root.id, index);
             if (group === "ridges" || group === "valleys" || group === "lines" || group === "peaks")
                 return this.changeMember(root.id, group, index, false);
-            const label = group === "endpoints" ? index === 0 ? "起点" : "终点" :
-                group === "shore" ? "海岸线" : group === "harbor" ? "港湾圆心" : "圆心";
-            return this.blockRemoval(deletionTitle(label), [], "当前对象必须保留“" + label + "”。");
+            const label = group === "endpoints" ? index === 0 ? i18n.t("common.start") : i18n.t("common.end") :
+                group === "shore" ? i18n.t("drawing.shore") : group === "harbor" ? i18n.t("drawing.harborCenter") : i18n.t("drawing.center");
+            return this.blockRemoval(deletionTitle(label), [], i18n.t("dialogs.requiredObject", { name: label }));
         }
         return this.removeElement(root);
     }
@@ -1530,9 +1531,9 @@ export class Editor {
             const items = removalUses(d, kind, h.id).map(use => this.removalItem(use));
             const item = (kind === "input" ? d.inputs : kind === "field" ? d.fields : d.geometry)[h.id];
             if (items.length) return this.blockRemoval(deletionTitle(item.label ?? h.id), items,
-                kind === "geometry" ? "以下位置仍在使用它，请先修改。" : undefined);
+                kind === "geometry" ? i18n.t("dialogs.usedGeometry") : undefined);
             if (kind === "geometry" && !d.geometry[h.id].independent)
-                return this.blockRemoval(deletionTitle(item.label ?? h.id), [], "只能删除独立的几何对象。");
+                return this.blockRemoval(deletionTitle(item.label ?? h.id), [], i18n.t("dialogs.onlyIndependent"));
             return this.edit(d => {
                 removeDeclaration(d, kind, h.id, kind === "geometry" ? undefined : declarationName(d, kind, h.id));
                 if (this.selection?.kind === h.kind && this.selection.id === h.id) return null;

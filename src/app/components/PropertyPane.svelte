@@ -1,10 +1,10 @@
 <div class="property-inspector" class:tabbed={showTabs}>
     {#if showTabs}
-        <nav class="side-tabs" aria-label="属性选项卡">
+        <nav class="side-tabs" aria-label={i18n.t("inspector.tabs")}>
             {#each tabs as [tab, label, icon] (tab)}
                 <button class="icon-button" data-property-tab={tab} data-tip={label} aria-label={label}
                     aria-pressed={!nested && editor.propertyTab === tab} onclick={() => editor.changePropertyTab(tab)}>
-                    <Icon name={icon} />{#if tab === "issues" && errors}<i class="count-dot danger" aria-label="有错误"></i>{/if}
+                    <Icon name={icon} />{#if tab === "issues" && errors}<i class="count-dot danger" aria-label={i18n.t("issues.hasErrors")}></i>{/if}
                 </button>
             {/each}
             {#if nested && editor.geometryPage}
@@ -35,6 +35,7 @@
 </style>
 
 <script lang="ts">
+    import * as i18n from "../i18n.svelte.ts";
     import { type Snippet } from "svelte";
     import { objectIssues } from "../../core/checks/issues.ts";
     import { geometryIcon, propertyTabs, type PropertyTab } from "../state/inspector.ts";

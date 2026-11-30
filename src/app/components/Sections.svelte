@@ -1,4 +1,4 @@
-<section class="sections" aria-label="地形剖面">
+<section class="sections" aria-label={i18n.t("map.terrainSection")}>
     <div id="plots" class="plots">
         {#each editor.plotSections as section (section.id)}
             <div class="plot">
@@ -21,6 +21,7 @@
 </style>
 
 <script lang="ts">
+    import * as i18n from "../i18n.svelte.ts";
     import { type Section } from "../../core/design/v5.ts";
     import { fieldPrecision, fieldSettings } from "../../core/design/defaults.ts";
     import { type Terrain } from "../../core/design/results.ts";

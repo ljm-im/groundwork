@@ -14,15 +14,15 @@
             {/each}
         </ul>
     {/if}
-    <form method="dialog"><button value="cancel">{editor.removal?.perform ? "取消" : "关闭"}</button>{#if editor.removal?.perform}<button class="danger" value="remove">{editor.removal.action ?? "确认删除"}</button>{/if}</form>
+    <form method="dialog"><button value="cancel">{editor.removal?.perform ? i18n.t("common.cancel") : i18n.t("common.close")}</button>{#if editor.removal?.perform}<button class="danger" value="remove">{editor.removal.action ?? i18n.t("dialogs.confirmDelete")}</button>{/if}</form>
 </dialog>
 <dialog bind:this={discard} id="discard-changes" class="dialog" aria-labelledby="discard-title" onclose={() => editor.fileRequest = null}>
-    <h2 id="discard-title">放弃未保存的修改？</h2>
+    <h2 id="discard-title">{i18n.t("files.discardTitle")}</h2>
     <form method="dialog">
-        <button value="cancel">取消</button>
+        <button value="cancel">{i18n.t("common.cancel")}</button>
         <button class="danger" value="discard" onclick={() => {
             if (editor.fileRequest) void editor.files.choose(editor.fileRequest, true);
-        }}>放弃修改</button>
+        }}>{i18n.t("files.discard")}</button>
     </form>
 </dialog>
 
@@ -63,6 +63,7 @@
 </style>
 
 <script lang="ts">
+    import * as i18n from "../i18n.svelte.ts";
     import * as session from "../state/session.svelte.ts";
     let { editor }: { editor: session.Editor } = $props();
     let remove: HTMLDialogElement, discard: HTMLDialogElement;

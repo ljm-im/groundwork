@@ -1,3 +1,4 @@
+import * as i18n from "../i18n.svelte.ts";
 import { declarationName } from "./declarations.ts";
 import { geoParameterName, type Address } from "../../core/design/parameters.ts";
 import { curveParameterName } from "../../core/design/curveReferences.ts";
@@ -8,14 +9,14 @@ import { errorText } from "../types.ts";
 
 function geoProperty(path: Address) {
     const [group, item] = path;
-    if (group === "field") return "输出到";
+    if (group === "field") return i18n.t("common.outputTo");
     if (group === "construction") {
-        if (item === "of" || item === "range") return "边";
-        if (item === "widths") return "条带宽度";
-        return "区域";
+        if (item === "of" || item === "range") return i18n.t("common.edge");
+        if (item === "widths") return i18n.t("inspector.stripWidth");
+        return i18n.t("common.region");
     }
-    if (group === "function") return item === "kind" ? "坡面形式" : "函数";
-    if (group === "disabled") return "启用状态";
+    if (group === "function") return item === "kind" ? i18n.t("inspector.slopeForm") : i18n.t("common.function");
+    if (group === "disabled") return i18n.t("inspector.enabledState");
 }
 
 type ProblemContext = "location" | "property" | "message";
@@ -39,20 +40,20 @@ export function designProblemText({ location, message }: DesignProblem, d: Desig
         const mark = d.marks.find(m => m.id === id);
         label = mark?.label;
         if (mark?.kind === "scale" && key === markParameters.scale.key[0]) property = markParameters.scale.label;
-        else if (key === "showValue") property = "显示场数值";
-        else if (key === "follow") property = "跟随";
+        else if (key === "showValue") property = i18n.t("common.fieldValue");
+        else if (key === "follow") property = i18n.t("marks.follow");
     }
     else if (kind === "geometry") label = d.geometry[id]?.label;
     else if (kind === "section") label = d.sections.find(s => s.id === id)?.label;
     else {
         label = declarationName(d, kind, id);
-        if (key === "unit") property = "单位";
-        if (key === "precision") property = "精度";
-        if (key === "range") property = "取值范围";
+        if (key === "unit") property = i18n.t("common.unit");
+        if (key === "precision") property = i18n.t("common.precision");
+        if (key === "range") property = i18n.t("common.range");
     }
-    if (!property && key === "label") property = "名称";
-    if (!property && key === "showLabel") property = "显示名称";
-    if (!property && key === "labelOffset") property = "名称位置";
+    if (!property && key === "label") property = i18n.t("common.name");
+    if (!property && key === "showLabel") property = i18n.t("common.showName");
+    if (!property && key === "labelOffset") property = i18n.t("common.namePosition");
     const prefix = context === "location" ? quotedLocation(label ?? id, property) : property;
     return prefix ? prefix + " " + message : message;
 }

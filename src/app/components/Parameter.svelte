@@ -14,6 +14,7 @@
 </style>
 
 <script lang="ts">
+    import * as i18n from "../i18n.svelte.ts";
     import { fieldSettings } from "../../core/design/defaults.ts";
     import * as session from "../state/session.svelte.ts";
     import { type GeoNode } from "../../core/design/v5.ts";
@@ -30,7 +31,7 @@
     let key = $derived(editor.numberEdits.key("geo:" + node.id + "." + (construction ? path : address).join(".")));
     let slot = $derived(editor.numberEdits.slots.get(key));
     let spec = $derived(slot?.spec ?? geoParameter(node, path));
-    let label = $derived(slot?.spec?.profile ? slot.spec.label : geoParameterName(d, node, path, false) ?? slot?.label ?? "数值");
+    let label = $derived(slot?.spec?.profile ? slot.spec.label : geoParameterName(d, node, path, false) ?? slot?.label ?? i18n.t("common.numericValue"));
     let field = $derived(fieldSettings(d.fields, node.field));
     let unit = $derived(spec ? parameterUnit(spec, field?.unit) : "");
 </script>

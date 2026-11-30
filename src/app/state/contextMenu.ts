@@ -1,3 +1,4 @@
+import * as i18n from "../i18n.svelte.ts";
 import { geometryAt, memberLabel, type FunctionMember } from "../../core/design/curveReferences.ts";
 import { isBuiltin } from "../../core/design/defaults.ts";
 import { neighbor, segmentType } from "../../core/design/path.ts";
@@ -16,9 +17,9 @@ interface Group { title: string; items: Action[] }
 type HandleSide = "in" | "out";
 
 function wholeCurveGroup(control: GeoControl, curve: Curve): Group {
-    return { title: curve.closed ? "闭合曲线" : "曲线", items: [
-        { id: "curve-auto", name: "全部节点改为自动平滑", icon: "nodeAuto", run: editor => editor.wholeCurve(control, "auto") },
-        { id: "curve-line", name: "全部线段改为直线", icon: "segmentLine", run: editor => editor.wholeCurve(control, "line") }
+    return { title: curve.closed ? i18n.t("common.closedCurve") : i18n.t("common.curve"), items: [
+        { id: "curve-auto", name: i18n.t("contextMenu.smoothCurve"), icon: "nodeAuto", run: editor => editor.wholeCurve(control, "auto") },
+        { id: "curve-line", name: i18n.t("contextMenu.straightenCurve"), icon: "segmentLine", run: editor => editor.wholeCurve(control, "line") }
     ] };
 }
 
@@ -26,28 +27,28 @@ function geometryGroups(selection: Selection, control: GeoControl, curve: Curve,
     const groups: Group[] = [], { index } = control;
     if (control.role === "vertex") {
         const node = curve.nodes[index];
-        groups.push({ title: "节点类型", items: nodeModes.map(([id, name, icon]) => ({
+        groups.push({ title: i18n.t("geometry.nodeType"), items: nodeModes.map(([id, name, icon]) => ({
             id, name, icon, selected: node.mode === id, disabled: id === "manual" && !canSetManual(curve, index),
             run: editor => editor.pathNodeMode(control, id)
         })) });
         const items: Action[] = [];
-        if (isEndpoint(curve, index)) items.push({ id: "continue-curve", name: "继续画", icon: "pen", run: editor => editor.continueCurve(control) });
-        if (handle) items.push({ id: "retract-handle", name: "收回控制柄", icon: "nodeCorner", run: editor => editor.retractHandle(control, handle) });
-        if (canRemoveNode(curve)) items.push({ id: "delete-node", name: "删除节点", icon: "delete", danger: true,
+        if (isEndpoint(curve, index)) items.push({ id: "continue-curve", name: i18n.t("contextMenu.continueCurve"), icon: "pen", run: editor => editor.continueCurve(control) });
+        if (handle) items.push({ id: "retract-handle", name: i18n.t("contextMenu.retractHandle"), icon: "nodeCorner", run: editor => editor.retractHandle(control, handle) });
+        if (canRemoveNode(curve)) items.push({ id: "delete-node", name: i18n.t("contextMenu.deleteNode"), icon: "delete", danger: true,
             run: editor => editor.removeCurvePart(selection, control) });
-        if (items.length) groups.push({ title: "节点", items });
+        if (items.length) groups.push({ title: i18n.t("common.node"), items });
     }
     else if (control.role === "segment") {
         const type = segmentType(curve, index);
         const types: Action[] = segmentTypes.map(([id, name, icon]) => ({
             id, name, icon, selected: type === id, run: editor => editor.segment(control, id)
         }));
-        const items: Action[] = [{ id: "insert-node", name: "插入节点", icon: "nodeCorner", run: editor => editor.insertNode(selection.id, control) }];
-        if (type === "arc") items.push({ id: "tangent", name: "相切", icon: "tangent",
+        const items: Action[] = [{ id: "insert-node", name: i18n.t("contextMenu.insertNode"), icon: "nodeCorner", run: editor => editor.insertNode(selection.id, control) }];
+        if (type === "arc") items.push({ id: "tangent", name: i18n.t("geometry.tangent"), icon: "tangent",
             disabled: neighbor(curve, index, -1) === undefined, run: editor => editor.segment(control, "tangent") });
         if (segmentRemovalIndex(curve, index) !== undefined) items.push(
-            { id: "delete-segment", name: "删除线段", icon: "delete", danger: true, run: editor => editor.removeCurvePart(selection, control) });
-        groups.push({ title: "线段类型", items: types }, { title: "线段", items });
+            { id: "delete-segment", name: i18n.t("contextMenu.deleteSegment"), icon: "delete", danger: true, run: editor => editor.removeCurvePart(selection, control) });
+        groups.push({ title: i18n.t("geometry.segmentType"), items: types }, { title: i18n.t("common.segment"), items });
     }
     groups.push(wholeCurveGroup(control, curve));
     return groups;
@@ -56,8 +57,8 @@ function geometryGroups(selection: Selection, control: GeoControl, curve: Curve,
 function memberGroup(id: string, group: FunctionMember, index: number): Group {
     const name = memberLabel(group);
     return { title: name + " " + (index + 1), items: [
-        { id: "copy-member", name: "复制" + name, icon: "copy", run: editor => editor.changeMember(id, group, index, true) },
-        { id: "delete-member", name: "删除" + name, icon: "delete", danger: true, run: editor => editor.changeMember(id, group, index, false) }
+        { id: "copy-member", name: i18n.t("common.copy", { name }), icon: "copy", run: editor => editor.changeMember(id, group, index, true) },
+        { id: "delete-member", name: i18n.t("common.delete", { name }), icon: "delete", danger: true, run: editor => editor.changeMember(id, group, index, false) }
     ] };
 }
 
@@ -69,15 +70,15 @@ function geoGroups(node: PlacedGeoNode, control?: GeoControl, handle?: HandleSid
     const right: Group[] = [];
     const outline = control && control.path >= 0 && (geometry || control.role === "outline") ? control.path : undefined;
     if (outline !== undefined && c.type === "outline" && c.outlines.length > 1) {
-        right.push({ title: "轮廓 " + (outline + 1), items: [
-            { id: "delete-outline", name: "删除轮廓", icon: "delete", danger: true, run: editor => editor.removeOutline(id, outline) }
+        right.push({ title: i18n.t("common.indexedName", { name: i18n.t("common.outline"), index: outline + 1 }), items: [
+            { id: "delete-outline", name: i18n.t("inspector.deleteOutline"), icon: "delete", danger: true, run: editor => editor.removeOutline(id, outline) }
         ] });
     }
     if (!control || control.role === "body" || outline !== undefined) {
         const item: Action = c.type === "outline"
-            ? { id: "add-outline", name: "添加轮廓", icon: "plus", run: editor => editor.setTool("addOutline", id) }
-            : { id: "reselect-strip", name: "重选边", icon: "strip", run: editor => editor.setTool("strip", id) };
-        right.push({ title: "区域", items: [item] });
+            ? { id: "add-outline", name: i18n.t("inspector.addOutline"), icon: "plus", run: editor => editor.setTool("addOutline", id) }
+            : { id: "reselect-strip", name: i18n.t("contextMenu.reselectEdge"), icon: "strip", run: editor => editor.setTool("strip", id) };
+        right.push({ title: i18n.t("common.region"), items: [item] });
     }
     if (control) {
         const member = curveMember(f, control.path);
@@ -89,8 +90,8 @@ function geoGroups(node: PlacedGeoNode, control?: GeoControl, handle?: HandleSid
 }
 
 export function issueMenuColumns(issue: Issue): Group[][] {
-    return [[{ title: issue.severity === "error" ? "错误" : "警告", items: [
-        { id: "show-in-view", name: "在视野中显示", icon: "fit", run: editor => editor.issueAt(issue) }
+    return [[{ title: issue.severity === "error" ? i18n.t("issues.error") : i18n.t("issues.warning"), items: [
+        { id: "show-in-view", name: i18n.t("contextMenu.showInView"), icon: "fit", run: editor => editor.issueAt(issue) }
     ] }]];
 }
 
@@ -113,27 +114,27 @@ export function contextMenuColumns(design: ResolvedDesign, h: Selection, map: bo
     const items: Action[] = [];
     let title: string;
     if (!map && (kind === "geoNode" || kind === "mark" || kind === "section"))
-        items.push({ id: "show-in-view", name: "在视野中显示", icon: "fit", run: editor => editor.showInView(h) });
+        items.push({ id: "show-in-view", name: i18n.t("contextMenu.showInView"), icon: "fit", run: editor => editor.showInView(h) });
     if (node) {
-        title = "地件";
-        items.push({ id: "copy", name: "复制地件", icon: "copy", run: editor => editor.duplicate(id) },
-            { id: "exclude", name: node.disabled ? "启用地件" : "禁用地件", icon: "exclude",
+        title = i18n.t("common.terrainElement");
+        items.push({ id: "copy", name: i18n.t("contextMenu.copyTerrain"), icon: "copy", run: editor => editor.duplicate(id) },
+            { id: "exclude", name: node.disabled ? i18n.t("contextMenu.enableTerrain") : i18n.t("contextMenu.disableTerrain"), icon: "exclude",
                 selected: !!node.disabled, run: editor => editor.toggle(id) });
     }
     else if (kind === "mark") {
-        title = design.marks.find(mark => mark.id === id)?.kind === "scale" ? "比例尺" : "文字标记";
-        items.push({ id: "copy", name: "复制" + title, icon: "copy", run: editor => editor.copyMark(id) });
+        title = design.marks.find(mark => mark.id === id)?.kind === "scale" ? i18n.t("marks.scale") : i18n.t("marks.text");
+        items.push({ id: "copy", name: i18n.t("common.copy", { name: title }), icon: "copy", run: editor => editor.copyMark(id) });
     }
     else if (geometry) {
-        title = "curve" in geometry ? "曲线" : "点";
-        items.push({ id: "copy", name: "复制" + title, icon: "copy", run: editor => editor.duplicateGeometry(id) });
+        title = "curve" in geometry ? i18n.t("common.curve") : i18n.t("common.point");
+        items.push({ id: "copy", name: i18n.t("common.copy", { name: title }), icon: "copy", run: editor => editor.duplicateGeometry(id) });
     }
     else if (kind === "section") {
-        title = "剖面线";
-        items.push({ id: "copy", name: "复制剖面线", icon: "copy", run: editor => editor.copySection(id) });
+        title = i18n.t("common.section");
+        items.push({ id: "copy", name: i18n.t("contextMenu.copySection"), icon: "copy", run: editor => editor.copySection(id) });
     }
-    else title = kind === "input" ? "数值变量" : "场";
-    items.push({ id: "delete", name: "删除" + title, icon: "delete", danger: true, run: editor => editor.removeElement(h) });
+    else title = kind === "input" ? i18n.t("variables.numeric") : i18n.t("common.field");
+    items.push({ id: "delete", name: i18n.t("common.delete", { name: title }), icon: "delete", danger: true, run: editor => editor.removeElement(h) });
     right.push({ title, items });
     return left.length ? [left, right] : [right];
 }

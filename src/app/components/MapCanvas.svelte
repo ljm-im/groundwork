@@ -1,27 +1,27 @@
-<section class="map-wrap" aria-label="全图平面图" data-busy={!!editor.busy} class:create={editor.tool !== "select"}>
-    <canvas bind:this={canvas} id="map" tabindex={editor.project ? 0 : -1} aria-label="可编辑的地形平面图"></canvas>
+<section class="map-wrap" aria-label={i18n.t("map.plan")} data-busy={!!editor.busy} class:create={editor.tool !== "select"}>
+    <canvas bind:this={canvas} id="map" tabindex={editor.project ? 0 : -1} aria-label={i18n.t("map.canvas")}></canvas>
     {#if !editor.project}
         <div class="empty-state">
-            {#if !editor.files.supported}<div class="browser-required">需要 Chrome 或 Edge</div>{/if}
+            {#if !editor.files.supported}<div class="browser-required">{i18n.t("map.browserRequired")}</div>{/if}
             <div class="empty-actions">
-                <button disabled={!editor.files.supported || !!editor.busy} onclick={() => editor.files.choose("new")}><Icon name="new" />新建</button>
-                <button disabled={!editor.files.supported || !!editor.busy} onclick={() => editor.files.choose("open")}><Icon name="open" />打开</button>
+                <button disabled={!editor.files.supported || !!editor.busy} onclick={() => editor.files.choose("new")}><Icon name="new" />{i18n.t("common.new")}</button>
+                <button disabled={!editor.files.supported || !!editor.busy} onclick={() => editor.files.choose("open")}><Icon name="open" />{i18n.t("common.open")}</button>
             </div>
         </div>
     {/if}
     {#if editor.drawing}
-        <div class="drawing-status" aria-label="绘制状态" role="group">
+        <div class="drawing-status" aria-label={i18n.t("map.drawingStatus")} role="group">
             <strong>{editor.drawing.title}</strong>
             <span>{editor.drawing.end}</span>
             {#if editor.penNodeMode}
-                <SegmentedButtons label="单击放置的节点" options={penModes} value={editor.penNodeMode}
-                    showText tip="按 S 切换" disabled={!!editor.busy} choose={mode => editor.choosePenNode(mode)} />
+                <SegmentedButtons label={i18n.t("map.penNodeMode")} options={penModes} value={editor.penNodeMode}
+                    showText tip={i18n.t("map.penToggle")} disabled={!!editor.busy} choose={mode => editor.choosePenNode(mode)} />
             {/if}
             <div class="drawing-actions">
                 {#if editor.drawing.finish}
-                    <button disabled={!editor.drawingReady || !!editor.busy} onclick={() => editor.completeDrawing()}>完成</button>
+                    <button disabled={!editor.drawingReady || !!editor.busy} onclick={() => editor.completeDrawing()}>{i18n.t("common.complete")}</button>
                 {/if}
-                <button disabled={!!editor.busy} onclick={() => editor.cancelDrawing()}>取消</button>
+                <button disabled={!!editor.busy} onclick={() => editor.cancelDrawing()}>{i18n.t("common.cancel")}</button>
             </div>
         </div>
     {/if}
@@ -34,12 +34,12 @@
                         data-min={reading.min} data-max={reading.max}>{reading.value}</span>{/each}
                 </output>
                 <div class="zoom-tools map-chip" bind:this={zoomChip}>
-                    <button class="icon-button" id="minus" aria-label="缩小" data-tip="缩小" onclick={() => editor.map.zoomAt(1 / 1.4)}><Icon name="minus" /></button>
-                    <NumberInput {editor} label="缩放百分比" compact kind="literal" step={1} range={zoomPercentRange} unit="%" faceUnit stepButtons={false}
+                    <button class="icon-button" id="minus" aria-label={i18n.t("map.zoomOut")} data-tip={i18n.t("map.zoomOut")} onclick={() => editor.map.zoomAt(1 / 1.4)}><Icon name="minus" /></button>
+                    <NumberInput {editor} label={i18n.t("map.zoomPercentage")} compact kind="literal" step={1} range={zoomPercentRange} unit="%" faceUnit stepButtons={false}
                         attributes={{ id: "zoom-value" }} setting={{ value: Math.round(zoom * 100), retainDraft: true,
                             change: value => editor.map.zoomAt(value / (100 * editor.map.zoomFactor())), validate: validateZoom }} />
-                    <button class="icon-button" id="plus" aria-label="放大" data-tip="放大" onclick={() => editor.map.zoomAt(1.4)}><Icon name="plus" /></button>
-                    <button class="icon-button" id="fit" aria-label="适应" data-tip="适应" onclick={() => editor.map.fit(editor.project.terrain)}><Icon name="fit" /></button>
+                    <button class="icon-button" id="plus" aria-label={i18n.t("map.zoomIn")} data-tip={i18n.t("map.zoomIn")} onclick={() => editor.map.zoomAt(1.4)}><Icon name="plus" /></button>
+                    <button class="icon-button" id="fit" aria-label={i18n.t("map.fit")} data-tip={i18n.t("map.fit")} onclick={() => editor.map.fit(editor.project.terrain)}><Icon name="fit" /></button>
                 </div>
             </div>
         </div>
@@ -155,6 +155,7 @@
 </style>
 
 <script lang="ts">
+    import * as i18n from "../i18n.svelte.ts";
     import { namedField } from "../state/declarations.ts";
     import { onMount } from "svelte";
     import { validateZoom, zoomPercentRange } from "../state/numbers.ts";

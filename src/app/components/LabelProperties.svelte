@@ -1,7 +1,8 @@
-<Part><CheckboxRow label="显示名称" checked={showLabel} change={setLabelVisibility} /></Part>
+<Part><CheckboxRow label={i18n.t("common.showName")} checked={showLabel} change={setLabelVisibility} /></Part>
 <Description {editor} {target} />
 
 <script lang="ts">
+    import * as i18n from "../i18n.svelte.ts";
     import * as session from "../state/session.svelte.ts";
     import CheckboxRow from "./CheckboxRow.svelte";
     import Description from "./Description.svelte";
