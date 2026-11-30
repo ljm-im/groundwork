@@ -1,6 +1,8 @@
+import { type Locale } from "../i18n/locale.ts";
 import { type Issue, type Terrain } from "../core/design/results.ts";
 import { gridSpec, type GridSpec } from "../core/math/geometry.ts";
 import { shapeData, type Region, type Segment, type ShapeData } from "../core/design/regions.ts";
+import { MessageError, type Message } from "../core/message.ts";
 import { DesignError, type DesignProblem } from "../core/design/problems.ts";
 import { type Design, type Point, type ResolvedDesign } from "../core/design/v5.ts";
 import { type ProjectView } from "../core/project.ts";
@@ -19,13 +21,13 @@ export type Request =
     { kind: "below"; id: number; source: number; through: string; known: KnownRegions } |
     { kind: "reading"; id: number; source: number; owner: string; field: string; point?: Point } |
     { kind: "fieldRange"; id: number; source: number; field: string } |
-    { kind: "image"; id: number; source: number; design: Design; image: ImageExport } |
-    { kind: "export"; id: number; source: number; design: Design };
+    { kind: "image"; id: number; source: number; design: Design; locale: Locale; image: ImageExport } |
+    { kind: "export"; id: number; source: number; design: Design; locale: Locale };
 
 export type Command = Request | { kind: "clearPreviews" } | { kind: "release"; source: number };
 
 export type Missing = "base" | "natural" | null;
-type Failure = { message: string; name: string; problems?: DesignProblem[] };
+type Failure = { name: string; message: string } | { problems: DesignProblem[] } | { detail: Message };
 export type Reply =
     { kind: "started"; id: number; missing: Missing } |
     { kind: "error"; id: number; error: Failure } |
@@ -37,13 +39,16 @@ export type Reply =
     { kind: "export"; id: number; bytes: Uint8Array<ArrayBuffer> };
 
 export function failure(error: unknown): Failure {
-    if (error instanceof DesignError) return { name: error.name, message: error.message, problems: error.problems };
+    if (error instanceof DesignError) return { problems: error.problems };
+    if (error instanceof MessageError) return { detail: error.detail };
     if (error instanceof Error) return { name: error.name, message: error.message };
     return { name: "Error", message: String(error) };
 }
 
 export function replyError(error: Failure) {
-    return error.problems ? new DesignError(error.problems) : Object.assign(Error(error.message), { name: error.name });
+    if ("problems" in error) return new DesignError(error.problems);
+    if ("detail" in error) return new MessageError(error.detail);
+    return Object.assign(Error(error.message), { name: error.name });
 }
 
 export class TerrainSender {

@@ -1,3 +1,5 @@
+import { createI18n } from "../src/i18n/i18n.ts";
+import { renderIssue, renderMessages } from "../src/i18n/messages.ts";
 import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { functionTable } from "../src/core/design/functionTable.ts";
@@ -12,6 +14,7 @@ if (!file || !Number.isFinite(step) || step <= 0 || counts.length > 1 || options
     !Number.isSafeInteger(threads) || threads < 0)
     throw Error("Usage: node configs/hashes.ts <design.json> <step> [threads] [--native-erosion]");
 
+const render = renderMessages(createI18n());
 const design = parseDesign(await readFile(file, "utf8"));
 design.grid.step = step;
 if (native && functionTable.erosion.parameters.some(p => p.key[0] === "spacing"))
@@ -28,7 +31,7 @@ try {
             values: digest(bytes(field.values)), defined: digest(bytes(field.defined))
         }])),
         shore: digest(bytes(project.terrain.shore)),
-        issues: digest(JSON.stringify(project.issues)),
+        issues: digest(JSON.stringify(project.issues.map(issue => renderIssue(issue, render)))),
         batterResiduals: digest(JSON.stringify([...project.terrain.batterResiduals]))
     }));
 }

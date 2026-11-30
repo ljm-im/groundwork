@@ -3,14 +3,14 @@
 {/snippet}
 {#snippet curveInput(label: string, curve: ProfileCurve, index: number, holder: HolderLayer)}
     {@const slot = geometrySlot(d, n.id, index)!}
-    {@const redrawLabel = i18n.t("common.selectOrRedraw", { name: placementRedrawLabel(slot) })}
+    {@const redrawLabel = i18n.t("common.selectOrRedraw", { name: i18n.t(placementRedrawLabel(slot)) })}
     <GeometryInput {label} active={holder.group === "shore" && editor.holderSelected("shore")}
         onclick={() => editor.openCurve(slot)} onmouseenter={() => editor.hoverHolder(holder.group, holder.index, true)} onmouseleave={clearHover}
-        redraw={() => editor.pickOrRedrawCurve(slot.key, placementRedrawLabel(slot))} {redrawLabel} redrawing={editor.curveToolActive(slot.key)}
-        reference={{ editor, slot, name: index >= 0 ? slot.holder?.label : label }} />
+        redraw={() => editor.pickOrRedrawCurve(slot.key, i18n.t(placementRedrawLabel(slot)))} {redrawLabel} redrawing={editor.curveToolActive(slot.key)}
+        reference={{ editor, slot, name: index >= 0 && slot.holder?.label ? i18n.render(slot.holder.label) : label }} />
     {#if holder.group === "lines"}
         {@const source = editor.curves.holder(slot.holder!)}
-        <CheckboxRow label={smoothIncrement.label} checked={source.value.ease ?? smoothIncrement.default}
+        <CheckboxRow label={i18n.t(smoothIncrement.label)} checked={source.value.ease ?? smoothIncrement.default}
             change={ease => editor.setLineEase(slot.key, ease)} />
     {/if}
     {#if holder.group === "ridges" || holder.group === "valleys" || holder.group === "lines"}
@@ -19,7 +19,7 @@
     {/if}
 {/snippet}
 {#snippet memberActions(group: FunctionMember, index: number)}
-    {@const name = memberLabel(group)}
+    {@const name = i18n.render(memberLabel(group))}
     {@const copy = i18n.t("common.copy", { name })}
     {@const remove = i18n.t("common.delete", { name })}
     <button class="icon-button" aria-label={copy} data-tip={copy} onclick={() => editor.changeMember(n.id, group, index, true)}><Icon name="copy" /></button>
@@ -27,11 +27,11 @@
 {/snippet}
 {#snippet profileMembers(group: ProfileGroup, count: number)}
     {@const spec = profileGroups[group]}
-    <Part title={spec.label}>
-        {#snippet actions()}<AddButton label={i18n.t("common.add", { name: spec.label })} active={editor.toolActive(spec.tool, n.id)} action={() => editor.setTool(spec.tool, n.id)} />{/snippet}
+    <Part title={i18n.t(spec.label)}>
+        {#snippet actions()}<AddButton label={i18n.t("common.add", { name: i18n.t(spec.label) })} active={editor.toolActive(spec.tool, n.id)} action={() => editor.setTool(spec.tool, n.id)} />{/snippet}
         {#each Array(count).keys() as j (editor.subitemKey(n.id, group, j))}
             {@const path = profileIndex(f, group, j)}
-            <Subitem label={spec.label + " " + (j + 1)} open={editor.subitemOpen(n.id, group, j)} onclick={() => editor.toggleSubitem(n.id, group, j)}
+            <Subitem label={i18n.t("common.indexedName", { name: i18n.t(spec.label), index: j + 1 })} open={editor.subitemOpen(n.id, group, j)} onclick={() => editor.toggleSubitem(n.id, group, j)}
                 selected={editor.holderSelected(group, j)} onmouseenter={() => editor.hoverHolder(group, j)} onmouseleave={clearHover}
                 reference={{ editor, slot: geometrySlot(d, n.id, path)! }}>
                 {#snippet actions()}{@render memberActions(group, j)}{/snippet}
@@ -79,7 +79,7 @@
         {:else if tab === "function"}
             <Part>
                 <PropertySelect label={i18n.t("common.function")} group={i18n.t("common.function")} icon="function" value={f.type}
-                    options={allowedFunctions(n).map(id => ({ id, name: functionTable[id].name, builtin: isBuiltinFunction(id) }))}
+                    options={allowedFunctions(n).map(id => ({ id, name: i18n.t(functionTable[id].name), builtin: isBuiltinFunction(id) }))}
                     choose={id => editor.switchFunction(n, id as GeoFunction["type"])} />
                 <PropertySelect label={i18n.t("common.outputTo")} group={i18n.t("common.field")} icon="field" value={n.field} options={fields} fallback={declarationName(d, "field", n.field) ?? i18n.t("errors.missingField", { id: n.field })}
                     choose={id => editor.editNode(n.id, v => v.field = id)} />

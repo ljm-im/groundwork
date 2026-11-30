@@ -1,3 +1,4 @@
+import { MessageError } from "../message.ts";
 import { type ClosedCurve, type Curve, type CurveNode, type Point } from "../design/v5.ts";
 import { advance, bearing, distance, mixPoint, projection } from "../math/geometry.ts";
 import { arcGeometry, autoHandle, defaultArcBulge, flattenBezier, flattenSegment, handleOffset, hasHandleSide, neighbor, pathBezier,
@@ -14,7 +15,7 @@ export function penNode(id: string, p: Point, drag?: Point): CurveNode {
     return { id, p, mode: "manual", out, in: scale(out, -1) };
 }
 export function closedPen(nodes: CurveNode[]): ClosedCurve {
-    if (nodes.length < 3) throw Error("闭合曲线至少需要三个节点");
+    if (nodes.length < 3) throw new MessageError("errors.closedNodes");
     return { closed: true, nodes };
 }
 export function penPath(nodes: CurveNode[], closed: boolean): Curve {
@@ -36,9 +37,9 @@ export function extendCurve(curve: Curve, nodes: CurveNode[], start: number, clo
 export function shapePath(tool: Exclude<ShapeTool, "pen">, a: Point, b: Point, id: () => string, end?: Point): ClosedCurve {
     const corner = (p: Point): CurveNode => ({ id: id(), p, mode: "corner" });
     const arc = (p: Point, bulge: number): CurveNode => ({ ...corner(p), bulge });
-    if (distance(a, b) < 1e-6) throw Error("请选取不同的起点和终点");
+    if (distance(a, b) < 1e-6) throw new MessageError("errors.pickDistinctEndpoints");
     if (tool === "rect") {
-        if (a[0] === b[0] || a[1] === b[1]) throw Error("矩形需要有宽度和高度");
+        if (a[0] === b[0] || a[1] === b[1]) throw new MessageError("errors.rectangleDimensions");
         return { closed: true, nodes: [a, [b[0], a[1]], b, [a[0], b[1]]].map(p => corner(p as Point)) };
     }
     if (tool === "circle") {
@@ -46,7 +47,7 @@ export function shapePath(tool: Exclude<ShapeTool, "pen">, a: Point, b: Point, i
         return { closed: true, nodes: [b, arcHandle(b, opposite, 1), opposite, arcHandle(opposite, b, 1)].map(p => arc(p, quarter)) };
     }
     const angle = ((bearing(a, end ?? b) - bearing(a, b)) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2);
-    if (angle < 1e-6 || Math.PI * 2 - angle < 1e-6) throw Error("请单击不同于起始角的方向");
+    if (angle < 1e-6 || Math.PI * 2 - angle < 1e-6) throw new MessageError("errors.pickDistinctAngle");
     return { closed: true, nodes: [corner(a), arc(b, Math.tan(angle / 4)), corner(advance(a, bearing(a, b) + angle, distance(a, b)))] };
 }
 
@@ -142,7 +143,7 @@ export function setSegment(path: Curve, i: number, type: SegmentType | "tangent"
         }
         const delta = bearing(node.p, next.p) - tangent;
         arc = Math.tan(Math.atan2(Math.sin(delta), Math.cos(delta)) / 2);
-        if (Math.abs(arc) > 1e5) throw Error("此方向无法形成有限的相切圆弧");
+        if (Math.abs(arc) > 1e5) throw new MessageError("errors.infiniteTangent");
         type = Math.abs(arc) < 1e-8 ? "line" : "arc";
     }
     if (type === "curve") {

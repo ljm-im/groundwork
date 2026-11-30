@@ -1,3 +1,7 @@
+import { errorText } from "../src/app/types.ts";
+import { literal, message } from "../src/core/message.ts";
+import { hasMessage, renderMessage } from "./localization.ts";
+import { copyName, newGeometryName, newTerrainName } from "../src/app/state/defaultNames.ts";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { curveGraph, geometryAt, geometryReferenceCount, geometrySlot, geometryUsers, isHolderRef, placedPoint, pointHolderName, pointSource } from "../src/core/design/curveReferences.ts";
@@ -38,7 +42,7 @@ function fixture() {
     c.outlines.push(fixtureCurve(d, rect(13, 13, 17, 17).outlines[0]));
     const ridgeShape = openCurve([{ p: [-16, -12], h: 14, slope: 1 }, { p: [-11, -10] }, { p: [-9, -3], h: 22, slope: 2 }], "corner", "p");
     const primary = owned(fixtureCurve(d, { curve: ridgeShape, offset: [2, 1] }, ["h", "slope"]));
-    const peak = holdPoint(d, [-16, -13]);
+    const peak = holdPoint(d, [-16, -13], newGeometryName);
     t.function = { type: "mountain", valleys: [], ridges: [primary], peaks: [{ at: peak, height: 18, radius: 4, noise: 0, scale: 1 }] };
     d.geoNodes.push(
         addLayer(d, "A", { type: "outline", outlines: [ref(outline("T"))] }, { type: "noise", amplitude: 2, scale: 5 }),
@@ -77,41 +81,41 @@ test("Geometry resolves independently for each holder while same-object referenc
 
 test("Geometry validates storage, kinds, closure, node IDs and same-object references", () => {
     const { d, first, peak, primary, t } = fixture();
-    assert.throws(() => parseDesign({ ...d, curves: {} }), /curves 退役键/);
+    assert.throws(() => parseDesign({ ...d, curves: {} }), /curves errors.retiredKey/);
     const legacy = structuredClone(d);
     Object.assign(legacy.geometry[first.curve], { listed: true });
-    assert.throws(() => parseDesign(legacy), /listed 退役键/);
+    assert.throws(() => parseDesign(legacy), /listed errors.retiredKey/);
     for (const key of ["h", "slope", "interpolate"]) {
         const curve = literalCurve(d, first);
         Object.assign(curve.nodes[0], { [key]: 1 });
-        assert.throws(() => parseDesign(d), new RegExp(key + " 退役键"));
+        assert.throws(() => parseDesign(d), new RegExp(key + " errors.retiredKey"));
         Reflect.deleteProperty(curve.nodes[0], key);
     }
     const curve = first.curve, p = peak.point;
     first.curve = "missing";
-    assert.throws(() => parseDesign(d), /找不到曲线“missing”/);
+    assert.throws(() => parseDesign(d), hasMessage("errors.missingCurve", { id: "missing" }));
     first.curve = p;
-    assert.throws(() => parseDesign(d), /需要曲线/);
+    assert.throws(() => parseDesign(d), hasMessage("errors.expectedCurve"));
     first.curve = primary.curve;
-    assert.throws(() => parseDesign(d), /需要闭合曲线/);
+    assert.throws(() => parseDesign(d), hasMessage("errors.expectedClosedCurve"));
     Object.assign(first, { curve: ref("curve:" + curve) });
-    assert.throws(() => parseDesign(d), /退役的曲线格式/);
+    assert.throws(() => parseDesign(d), hasMessage("errors.retiredCurve"));
     first.curve = curve;
     peak.point = "missing";
-    assert.throws(() => parseDesign(d), /找不到点“missing”/);
+    assert.throws(() => parseDesign(d), hasMessage("errors.missingPoint", { id: "missing" }));
     peak.point = curve;
-    assert.throws(() => parseDesign(d), /需要点/);
+    assert.throws(() => parseDesign(d), hasMessage("errors.expectedPoint"));
     peak.point = p;
     primary.h!.missing = 41;
-    assert.throws(() => parseDesign(d), /找不到节点“missing”/);
+    assert.throws(() => parseDesign(d), hasMessage("errors.missingNode", { id: "missing" }));
     delete primary.h!.missing;
     assert(t.construction.type === "outline");
     t.construction.outlines[0] = ref(outline("B"));
-    assert.throws(() => parseDesign(d), /引用成环.*“T.轮廓 1”/);
+    assert.throws(() => parseDesign(d), e => hasMessage("errors.cycle")(e) && errorText(e).includes("“T.轮廓 1”"));
     t.construction.outlines[0] = ref(ridge("T"));
-    assert.throws(() => parseDesign(d), /只能引用同类轮廓/);
+    assert.throws(() => parseDesign(d), hasMessage("errors.holderKind", { name: message("common.outline") }));
     t.construction.outlines[0] = ref(outline("missing"));
-    assert.throws(() => parseDesign(d), /找不到轮廓/);
+    assert.throws(() => parseDesign(d), hasMessage("errors.missingHolder"));
 });
 
 test("Orphans produce named warnings and unrelated edits keep them", () => {
@@ -123,7 +127,7 @@ test("Orphans produce named warnings and unrelated edits keep them", () => {
     removeUnusedGeometry(d, next);
     assert.deepEqual(next.geometry, d.geometry);
     const issues = new Project(parseDesign(next)).issues.filter(i => i.kind === "unused-geometry");
-    assert.deepEqual(issues.map(i => [i.label, i.message, i.location]), [["孤点", "没有被引用", { kind: "geometry", id: "orphan", path: [] }]]);
+    assert.deepEqual(issues.map(i => [i.label, i.message, i.location]), [[literal("孤点"), message("problems.unusedGeometry"), { kind: "geometry", id: "orphan", path: [] }]]);
 });
 
 test("Moving a landform shifts each holder once and preserves every base coordinate", () => {
@@ -193,7 +197,7 @@ test("Shared profiles edit independently and synchronize node records without re
     assert.equal(expressionGraph(d).get("input:end"), 52);
     assert.equal(d.inputs.end.value, "{geo:T.ridges.0.h.p2} + {geo:T.ridges.1.h.p2}");
     d.inputs.removed = { label: "removed", value: "{geo:B.ridges.0.h." + id + "}", range: defaultInputRange("removed") };
-    assert.throws(() => removeCurveNode(d, t, vertex(added.p, -1, 1)), /仍被引用.*removed/s);
+    assert.throws(() => removeCurveNode(d, t, vertex(added.p, -1, 1)), e => hasMessage("errors.referenced")(e) && errorText(e).includes("removed"));
     delete d.inputs.removed;
     removeCurveNode(d, t, vertex(added.p, -1, 1));
     for (const holder of [primary, owned(f.ridges[1]), owned(other.lines[0])]) assert(!Object.hasOwn(holder.h!, id));
@@ -207,7 +211,7 @@ test("Curve switching keeps the offset, interpolates new nodes, and unlinks with
     t.function = { type: "mountain", ridges: [source], valleys: [], peaks: [] };
     d.geometry.next = { label: "另一条", independent: true, curve: openCurve([{ p: [0, 0] }, { p: [2, 0] }, { p: [4, 0] }], "corner", "next-") };
     const before = structuredClone(d), key = ridge("T") + ".curve";
-    setCurveReference(d, key, "curve:next");
+    setCurveReference(d, key, newGeometryName, "curve:next");
     removeUnusedGeometry(before, d);
     assert(!Object.hasOwn(d.geometry, source.curve));
     assert(t.function.type === "mountain");
@@ -215,7 +219,7 @@ test("Curve switching keeps the offset, interpolates new nodes, and unlinks with
     assert.deepEqual(held, { curve: "next", offset: [2, 3], h: { "next-0": 10, "next-1": 20, "next-2": 30 },
         slope: { "next-0": 2, "next-1": 3, "next-2": 4 }, interpolate: { "next-1": ["h", "slope"] } });
     const placed = geo(resolveDesign(d), "T").function;
-    setCurveReference(d, key);
+    setCurveReference(d, key, newGeometryName);
     const unlinked = owned(t.function.ridges[0]);
     assert.notEqual(unlinked.curve, held.curve);
     assert.equal(geometryAt(d, unlinked.curve)?.independent, undefined);
@@ -224,7 +228,7 @@ test("Curve switching keeps the offset, interpolates new nodes, and unlinks with
 
     const a = addLayer(d, "A", rect(5, 5, 10, 10), { type: "mountain", ridges: [ref(ridge("T"))], valleys: [], peaks: [] });
     d.geoNodes.push(a);
-    setCurveReference(d, ridge("A") + ".curve");
+    setCurveReference(d, ridge("A") + ".curve", newGeometryName);
     assert(a.function.type === "mountain");
     const fromAlias = owned(a.function.ridges[0]);
     assert.notEqual(fromAlias.curve, unlinked.curve);
@@ -241,7 +245,7 @@ test("Copies keep node IDs, rebase internal holders and retain geometry shared o
     d.geometry[primary.curve].independent = true;
     t.function.ridges.push(ref(ridge("T")));
     t.function.floor = "{geo:T.ridges.1.h.p0}";
-    const copy = copyGeo(d, t), c = copy.construction, f = copy.function;
+    const copy = copyGeo(d, t, copyName, newGeometryName), c = copy.construction, f = copy.function;
     assert(c.type === "outline" && f.type === "mountain");
     assert.deepEqual(c.outlines[0], first);
     assert.deepEqual(f.ridges[0], primary);
@@ -255,8 +259,8 @@ test("Copies keep node IDs, rebase internal holders and retain geometry shared o
     assert.equal(f.floor, "{geo:" + copy.id + ".ridges.1.h.p0}");
     assert.equal(expressionGraph(d).get("geo:" + copy.id + ".floor"), 14);
 
-    const strip = createStrip(d, [t.id], { from: literalCurve(d, first).nodes[0].id, to: literalCurve(d, first).nodes[1].id });
-    assert.deepEqual(copyGeo(d, strip).construction, strip.construction);
+    const strip = createStrip(d, [t.id], newTerrainName, { from: literalCurve(d, first).nodes[0].id, to: literalCurve(d, first).nodes[1].id });
+    assert.deepEqual(copyGeo(d, strip, copyName, newGeometryName).construction, strip.construction);
     assert.doesNotThrow(() => parseDesign(d));
 });
 
@@ -267,7 +271,7 @@ test("Subitem edits shift holder indices and keep node IDs and quantities", () =
     t.function.ridges.push(other);
     primary.h!.p0 = "{geo:T.ridges.1.h.p0}";
     d.inputs.reader = { label: "reader", value: "{geo:T.ridges.1.h.p2}", range: defaultInputRange("reader") };
-    copyGeometryItem(d, t, ["ridges"], 0);
+    copyGeometryItem(d, t, ["ridges"], 0, newGeometryName);
     const [a, b, c] = t.function.ridges.map(owned);
     assert.equal(a.curve, b.curve, "Outside holders keep using the same geometry");
     assert.equal(a.h!.p0, "{geo:T.ridges.2.h.p0}");
@@ -280,8 +284,8 @@ test("Subitem edits shift holder indices and keep node IDs and quantities", () =
 });
 
 test("Moving a section changes its placements, while a point edit reaches every holder", () => {
-    const d: Design = syntheticDesign(), shared = holdPoint(d, [3, 4]);
-    const start = { ...shared, offset: [5, -3] as Point }, end = holdPoint(d, [17, 9]);
+    const d: Design = syntheticDesign(), shared = holdPoint(d, [3, 4], newGeometryName);
+    const start = { ...shared, offset: [5, -3] as Point }, end = holdPoint(d, [17, 9], newGeometryName);
     d.sections.push({ id: "S", label: "S", points: [start, end] });
     const mark = { id: "A", label: "A", kind: "text", follow: "map", point: { ...shared }, screen: [40, 50] } as const;
     d.marks.push({ ...mark, screen: [...mark.screen] });
@@ -302,8 +306,8 @@ test("Editor deletes exclusive geometry in one undo step and blocks deleting in-
     const { Editor } = await import("../src/app/state/session.svelte.ts");
     const d: Design = syntheticDesign(), t = geo(d, "T");
     assert(t.construction.type === "outline");
-    const outline = owned(t.construction.outlines[0]).curve, peak = holdPoint(d, [-4, 1]);
-    const center = holdPoint(d, [-4, 2]);
+    const outline = owned(t.construction.outlines[0]).curve, peak = holdPoint(d, [-4, 1], newGeometryName);
+    const center = holdPoint(d, [-4, 2], newGeometryName);
     d.geometry[center.point].independent = true;
     t.function = { type: "slope", kind: "radial", center, radius: 2, value: 2, rate: -.2, lines: [
         { ...owned(fixtureCurve(d, { curve: openCurve([{ p: [-4, 2] }, { p: [-4, 3] }]) })), h: { "node-0": 0, "node-1": 1 } }
@@ -320,7 +324,7 @@ test("Editor deletes exclusive geometry in one undo step and blocks deleting in-
     await editor.replace(d, true);
     editor.history = new History(editor.project.design);
     const before = serializeDesign(editor.project.design);
-    assert.throws(() => removeDeclaration(d, "geometry", outline), /仍被引用/);
+    assert.throws(() => removeDeclaration(d, "geometry", outline), hasMessage("errors.referenced"));
     assert.equal(removalUses(d, "geometry", center.point).length, 1);
     editor.removeElement({ kind: "geometry", id: outline });
     assert.equal(editor.removal?.detail, "以下位置仍在使用它，请先修改。");
@@ -366,7 +370,7 @@ test("Dragging a geometry curve moves every placement without changing the holde
 test("Geometry reference count includes the independent reference and prunes one edit at a time", () => {
     const d = syntheticDesign(), holder = geo(d, "T").construction;
     assert(holder.type === "outline");
-    const id = owned(holder.outlines[0]).curve, orphan = holdPoint(d, [0, 0]).point, standalone = holdPoint(d, [2, 4]).point;
+    const id = owned(holder.outlines[0]).curve, orphan = holdPoint(d, [0, 0], newGeometryName).point, standalone = holdPoint(d, [2, 4], newGeometryName).point;
     setGeometryIndependent(d, standalone, true);
     setGeometryIndependent(d, id, true);
     const used = structuredClone(d);
@@ -374,8 +378,8 @@ test("Geometry reference count includes the independent reference and prunes one
     removeUnusedGeometry(d, used);
     assert(geometryAt(used, id));
     assert.equal(geometryAt(used, id)?.independent, undefined);
-    assert.throws(() => removeDeclaration(used, "geometry", id), /仍被引用/);
-    assert.throws(() => removeDeclaration(used, "geometry", orphan), /只能删除独立/);
+    assert.throws(() => removeDeclaration(used, "geometry", id), hasMessage("errors.referenced"));
+    assert.throws(() => removeDeclaration(used, "geometry", orphan), hasMessage("errors.independentGeometry"));
 
     const next = structuredClone(used);
     assert(deleteGeo(next, "T"));
@@ -410,18 +414,18 @@ function pointFixture() {
 
 test("Point holders store and validate point or node references and resolve local node positions", () => {
     const { d, target, outline, curve, peak } = pointFixture(), node = curve.nodes[2];
-    const point = holdPoint(d, [1, 3]);
+    const point = holdPoint(d, [1, 3], newGeometryName);
     d.sections.push({ id: "S", label: "S", points: [point, { ...target, offset: [10, 1] }] });
     node.bulge = .2;
     outline.offset = [99, 20];
     assert.deepEqual(placedPoint(d, peak.at), shifted([node.p], [5, 0])[0]);
-    assert.equal(pointHolderName(d, peak.at), d.geometry[target.curve].label + ".节点 3");
+    assert.equal(renderMessage(pointHolderName(d, peak.at)), d.geometry[target.curve].label + ".节点 3");
     assert.deepEqual(parseDesign(serializeDesign(parseDesign(d))), parseDesign(d));
 
     for (const [holder, error] of [
-        [{ ...target, ...point }, /无效/], [{ node: target.node }, /curve 无效/], [{ curve: target.curve }, /node 无效/],
-        [{ curve: "missing", node: target.node }, /找不到曲线/], [{ ...target, node: "missing" }, /找不到节点/],
-        [{ ...target, curve: point.point }, /需要曲线/], [{ point: target.curve }, /需要点/], [{ point: "missing" }, /找不到点/]
+        [{ ...target, ...point }, hasMessage("errors.invalid")], [{ node: target.node }, /curve errors.invalid/], [{ curve: target.curve }, /node errors.invalid/],
+        [{ curve: "missing", node: target.node }, hasMessage("errors.missingCurve", { id: "missing" })], [{ ...target, node: "missing" }, hasMessage("errors.missingNode", { id: "missing" })],
+        [{ ...target, curve: point.point }, hasMessage("errors.expectedCurve")], [{ point: target.curve }, hasMessage("errors.expectedPoint")], [{ point: "missing" }, hasMessage("errors.missingPoint", { id: "missing" })]
     ] as const) {
         Object.assign(peak, { at: holder });
         assert.throws(() => parseDesign(d), error);
@@ -457,8 +461,8 @@ test("Moving either placement of a linked node updates the curve and its point u
 test("Referenced nodes block removal, merging and redraw, and survive edits to other nodes", () => {
     const { d, target, peak } = pointFixture(), slot = geometrySlot(d, "T", 0)!;
     const at = placedPoint(d, peak.at);
-    assert.equal(curveNodeUsers(d, slot, 2).points[0].label, "山峰 1.位置");
-    const original = serializeDesign(d), message = /仍被引用[^]*“M.山峰 1.位置”/;
+    assert.equal(renderMessage(curveNodeUsers(d, slot, 2).points[0].label), "山峰 1.位置");
+    const original = serializeDesign(d), message = (error: unknown) => hasMessage("errors.referenced")(error) && errorText(error).includes("“M.山峰 1.位置”");
     assert.throws(() => removeCurveNode(d, selection("T"), vertex(at, 0, 2)), message);
     assert.throws(() => removeCurveSegment(d, selection("T"), { role: "segment", path: 0, index: 1, point: at }), message);
     assert.throws(() => editCurveSource(d, slot.key, shape => {
@@ -478,7 +482,7 @@ test("Point switching takes the chosen placement, and unlinking preserves the po
     assert(canUnlinkPoint(d, peak.at));
     const count = () => geometryReferenceCount(d, target.curve, geometryUsers(d));
     assert.equal(count(), 2);
-    setPointReference(d, path);
+    setPointReference(d, path, newGeometryName);
     assert("point" in peak.at);
     assert(!geometryAt(d, peak.at.point)?.independent);
     assert.deepEqual(peak.at.offset, [5, 0]);
@@ -486,16 +490,16 @@ test("Point switching takes the chosen placement, and unlinking preserves the po
     assert.equal(count(), 1);
     assert(!canUnlinkPoint(d, peak.at));
 
-    setPointReference(d, path, target);
+    setPointReference(d, path, newGeometryName, target);
     assert.deepEqual(placedPoint(d, peak.at), p);
-    const independent = holdPoint(d, [0, 2]);
+    const independent = holdPoint(d, [0, 2], newGeometryName);
     setGeometryIndependent(d, independent.point, true);
     const candidate = pointMenuReference(d, independent.point);
     assert.deepEqual(candidate, independent);
-    setPointReference(d, path, candidate);
+    setPointReference(d, path, newGeometryName, candidate);
     assert.deepEqual(peak.at, independent);
     assert(canUnlinkPoint(d, peak.at));
-    setPointReference(d, path);
+    setPointReference(d, path, newGeometryName);
     assert("point" in peak.at && peak.at.point !== independent.point);
 });
 
@@ -504,7 +508,7 @@ test("A landform copy follows the duplicated local curve and retains an external
     assert(own.type === "outline" && m.function.type === "mountain");
     const local = owned(own.outlines[0]).curve, node = literalCurve(d, local).nodes[2].id;
     m.function.peaks.push({ ...peak, at: { curve: local, node, offset: [1, 2] } });
-    const copied = copyGeo(d, m);
+    const copied = copyGeo(d, m, copyName, newGeometryName);
     assert(copied.construction.type === "outline" && copied.function.type === "mountain");
     const copiedCurve = owned(copied.construction.outlines[0]).curve;
     assert.notEqual(local, copiedCurve);
@@ -518,7 +522,7 @@ test("A screen mark's point can replace a node-only curve and undo restores the 
     const { d, target } = pointFixture();
     assert(deleteGeo(d, "T"));
     assert.equal(geometryReferenceCount(d, target.curve, geometryUsers(d)), 1);
-    assert.throws(() => removeDeclaration(d, "geometry", target.curve), /M.山峰 1.位置/);
+    assert.throws(() => removeDeclaration(d, "geometry", target.curve), e => hasMessage("errors.referenced")(e) && errorText(e).includes("M.山峰 1.位置"));
     const editor = new Editor(testTerrainClient());
     const mark = fixtureMark(d, { id: "S", label: "屏幕标记", kind: "text", follow: "screen", point: [10, 12] });
     const screen = mark.point;
@@ -544,7 +548,7 @@ test("Mark follow changes move only the mark placement for shared points, indepe
     await import("../configs/register-svelte.ts");
     const { Editor } = await import("../src/app/state/session.svelte.ts");
     const { d, target, peak } = pointFixture();
-    const shared = holdPoint(d, [8, 9]), independent = holdPoint(d, [12, 22]);
+    const shared = holdPoint(d, [8, 9], newGeometryName), independent = holdPoint(d, [12, 22], newGeometryName);
     peak.at = { ...shared, offset: [2, 3] };
     setGeometryIndependent(d, independent.point, true);
     const references: Record<string, PointHolder> = { A: { ...shared, offset: [-1, 4] }, B: { ...independent, offset: [4, 2] }, C: target };

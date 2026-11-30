@@ -1,3 +1,4 @@
+import { MessageError } from "../message.ts";
 import { type ResolvedDesign as Design, type Construction, type GeoNode, type ClosedCurve, type Point, type Strip } from "./v5.ts";
 import { bounds, clamp, createGrid, distance, mixPoint, projection, gridSpec, type Box, type Grid, type GridFrame, type GridSpec } from "../math/geometry.ts";
 import { functionTable } from "./functionTable.ts";
@@ -396,7 +397,7 @@ export function canvasGrid(d: Design, shapes: Map<string, RegionShape>) {
     if (!boxes.length) return createGrid({ xMin: 0, yMin: 0, xMax: step, yMax: step, step });
     const xMin = low(Math.min(...boxes.map(b => b[0]))), yMin = low(Math.min(...boxes.map(b => b[1])));
     const xMax = high(Math.max(...boxes.map(b => b[2]))), yMax = high(Math.max(...boxes.map(b => b[3])));
-    if (![xMin, yMin, xMax, yMax].every(Number.isFinite) || xMax <= xMin || yMax <= yMin) throw new Error("画布范围为空");
+    if (![xMin, yMin, xMax, yMax].every(Number.isFinite) || xMax <= xMin || yMax <= yMin) throw new MessageError("errors.emptyCanvas");
     return createGrid({ xMin, xMax, yMin, yMax, step });
 }
 

@@ -335,7 +335,7 @@ export function evaluateLayerCells(context: LayerCells, grid: Grid, shape: Regio
         const { s, first, normal: [nx, ny], at: [ax, ay] } = cross;
         if (f.type === "split") return first ? a : b;
         if (f.type === "blend") return a + (b - a) * smooth(s);
-        if (f.type !== "batter" || n.construction.type !== "strip") throw Error("需要条带");
+        if (f.type !== "batter" || n.construction.type !== "strip") throw Error("Batter requires a strip");
         const [w1, w2] = n.construction.widths;
         const highFirst = a >= b, width = w1 + w2, side = highFirst ? 1 : -1, lowWidth = highFirst ? w2 : w1;
         const drop = Math.abs(a - b) - width * f.grade;

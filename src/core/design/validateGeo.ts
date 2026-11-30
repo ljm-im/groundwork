@@ -1,3 +1,4 @@
+import { message, type Message } from "../message.ts";
 import { type ClosedCurve, type GeoNode, type Point, type ResolvedDesign, type ResolvedGeoNode, type Design, type NodeQuantity, type ProfileCurve, type NodeRecords, type PointHolder } from "./v5.ts";
 import { fieldSettings, heightId, seedId } from "./defaults.ts";
 import { canWrite, expandKeys, functionParameters, functionTable, numericValid } from "./functionTable.ts";
@@ -27,79 +28,79 @@ function validInterpolation(value: unknown, allowed: readonly NodeQuantity[]) {
 
 function validateCurve(value: unknown, at: (path: Address) => Location, key: Address, closed: boolean,
     allowed?: readonly NodeQuantity[]) {
-    check(record(value), "无效", at(key));
+    check(record(value), "errors.invalid", at(key));
     const p = value as ProfileCurve, ids = new Set<string>();
-    check(typeof p.closed === "boolean" && (!closed || p.closed), "无效", at([...key, "closed"]));
+    check(typeof p.closed === "boolean" && (!closed || p.closed), "errors.invalid", at([...key, "closed"]));
     const nodesAt = [...key, "nodes"];
-    check(Array.isArray(p.nodes), "无效", at(nodesAt));
-    check(p.nodes.length >= (p.closed ? 3 : 2), p.closed ? "闭合曲线至少需要三个节点" : "曲线至少需要两个节点", at(nodesAt));
+    check(Array.isArray(p.nodes), "errors.invalid", at(nodesAt));
+    check(p.nodes.length >= (p.closed ? 3 : 2), p.closed ? "errors.closedNodes" : "errors.openNodes", at(nodesAt));
     for (const [i, node] of p.nodes.entries()) {
         const pos = [...nodesAt, i], field = (name: string) => at([...pos, name]);
-        check(record(node), "无效", at(pos));
-        check(typeof node.id === "string" && node.id, "无效", field("id"));
-        check(!ids.has(node.id), "重复“" + node.id + "”", field("id"));
+        check(record(node), "errors.invalid", at(pos));
+        check(typeof node.id === "string" && node.id, "errors.invalid", field("id"));
+        check(!ids.has(node.id), message("errors.duplicate", { id: node.id }), field("id"));
         ids.add(node.id);
-        check(point(node.p), "无效", field("p"));
-        check(node.mode === "corner" || node.mode === "auto" || node.mode === "manual", "无效", field("mode"));
-        if (!p.closed && i === 0) check(!Object.hasOwn(node, "in"), "开放曲线的首节点没有前一段", field("in"));
+        check(point(node.p), "errors.invalid", field("p"));
+        check(node.mode === "corner" || node.mode === "auto" || node.mode === "manual", "errors.invalid", field("mode"));
+        if (!p.closed && i === 0) check(!Object.hasOwn(node, "in"), "errors.noIncoming", field("in"));
         if (!p.closed && i === p.nodes.length - 1) for (const name of ["out", "bulge"])
-            check(!Object.hasOwn(node, name), "开放曲线的末节点没有后一段", field(name));
+            check(!Object.hasOwn(node, name), "errors.noOutgoing", field(name));
         for (const q of quantities) if (Object.hasOwn(node, q)) {
-            check(allowed, "退役键", field(q));
-            check(allowed.includes(q), q === "h" ? "这里的节点不能有高度" : "这里的节点不能有坡度", field(q));
-            check(node[q] === undefined || authoredNumber(node[q]), "无效", field(q));
+            check(allowed, "errors.retiredKey", field(q));
+            check(allowed.includes(q), q === "h" ? "errors.nodeHeight" : "errors.nodeSlope", field(q));
+            check(node[q] === undefined || authoredNumber(node[q]), "errors.invalid", field(q));
         }
         if (Object.hasOwn(node, "interpolate")) {
-            check(allowed, "退役键", field("interpolate"));
-            check(allowed.length && validInterpolation(node.interpolate, allowed), "无效", field("interpolate"));
+            check(allowed, "errors.retiredKey", field("interpolate"));
+            check(allowed.length && validInterpolation(node.interpolate, allowed), "errors.invalid", field("interpolate"));
         }
-        if (node.bulge !== undefined) check(Number.isFinite(node.bulge) && node.bulge !== 0, "无效", field("bulge"));
+        if (node.bulge !== undefined) check(Number.isFinite(node.bulge) && node.bulge !== 0, "errors.invalid", field("bulge"));
     }
     for (const [i, node] of p.nodes.entries()) {
         const field = (name: string) => at([...nodesAt, i, name]);
         if (node.mode === "manual") check(node.bulge === undefined && p.nodes[neighbor(p, i, -1) ?? -1]?.bulge === undefined,
-            "手动平滑节点不能和圆弧相邻", field("mode"));
+            "errors.manualArc", field("mode"));
         for (const side of ["in", "out"] as const) {
             if (Object.hasOwn(node, side)) {
-                check(hasHandleSide(p, i, side), "和圆弧相邻的一侧不能有控制柄", field(side));
-                check(node.mode !== "auto", "自动平滑节点不存储控制柄", field(side));
-                check(point(node[side]), "无效", field(side));
+                check(hasHandleSide(p, i, side), "errors.arcHandle", field(side));
+                check(node.mode !== "auto", "errors.autoHandle", field(side));
+                check(point(node[side]), "errors.invalid", field(side));
             }
-            else check(node.mode !== "manual", "手动平滑节点需要两侧控制柄", field(side));
+            else check(node.mode !== "manual", "errors.manualHandle", field(side));
         }
         if (node.mode === "manual") {
             const [ix, iy] = node.in!, [ox, oy] = node.out!;
             const a = Math.hypot(ix, iy) || 1, b = Math.hypot(ox, oy) || 1;
             check(Math.abs(ix / a * (oy / b) - iy / a * (ox / b)) < 1e-8 &&
-                ix / a * (ox / b) + iy / a * (oy / b) <= 0, "无效", field("mode"));
+                ix / a * (ox / b) + iy / a * (oy / b) <= 0, "errors.invalid", field("mode"));
         }
     }
 }
 
 export function validateGeometry(d: Design) {
-    check(!Object.hasOwn(d, "curves"), "退役键", { kind: "project", path: ["curves"] });
-    check(record(d.geometry), "无效", { kind: "project", path: ["geometry"] });
+    check(!Object.hasOwn(d, "curves"), "errors.retiredKey", { kind: "project", path: ["curves"] });
+    check(record(d.geometry), "errors.invalid", { kind: "project", path: ["geometry"] });
     for (const [id, entry] of Object.entries(d.geometry)) {
         const at = (path: Address): Location => ({ kind: "geometry", id, path });
-        check(id && record(entry), "无效", at([]));
-        check(typeof entry.label === "string", "无效", at(["label"]));
-        check(!Object.hasOwn(entry, "listed"), "退役键", at(["listed"]));
-        check(entry.independent === undefined || entry.independent === true, "无效", at(["independent"]));
-        check(Object.hasOwn(entry, "point") !== Object.hasOwn(entry, "curve"), "需要点或曲线", at([]));
-        for (const key of ["showLabel", "labelOffset"]) check(!Object.hasOwn(entry, key), "无效", at([key]));
-        if ("point" in entry) check(point(entry.point), "只能填写数字坐标", at(["point"]));
+        check(id && record(entry), "errors.invalid", at([]));
+        check(typeof entry.label === "string", "errors.invalid", at(["label"]));
+        check(!Object.hasOwn(entry, "listed"), "errors.retiredKey", at(["listed"]));
+        check(entry.independent === undefined || entry.independent === true, "errors.invalid", at(["independent"]));
+        check(Object.hasOwn(entry, "point") !== Object.hasOwn(entry, "curve"), "errors.geometryType", at([]));
+        for (const key of ["showLabel", "labelOffset"]) check(!Object.hasOwn(entry, key), "errors.invalid", at([key]));
+        if ("point" in entry) check(point(entry.point), "errors.coordinates", at(["point"]));
         else validateCurve(entry.curve, at, ["curve"], false);
     }
 }
 
 export function validatePointHolder(value: unknown, at: Location): asserts value is PointHolder {
-    check(record(value), "需要点的持有者", at);
+    check(record(value), "errors.pointHolder", at);
     const holder = value as Record<string, unknown>;
     const usesNode = Object.hasOwn(holder, "curve") || Object.hasOwn(holder, "node");
-    if (usesNode) check(!Object.hasOwn(holder, "point"), "无效", at);
+    if (usesNode) check(!Object.hasOwn(holder, "point"), "errors.invalid", at);
     for (const key of usesNode ? ["curve", "node"] : ["point"])
-        check(typeof holder[key] === "string" && holder[key], "无效", { ...at, path: [...at.path, key] });
-    if (Object.hasOwn(holder, "offset")) check(point(holder.offset), "只能填写两个有限数", { ...at, path: [...at.path, "offset"] });
+        check(typeof holder[key] === "string" && holder[key], "errors.invalid", { ...at, path: [...at.path, key] });
+    if (Object.hasOwn(holder, "offset")) check(point(holder.offset), "errors.pair", { ...at, path: [...at.path, "offset"] });
 }
 
 export function validateCurves(n: GeoNode | ResolvedGeoNode, index: number, resolved = false) {
@@ -111,45 +112,45 @@ export function validateCurves(n: GeoNode | ResolvedGeoNode, index: number, reso
             validateCurve(group ? readAt(value as object, ["curve"]) : value, at, curveAt, !group, allowed);
             return;
         }
-        check(record(value), "无效", at(key));
+        check(record(value), "errors.invalid", at(key));
         const holder = value as Record<string, unknown>;
         if (Object.hasOwn(holder, "ref")) {
-            check(Object.keys(holder).length === 1 && typeof holder.ref === "string", "无效", at(key));
+            check(Object.keys(holder).length === 1 && typeof holder.ref === "string", "errors.invalid", at(key));
             return;
         }
-        if (Object.hasOwn(holder, "offset")) check(point(holder.offset), "只能填写两个有限数", at([...key, "offset"]));
-        if (group === "lines") check(holder.ease === undefined || typeof holder.ease === "boolean", "无效", at([...key, "ease"]));
-        check(!record(holder.curve), "退役的曲线格式", at(curveAt));
-        check(typeof holder.curve === "string" && holder.curve, "无效", at(curveAt));
+        if (Object.hasOwn(holder, "offset")) check(point(holder.offset), "errors.pair", at([...key, "offset"]));
+        if (group === "lines") check(holder.ease === undefined || typeof holder.ease === "boolean", "errors.invalid", at([...key, "ease"]));
+        check(!record(holder.curve), "errors.retiredCurve", at(curveAt));
+        check(typeof holder.curve === "string" && holder.curve, "errors.invalid", at(curveAt));
         const values = holder as NodeRecords;
         for (const q of quantities) if (Object.hasOwn(values, q)) {
-            check(allowed.includes(q), q === "h" ? "这里的节点不能有高度" : "这里的节点不能有坡度", at([...key, q]));
-            check(record(values[q]) && Object.values(values[q]!).every(authoredNumber), "无效", at([...key, q]));
+            check(allowed.includes(q), q === "h" ? "errors.nodeHeight" : "errors.nodeSlope", at([...key, q]));
+            check(record(values[q]) && Object.values(values[q]!).every(authoredNumber), "errors.invalid", at([...key, q]));
         }
         if (Object.hasOwn(values, "interpolate"))
-            check(allowed.length && record(values.interpolate) && Object.values(values.interpolate!).every(v => validInterpolation(v, allowed)), "无效", at([...key, "interpolate"]));
+            check(allowed.length && record(values.interpolate) && Object.values(values.interpolate!).every(v => validInterpolation(v, allowed)), "errors.invalid", at([...key, "interpolate"]));
     }
     const c = n.construction;
-    check(c?.type === "outline" || c?.type === "strip", "是未知取值", at(["construction", "type"]));
+    check(c?.type === "outline" || c?.type === "strip", "errors.unknownValue", at(["construction", "type"]));
     if (c.type === "outline") {
-        check(Array.isArray(c.outlines) && c.outlines.length, "无效", at(["construction", "outlines"]));
+        check(Array.isArray(c.outlines) && c.outlines.length, "errors.invalid", at(["construction", "outlines"]));
         c.outlines.forEach((value, i) => held(value, ["construction", "outlines", i]));
     }
     const f = n.function;
     if (f?.type === "coast") held(f.shore, ["function", "shore"]);
     if (f?.type === "slope") {
         for (const key of ["line", "ease"])
-            check(!Object.hasOwn(f, key), "请在 lines 中写入坡线及其设置", at(["function", key]));
+            check(!Object.hasOwn(f, key), "errors.slopeLines", at(["function", key]));
         const center = at(["function", "center"]);
-        if (resolved) check(point(f.center), "只能填写数字坐标", center);
+        if (resolved) check(point(f.center), "errors.coordinates", center);
         else validatePointHolder(f.center, center);
         for (const key of ["radius", "value", "rate"] as const)
-            check(authoredNumber(f[key]), "无效", at(["function", key]));
-        check(Array.isArray(f.lines), "无效", at(["function", "lines"]));
+            check(authoredNumber(f[key]), "errors.invalid", at(["function", key]));
+        check(Array.isArray(f.lines), "errors.invalid", at(["function", "lines"]));
         f.lines.forEach((value, i) => held(value, ["function", "lines", i], "lines"));
     }
     if (f?.type === "mountain") for (const group of ["ridges", "valleys"] as const) {
-        check(Array.isArray(f[group]), "无效", at(["function", group]));
+        check(Array.isArray(f[group]), "errors.invalid", at(["function", group]));
         f[group].forEach((value, i) => held(value, ["function", group, i], group));
     }
 }
@@ -159,9 +160,9 @@ export function validateProfileEndpoints(graph: ReturnType<typeof curveGraph>) {
         const slot = graph.ofHolder(holder), curve = graph.shape(slot);
         for (const q of nodeQuantities(holder.kind)) for (const [i, node] of curve.nodes.entries()) {
             if (!needsNodeValue(curve, i)) continue;
-            const label = q === "slope" ? "坡度" : holder.kind === "line" ? "增量" : "高度";
+            const label = message(q === "slope" ? "common.slope" : holder.kind === "line" ? "common.increment" : "parameters.height");
             const path = [...holder.location.path, ...nodeQuantityPath(node.id, q)];
-            check(!interpolates(node, q), (curve.closed ? "第一个节点" : "首尾节点") + "必须写明" + label, { ...slot.location, path });
+            check(!interpolates(node, q), message(curve.closed ? "errors.firstNode" : "errors.endNodes", { name: label }), { ...slot.location, path });
         }
     }
 }
@@ -169,28 +170,28 @@ export function validateProfileEndpoints(graph: ReturnType<typeof curveGraph>) {
 export function validateGeo(d: ResolvedDesign, allowBrokenReferences = false) {
     for (const [id, v] of Object.entries(d.inputs)) {
         const at = (path: Address) => ({ kind: "input" as const, id, path }), r = v?.range;
-        check(id && Number.isFinite(v?.value), "无效", at(["value"]));
+        check(id && Number.isFinite(v?.value), "errors.invalid", at(["value"]));
         if (id === seedId) {
             for (const key of Object.keys(v))
-                check(key === "value" || key === "range", "无效", at([key]));
+                check(key === "value" || key === "range", "errors.invalid", at([key]));
         }
-        else check(typeof v.label === "string", "无效", at(["label"]));
-        check(validInputRange(r), "无效", at(["range"]));
+        else check(typeof v.label === "string", "errors.invalid", at(["label"]));
+        check(validInputRange(r), "errors.invalid", at(["range"]));
     }
     for (const [id, field] of Object.entries(d.fields)) {
         const at = (path: Address) => ({ kind: "field" as const, id, path });
-        check(id && id !== heightId && record(field), "无效", at([]));
-        check(typeof field.label === "string", "无效", at(["label"]));
-        check(field.unit === undefined || typeof field.unit === "string", "无效", at(["unit"]));
+        check(id && id !== heightId && record(field), "errors.invalid", at([]));
+        check(typeof field.label === "string", "errors.invalid", at(["label"]));
+        check(field.unit === undefined || typeof field.unit === "string", "errors.invalid", at(["unit"]));
         const { precision } = field;
-        check(validFieldPrecision(precision), "必须是正的有限数", at(["precision"]));
+        check(validFieldPrecision(precision), "errors.positiveFinite", at(["precision"]));
     }
     const problems: DesignProblem[] = [];
     const upperPaths = new Map<string, ClosedCurve[]>();
     for (const [index, n] of d.geoNodes.entries()) {
         const at = (path: Address) => ({ kind: "geo" as const, id: n.id, index, path });
-        const valid = (ok: unknown, path: Address) => check(ok, "无效", at(path));
-        const missing = (path: Address, message: string) => {
+        const valid = (ok: unknown, path: Address) => check(ok, "errors.invalid", at(path));
+        const missing = (path: Address, message: Message) => {
             if (!n.disabled) problems.push({ location: at(path), message });
         };
         valid(!Object.hasOwn(n, "disabled") || n.disabled === true, ["disabled"]);
@@ -199,7 +200,7 @@ export function validateGeo(d: ResolvedDesign, allowBrokenReferences = false) {
         const fn = (key: Address) => ["function", ...key];
         valid(c && ["outline", "strip"].includes(c.type), ["construction"]);
         valid(typeof n.field === "string" && n.field.length, ["field"]);
-        if (!fieldSettings(d.fields, n.field)) missing(["field"], "找不到场“" + n.field + "”");
+        if (!fieldSettings(d.fields, n.field)) missing(["field"], message("errors.missingField", { id: n.field }));
         valid(canWrite(f.type, n.field), ["field"]);
         valid(!spec.construction || c.type === spec.construction, ["construction", "type"]);
         const ps = functionParameters(f);
@@ -209,13 +210,13 @@ export function validateGeo(d: ResolvedDesign, allowBrokenReferences = false) {
         }
         else {
             valid(Array.isArray(c.of) && [1, 2].includes(c.of.length) && c.of.every(id => typeof id === "string") && new Set(c.of).size === c.of.length, ["construction", "of"]);
-            for (const ref of c.of) if (!upperPaths.has(ref)) missing(["construction", "of"], "找不到下方地件“" + ref + "”");
+            for (const ref of c.of) if (!upperPaths.has(ref)) missing(["construction", "of"], message("errors.missingBelow", { id: ref }));
             valid(validStripWidths(c.widths), ["construction", "widths"]);
             if (c.range) {
                 const upper = [...upperPaths.keys()].reverse().find(id => c.of.some(ref => ref === id))!;
                 const { from, to } = c.range;
                 if (!upperPaths.get(upper)?.some(p => [from, to].every(id => p.nodes.some(v => v.id === id))))
-                    missing(["construction", "range"], "在同一路径上找不到“" + from + "”、“" + to + "”");
+                    missing(["construction", "range"], message("errors.missingRange", { from, to }));
             }
         }
         upperPaths.set(n.id, c.type === "outline" ? c.outlines : []);
@@ -235,7 +236,7 @@ export function validateGeo(d: ResolvedDesign, allowBrokenReferences = false) {
             }
         }
     }
-    if (!d.geoNodes.some(n => functionTable[n.function.type].initial)) problems.push({ message: "缺少确定画布的初始地件" });
+    if (!d.geoNodes.some(n => functionTable[n.function.type].initial)) problems.push({ message: message("errors.missingInitializer") });
     if (!allowBrokenReferences && problems.length) throw new DesignError(problems);
     return problems;
 }

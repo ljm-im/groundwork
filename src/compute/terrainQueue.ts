@@ -1,4 +1,4 @@
-import { declarationName } from "../app/state/declarations.ts";
+import { createExportLocale } from "../i18n/export.ts";
 import { type Command, type Reply, type Request, TerrainSender, failure, transfers } from "./messages.ts";
 import { parseDesign } from "../core/design/model.ts";
 import { heightId } from "../core/design/defaults.ts";
@@ -124,13 +124,14 @@ export class TerrainQueue {
                 this.send({ kind: "fieldRange", id, range: fieldRange(samples) ?? [0, 0] });
                 return;
             }
+            const language = createExportLocale(request.locale);
             if (request.kind === "image") {
-                const bytes = await exportProjectImage(exportTerrain, request.design.fields, request.image, id => declarationName(request.design, "field", id));
+                const bytes = await exportProjectImage(exportTerrain, request.design, request.image, language);
                 this.send({ kind: "export", id, bytes }, [bytes.buffer]);
                 return;
             }
             // Description edits live in the editor and do not require terrain generation.
-            const bytes = await exportProject({ design: request.design, resolved, issues, terrain: exportTerrain }, this.commit);
+            const bytes = await exportProject({ design: request.design, resolved, issues, terrain: exportTerrain }, this.commit, language);
             this.send({ kind: "export", id, bytes }, [bytes.buffer]);
             return;
         }

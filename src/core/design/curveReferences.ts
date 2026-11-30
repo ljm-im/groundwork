@@ -1,23 +1,24 @@
+import { indexedName, message, qualifiedName, sequence, type Message } from "../message.ts";
 import { type Address } from "./address.ts";
 import { check, quotedLocation, type Location } from "./problems.ts";
 import { type Curve, type CurveHolder, type Design, type GeoFunction, type GeoNode, type Held, type HolderRef, type NodeQuantity,
     type Mark, type NodeRecords, type Point, type PointHolder, type ProfileCurve, type Section } from "./v5.ts";
 
-const holderLabels = { outline: "轮廓", ridge: "山脊", valley: "山谷", shore: "海岸线", line: "坡线" } as const;
+const holderLabels = { outline: "common.outline", ridge: "drawing.ridge", valley: "drawing.valley", shore: "drawing.shore", line: "drawing.slopeLine" } as const;
 type HolderKind = keyof typeof holderLabels;
 type HolderParameters = NodeRecords & { ease?: boolean };
 type HolderValue = Held<HolderParameters>;
 export const profileGroups = {
-    ridges: { kind: "ridge", label: "山脊", tool: "ridge", curve: "山脊线" },
-    valleys: { kind: "valley", label: "山谷", tool: "valley", curve: "山谷线" },
-    lines: { kind: "line", label: "坡线", tool: "slopeLine", curve: "坡线" }
+    ridges: { kind: "ridge", label: "drawing.ridge", tool: "ridge", curve: "drawing.ridgeLine" },
+    valleys: { kind: "valley", label: "drawing.valley", tool: "valley", curve: "drawing.valleyLine" },
+    lines: { kind: "line", label: "drawing.slopeLine", tool: "slopeLine", curve: "drawing.slopeLine" }
 } as const;
 export type ProfileGroup = keyof typeof profileGroups;
 export function profileGroupForTool(tool: string) {
     return (Object.keys(profileGroups) as ProfileGroup[]).find(group => profileGroups[group].tool === tool);
 }
 export type FunctionMember = ProfileGroup | "peaks";
-export const memberLabel = (group: FunctionMember) => group === "peaks" ? "山峰" : profileGroups[group].label;
+export const memberLabel = (group: FunctionMember) => message(group === "peaks" ? "drawing.peak" : profileGroups[group].label);
 export const profileGroupsFor = (f: Pick<GeoFunction, "type"> & { kind?: string }): ProfileGroup[] =>
     f.type === "mountain" ? ["ridges", "valleys"] : f.type === "slope" && f.kind === "path" ? ["lines"] : [];
 export const profileIndex = (f: { type: GeoFunction["type"]; ridges?: readonly unknown[] }, group: ProfileGroup, index: number) =>
@@ -27,7 +28,7 @@ export const nodeQuantities = (kind: HolderKind): readonly NodeQuantity[] =>
 
 interface GeometryUse {
     name: string;
-    label?: string;
+    label?: Message;
     path: Address;
     location: Location;
 }
@@ -40,32 +41,33 @@ export interface HolderSlot extends ReferenceSlot {
     value: HolderValue;
 }
 type OwnedSlot = HolderSlot & { value: CurveHolder<HolderParameters> };
-export interface PointSlot extends GeometryUse { label: string; value: PointHolder }
+export interface PointSlot extends GeometryUse { label: Message; value: PointHolder }
 export type CurveSlot = ReferenceSlot & { closed: boolean } &
     ({ holder: HolderSlot } | { holder?: undefined; id: string; value: Curve });
 
 export const isHolderRef = (value: HolderValue): value is HolderRef => "ref" in value;
 export const curveKey = (id: string) => "curve:" + id;
 export const refKey = (ref: string) => /^\{(geo:[^{}]+)\}$/.exec(ref)?.[1];
-export const curveSlotName = (slot: GeometryUse) => slot.label ? slot.name + "." + slot.label : slot.name;
-export const holderLabel = (slot: HolderSlot) => holderLabels[slot.kind];
+export const curveSlotName = (slot: GeometryUse) => slot.label ? qualifiedName(slot.name, slot.label) : slot.name;
+export const holderLabel = (slot: HolderSlot) => message(holderLabels[slot.kind]);
 const referenceAt = (slot: HolderSlot) => ({ ...slot.location, path: [...slot.location.path, "ref"] });
 
 export function curveParameterName(path: Address) {
     const [group, name, index] = path;
     const curve = path.at(-1) === "curve";
     const length = path.length - +curve;
-    let label: string | undefined;
+    let label: Message | undefined;
     if (group === "construction" && name === "outlines" && typeof index === "number" && length === 3)
-        label = "轮廓 " + (index + 1);
+        label = indexedName(message("common.outline"), index + 1);
     if (group === "function") {
-        if (name === "shore" && length === 2) label = holderLabels.shore;
+        if (name === "shore" && length === 2) label = message(holderLabels.shore);
         if (typeof name === "string" && Object.hasOwn(profileGroups, name) && typeof index === "number" && length === 3) {
             const spec = profileGroups[name as ProfileGroup];
-            return spec.label + " " + (index + 1) + (curve ? "." + spec.curve : "");
+            const title = indexedName(message(spec.label), index + 1);
+            return curve ? qualifiedName(title, message(spec.curve)) : title;
         }
     }
-    return label && (curve ? label + ".曲线" : label);
+    return label && (curve ? qualifiedName(label, message("common.curve")) : label);
 }
 
 export function geoHolderSlots(n: GeoNode, index: number): HolderSlot[] {
@@ -85,23 +87,23 @@ export function geoHolderSlots(n: GeoNode, index: number): HolderSlot[] {
 
 export function geoPointSlots(n: GeoNode, index: number): PointSlot[] {
     const slots: PointSlot[] = [], f = n.function;
-    function add(value: PointHolder, label: string, ...path: Address) {
+    function add(value: PointHolder, label: Message, ...path: Address) {
         slots.push({ name: n.label, label, path: ["geoNodes", index, ...path],
             location: { kind: "geo", id: n.id, index, path }, value });
     }
-    if (f.type === "coast") add(f.harbor.center, "港湾圆心", "function", "harbor", "center");
-    if (f.type === "slope") add(f.center, "圆心", "function", "center");
-    if (f.type === "mountain") f.peaks.forEach((peak, i) => add(peak.at, "山峰 " + (i + 1) + ".位置", "function", "peaks", i, "at"));
+    if (f.type === "coast") add(f.harbor.center, message("drawing.harborCenter"), "function", "harbor", "center");
+    if (f.type === "slope") add(f.center, message("drawing.center"), "function", "center");
+    if (f.type === "mountain") f.peaks.forEach((peak, i) => add(peak.at, qualifiedName(indexedName(message("drawing.peak"), i + 1), message("common.position")), "function", "peaks", i, "at"));
     return slots;
 }
 
 export function sectionPointSlot(section: Section, index: number, endpoint: number): PointSlot {
-    return { name: section.label, label: endpoint === 0 ? "起点" : "终点", path: ["sections", index, "points", endpoint],
+    return { name: section.label, label: message(endpoint === 0 ? "common.start" : "common.end"), path: ["sections", index, "points", endpoint],
         location: { kind: "section", id: section.id, index, path: ["points", endpoint] }, value: section.points[endpoint] };
 }
 
 export function markPointSlot(mark: Mark, index: number): PointSlot {
-    return { name: mark.label, label: "位置", path: ["marks", index, "point"],
+    return { name: mark.label, label: message("common.position"), path: ["marks", index, "point"],
         location: { kind: "mark", id: mark.id, index, path: ["point"] }, value: mark.point };
 }
 
@@ -142,21 +144,21 @@ export const samePointSource = (a: PointHolder, b: PointHolder) => "point" in a 
 export function pointSource(d: Design, holder: PointHolder, at?: Location): Point {
     const id = pointGeometryId(holder), item = geometryAt(d, id);
     if ("point" in holder) {
-        check(item, "找不到点“" + id + "”", at);
-        check("point" in item, "需要点", at);
+        check(item, message("errors.missingPoint", { id }), at);
+        check("point" in item, "errors.expectedPoint", at);
         return item.point;
     }
-    check(item, "找不到曲线“" + id + "”", at);
-    check("curve" in item, "需要曲线", at);
+    check(item, message("errors.missingCurve", { id }), at);
+    check("curve" in item, "errors.expectedCurve", at);
     const node = item.curve.nodes.find(node => node.id === holder.node);
-    check(node, "找不到节点“" + holder.node + "”", at);
+    check(node, message("errors.missingNode", { id: holder.node }), at);
     return node.p;
 }
 
 export function pointHolderName(d: Design, holder: PointHolder) {
     const item = geometryAt(d, pointGeometryId(holder))!;
     if ("node" in holder && "curve" in item)
-        return item.label + ".节点 " + (item.curve.nodes.findIndex(node => node.id === holder.node) + 1);
+        return qualifiedName(item.label, indexedName(message("common.node"), item.curve.nodes.findIndex(node => node.id === holder.node) + 1));
     return item.label;
 }
 
@@ -164,7 +166,7 @@ export function placedPoint(d: Design, holder: PointHolder, at?: Location): Poin
     const source = pointSource(d, holder, at);
     if (!holder.offset) return [...source];
     const placed = offsetPoint(source, holder.offset);
-    check(placed.every(Number.isFinite), "只能填写数字坐标", at);
+    check(placed.every(Number.isFinite), "errors.coordinates", at);
     return placed;
 }
 
@@ -229,10 +231,10 @@ export function curveGraph(d: Design) {
     function holderTarget(slot: HolderSlot) {
         if (!isHolderRef(slot.value)) return;
         const { ref } = slot.value, key = refKey(ref) ?? "", target = holders.get(key), at = referenceAt(slot);
-        check(!slots.has(key), "无效", at);
-        check(target, "找不到" + holderLabel(slot) + "“" + ref + "”", at);
-        check(slot.kind === target.kind, "只能引用同类" + holderLabel(slot), at);
-        check(!slot.active || target.active, "引用的" + holderLabel(slot) + "当前不可用", at);
+        check(!slots.has(key), "errors.invalid", at);
+        check(target, message("errors.missingHolder", { name: holderLabel(slot), id: ref }), at);
+        check(slot.kind === target.kind, message("errors.holderKind", { name: holderLabel(slot) }), at);
+        check(!slot.active || target.active, message("errors.inactiveHolder", { name: holderLabel(slot) }), at);
         return target;
     }
     function holder(slot: HolderSlot): OwnedSlot {
@@ -242,7 +244,7 @@ export function curveGraph(d: Design) {
         const target = holderTarget(slot);
         if (!target) return slot as OwnedSlot;
         const cycle = stack.indexOf(slot);
-        check(cycle < 0, "引用成环：" + [...stack.slice(cycle), slot].map(s => quotedLocation(s.name, s.label)).join(" → "), referenceAt(slot));
+        check(cycle < 0, message("errors.cycle", { chain: sequence([...stack.slice(cycle), slot].map(s => quotedLocation(s.name, s.label)), " → ") }), referenceAt(slot));
         stack.push(slot);
         try {
             const result = holder(target);
@@ -261,14 +263,14 @@ export function curveGraph(d: Design) {
         const owner = holder(slot.holder), known = sources.get(owner.key);
         if (known) return known;
         const id = owner.value.curve, at = ofHolder(owner).location;
-        check(geometryAt(d, id), "找不到曲线“" + id + "”", at);
+        check(geometryAt(d, id), message("errors.missingCurve", { id }), at);
         const found = slots.get(curveKey(id));
-        check(found && !found.holder, "需要曲线", at);
-        check(!slot.closed || found.value.closed, "需要闭合曲线", at);
+        check(found && !found.holder, "errors.expectedCurve", at);
+        check(!slot.closed || found.value.closed, "errors.expectedClosedCurve", at);
         const ids = new Set(found.value.nodes.map(n => n.id));
         for (const key of ["h", "slope", "interpolate"] as const)
             for (const node of Object.keys(owner.value[key] ?? {}))
-                check(ids.has(node), "找不到节点“" + node + "”", { ...owner.location, path: [...owner.location.path, key, node] });
+                check(ids.has(node), message("errors.missingNode", { id: node }), { ...owner.location, path: [...owner.location.path, key, node] });
         const result = { slot: found, curve: found.value, id };
         sources.set(owner.key, result);
         return result;

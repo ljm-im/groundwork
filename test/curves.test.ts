@@ -1,3 +1,5 @@
+import { hasMessage } from "./localization.ts";
+import { newGeometryName } from "../src/app/state/defaultNames.ts";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { parseDesign, serializeDesign } from "../src/core/design/model.ts";
@@ -85,7 +87,7 @@ test("Signed arc angles round-trip through bulge and exclude zero and full turns
         assert(Math.abs(degreesFromBulge(bulge) - angle) < 1e-10);
     }
     for (const angle of [0, -0, -361, -360, 360, 361, NaN, Infinity, -Infinity])
-        assert.throws(() => bulgeFromDegrees(angle), /非零/);
+        assert.throws(() => bulgeFromDegrees(angle), hasMessage("errors.angleRange"));
 });
 
 test("Straightening, curving and arcing a segment leave the adjacent Béziers untouched", () => {
@@ -254,7 +256,7 @@ test("Only the two end segments of an open path can be removed above its node li
 });
 
 test("Segment removal averages heights and preserves references to surviving nodes", () => {
-    const d = syntheticDesign(), n = d.geoNodes[1], f = defaultFunction(d, "mountain");
+    const d = syntheticDesign(), n = d.geoNodes[1], f = defaultFunction(d, "mountain", newGeometryName);
     assert(f.type === "mountain");
     n.function = f;
     const path = line();
@@ -267,7 +269,7 @@ test("Segment removal averages heights and preserves references to surviving nod
     const control = { role: "segment" as const, path: -1, index: 1, point: path.nodes[1].p };
     f.floor = "{geo:T.ridges.0.h.node-2}";
     const before = structuredClone(path);
-    assert.throws(() => removeCurveSegment(d, n, control), /仍被引用/);
+    assert.throws(() => removeCurveSegment(d, n, control), hasMessage("errors.referenced"));
     assert.deepEqual(path, before);
     f.floor = "{geo:T.ridges.0.h.node-3}";
     const merged = removeCurveSegment(d, n, control)!;
@@ -395,33 +397,33 @@ test("Whole-curve operations preserve nodes and report when no edit is needed", 
 
 type Invalid = [string, string, (curve: Curve) => void];
 const invalid: Invalid[] = [
-    ["nodes", "曲线至少需要两个节点", c => c.nodes.splice(1)],
-    ["nodes", "闭合曲线至少需要三个节点", c => {
+    ["nodes", "errors.openNodes", c => c.nodes.splice(1)],
+    ["nodes", "errors.closedNodes", c => {
         c.closed = true;
         c.nodes.splice(2);
     }],
-    ["nodes[0].in", "开放曲线的首节点没有前一段", c => c.nodes[0].in = [0, 0]],
-    ["nodes[4].out", "开放曲线的末节点没有后一段", c => c.nodes[4].out = [0, 0]],
-    ["nodes[4].bulge", "开放曲线的末节点没有后一段", c => c.nodes[4].bulge = .5],
-    ["nodes[1].out", "和圆弧相邻的一侧不能有控制柄", c => Object.assign(c.nodes[1], { bulge: .5, out: [2, 1] })],
-    ["nodes[2].in", "和圆弧相邻的一侧不能有控制柄", c => {
+    ["nodes[0].in", "errors.noIncoming", c => c.nodes[0].in = [0, 0]],
+    ["nodes[4].out", "errors.noOutgoing", c => c.nodes[4].out = [0, 0]],
+    ["nodes[4].bulge", "errors.noOutgoing", c => c.nodes[4].bulge = .5],
+    ["nodes[1].out", "errors.arcHandle", c => Object.assign(c.nodes[1], { bulge: .5, out: [2, 1] })],
+    ["nodes[2].in", "errors.arcHandle", c => {
         c.nodes[1].bulge = .5;
         c.nodes[2].in = [-2, -1];
     }],
-    ["nodes[2].mode", "手动平滑节点不能和圆弧相邻", c => {
+    ["nodes[2].mode", "errors.manualArc", c => {
         setNodeMode(c, 2, "manual");
         c.nodes[1].bulge = .5;
     }],
-    ["nodes[1].in", "手动平滑节点需要两侧控制柄", c => {
+    ["nodes[1].in", "errors.manualHandle", c => {
         setNodeMode(c, 1, "manual");
         delete c.nodes[1].in;
     }],
-    ["nodes[1].out", "手动平滑节点需要两侧控制柄", c => {
+    ["nodes[1].out", "errors.manualHandle", c => {
         setNodeMode(c, 1, "manual");
         delete c.nodes[1].out;
     }],
-    ["nodes[1].in", "自动平滑节点不存储控制柄", c => Object.assign(c.nodes[1], { mode: "auto", in: [-2, -1] })],
-    ["nodes[1].out", "自动平滑节点不存储控制柄", c => Object.assign(c.nodes[1], { mode: "auto", out: [2, 1] })]
+    ["nodes[1].in", "errors.autoHandle", c => Object.assign(c.nodes[1], { mode: "auto", in: [-2, -1] })],
+    ["nodes[1].out", "errors.autoHandle", c => Object.assign(c.nodes[1], { mode: "auto", out: [2, 1] })]
 ];
 test("Curve validation reports the precise field for missing and invalid data", () => {
     for (const [path, message, change] of invalid) {
@@ -437,20 +439,20 @@ test("Curve validation reports the precise field for missing and invalid data", 
     assert("curve" in holder);
     const path = literalCurve(d, holder);
     Object.assign(path.nodes[0], { h: 9 });
-    assert.throws(() => parseDesign(d), { message: "geometry." + holder.curve + ".curve.nodes[0].h 退役键" });
+    assert.throws(() => parseDesign(d), { message: "geometry." + holder.curve + ".curve.nodes[0].h errors.retiredKey" });
     Reflect.deleteProperty(path.nodes[0], "h");
     const shore = structuredClone(path) as ClosedCurve;
     shore.nodes.forEach(v => v.id += "-shore");
-    n.function = defaultFunction(d, "coast", { shore, center: [0, 0] });
+    n.function = defaultFunction(d, "coast", newGeometryName, { shore, center: [0, 0] });
     assert(n.function.type === "coast" && "curve" in n.function.shore);
     Object.assign(shore.nodes[0], { h: 9 });
-    assert.throws(() => parseDesign(d), { message: "geometry." + n.function.shore.curve + ".curve.nodes[0].h 退役键" });
+    assert.throws(() => parseDesign(d), { message: "geometry." + n.function.shore.curve + ".curve.nodes[0].h errors.retiredKey" });
 });
 
 test("Curve node IDs and height references survive insertion, removal and ridge copies", () => {
     const d = syntheticDesign(), n = d.geoNodes[1];
     const ridge = withNodeSlope(openCurve([{ p: [-20, -7], h: 2 }, { p: [-15, -8], h: 3 }, { p: [-10, -9], h: 5 }]), 2);
-    const f = defaultFunction(d, "mountain");
+    const f = defaultFunction(d, "mountain", newGeometryName);
     assert(f.type === "mountain" && n.construction.type === "outline");
     n.function = f;
     f.ridges.push(fixtureCurve(d, { curve: ridge }, ["h", "slope"]));
@@ -467,7 +469,7 @@ test("Curve node IDs and height references survive insertion, removal and ridge 
     assert.equal(n.function.floor, "{geo:T.ridges.0.h.node-2}");
     removeCurveNode(d, n, { role: "vertex", path: -1, index: 1, point: added.p });
     assert.equal(n.function.floor, "{geo:T.ridges.0.h.node-2}");
-    copyGeometryItem(d, n, ["ridges"], 0);
+    copyGeometryItem(d, n, ["ridges"], 0, newGeometryName);
     assert.notDeepEqual(f.ridges[0], f.ridges[1]);
     assert.deepEqual(literalCurve(d, f.ridges[0]), literalCurve(d, f.ridges[1]));
     assert.doesNotThrow(() => parseDesign(d));

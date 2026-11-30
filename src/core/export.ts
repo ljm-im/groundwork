@@ -1,5 +1,5 @@
-import { type FieldDeclaration, type Point } from "./design/v5.ts";
-import { fieldSettings, heightId } from "./design/defaults.ts";
+import { type Design, type Point } from "./design/v5.ts";
+import { declarationLabel, fieldSettings, heightId } from "./design/defaults.ts";
 import { serializeDesign } from "./design/model.ts";
 import { type Issue, type Terrain } from "./design/results.ts";
 import { writeReliefPixels } from "./terrain/relief.ts";
@@ -7,17 +7,17 @@ import { surfaceRules, terrainSurface } from "./terrain/surface.ts";
 import { type Project } from "./project.ts";
 import { npy, png, zip } from "./export/formats.ts";
 import { exportFieldImage, type ImageExport } from "./export/images.ts";
-import { readme } from "./export/readme.ts";
+import { MessageError, message, type Message } from "./message.ts";
 
 type XYZ = [number, number, number];
 interface Element { id: string; label: string; type: string }
 interface ExportMark extends Element { position: XYZ }
-interface ExportIssue extends Element, Omit<Issue, "point" | "label" | "location"> { position: [number, number, number | null] }
+interface ExportIssue extends Element, Omit<Issue, "point" | "label" | "location" | "message"> { message: string; position: [number, number, number | null] }
 
 interface ExportTerrain {
     origin: Point; step: number; width: number; height: number; rowOrder: "north-to-south"; triangulation: "northwest-southeast";
     heights: { file: string; dtype: "float32"; undefined: "NaN" };
-    surface: { file: string; dtype: "uint8"; types: Record<number, string>; rules: typeof surfaceRules };
+    surface: { file: string; dtype: "uint8"; types: Record<number, string>; rules: typeof surfaceRules & { seabed: string; grass: string } };
 }
 
 export interface GroundworkExport {
@@ -30,7 +30,7 @@ export interface GroundworkExport {
 const text = new TextEncoder();
 
 function precision(n: number) {
-    if (!Number.isFinite(n)) throw new Error("几何包含非有限数值");
+    if (!Number.isFinite(n)) throw new Error("Geometry contains a non-finite value");
     return Number(n.toFixed(3)) || 0;
 }
 
@@ -82,8 +82,9 @@ async function sha256(bytes: Uint8Array<ArrayBuffer>) {
 }
 
 type ExportProject = Pick<Project, "design" | "resolved" | "terrain" | "issues">;
+export interface ExportLocale { render: (message: Message) => string; readme: string }
 
-export function exportProjectImage(terrain: Terrain, fields: Record<string, FieldDeclaration>, image: ImageExport, name: (id: string) => string | undefined) {
+export function exportProjectImage(terrain: Terrain, design: Design, image: ImageExport, { render }: ExportLocale) {
     const { grid } = terrain, { width, height, step, size } = grid;
     if (image.kind === "relief") {
         const pixels = new Uint8ClampedArray(size * 4);
@@ -91,19 +92,27 @@ export function exportProjectImage(terrain: Terrain, fields: Record<string, Fiel
         return png(width, height, pixels);
     }
     const { options } = image, { field } = options;
-    const label = name(field), settings = fieldSettings(fields, field);
-    if (label === undefined || !settings) throw Error("找不到场“" + field + "”");
+    const label = declarationLabel(design, "field", field), settings = fieldSettings(design.fields, field);
+    if (!label || !settings || !Object.hasOwn(terrain.fields, field)) throw new MessageError(message("errors.missingField", { id: field }));
     return exportFieldImage({
-        width, height, step, origin: [grid.x(0), grid.y(0)], ...terrain.fields[field], label, unit: settings.unit
+        width, height, step, origin: [grid.x(0), grid.y(0)], ...terrain.fields[field], label: render(label), unit: settings.unit
     }, options);
 }
 
-export async function exportProject({ design, resolved, terrain, issues }: ExportProject, commit: string) {
+export async function exportProject({ design, resolved, terrain, issues }: ExportProject, commit: string, { render, readme }: ExportLocale) {
     const { grid } = terrain, { width, height, step } = grid;
     const terrainInfo: ExportTerrain = {
         origin: [grid.x(0), grid.y(0)], step, width, height, rowOrder: "north-to-south", triangulation: "northwest-southeast",
         heights: { file: "terrain/heights.npy", dtype: "float32", undefined: "NaN" },
-        surface: { file: "terrain/surface.npy", dtype: "uint8", types: { 0: "海底", 1: "沙", 2: "岩石", 3: "草" }, rules: surfaceRules }
+        surface: {
+            file: "terrain/surface.npy", dtype: "uint8", types: {
+                0: render(message("export.surface.seabed")), 1: render(message("export.surface.sand")),
+                2: render(message("export.surface.rock")), 3: render(message("export.surface.grass"))
+            }, rules: {
+                priority: surfaceRules.priority, seabed: render(message("export.surface.seabedRule")), rock: surfaceRules.rock,
+                sand: surfaceRules.sand, grass: render(message("export.surface.grassRule"))
+            }
+        }
     };
     const ground = triangulatedGround(terrainInfo, terrain);
     const marks = resolved.marks.flatMap((mark): ExportMark[] => {
@@ -120,12 +129,12 @@ export async function exportProject({ design, resolved, terrain, issues }: Expor
     writeReliefPixels(terrain, "light", pixels, cellsPerPixel);
     const [hash, previewImage] = await Promise.all([sha256(source), png(preview.width, preview.height, pixels)]);
     const metadata: GroundworkExport = {
-        format: "groundwork-export", version: 7, instructions: "说明见同一压缩包里的 README.md。",
+        format: "groundwork-export", version: 7, instructions: render(message("export.instructions")),
         source: { design: "source/design.json", sha256: hash, commit }, prompt: design.prompt ?? "",
         terrain: terrainInfo, preview, marks,
         issues: issues.map(({ point, kind, severity, message, geoNode, label }, i) => ({
-            kind, severity, message, geoNode, id: "issue-" + (i + 1),
-            label: label ?? message, type: "issue." + kind, position: position(point, ground) ?? [...xy(point), null]
+            kind, severity, message: render(message), geoNode, id: "issue-" + (i + 1),
+            label: render(label ?? message), type: "issue." + kind, position: position(point, ground) ?? [...xy(point), null]
         }))
     };
     return zip([

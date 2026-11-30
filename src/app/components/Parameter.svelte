@@ -31,7 +31,8 @@
     let key = $derived(editor.numberEdits.key("geo:" + node.id + "." + (construction ? path : address).join(".")));
     let slot = $derived(editor.numberEdits.slots.get(key));
     let spec = $derived(slot?.spec ?? geoParameter(node, path));
-    let label = $derived(slot?.spec?.profile ? slot.spec.label : geoParameterName(d, node, path, false) ?? slot?.label ?? i18n.t("common.numericValue"));
+    let label = $derived(slot?.spec?.profile ? i18n.t(slot.spec.label) :
+        i18n.render(geoParameterName(d, node, path, false) ?? slot?.label ?? i18n.t("common.numericValue")));
     let field = $derived(fieldSettings(d.fields, node.field));
     let unit = $derived(spec ? parameterUnit(spec, field?.unit) : "");
 </script>

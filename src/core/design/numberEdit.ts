@@ -18,14 +18,14 @@ function literalChange(design: Design, address: Address, value: Expression): Num
     if (group === "inputs" && property === "range" && typeof id === "string" && typeof index === "number") {
         const range: Expression[] = [...design.inputs[id].range];
         range[index] = value;
-        check(validInputRange(range), "无效", { kind: "input", id, path: ["range"] });
+        check(validInputRange(range), "errors.invalid", { kind: "input", id, path: ["range"] });
     }
     else if (group === "fields" && property === "precision" && typeof id === "string") {
         const location: Location = { kind: "field", id, path: ["precision"] };
-        check(validFieldPrecision(value), "必须是正的有限数", location);
-        check(!isBuiltin("field", id), "无效", location);
+        check(validFieldPrecision(value), "errors.positiveFinite", location);
+        check(!isBuiltin("field", id), "errors.invalid", location);
     }
-    else check(group === "grid" && id === "step" && numericValid(gridStep, value), "无效", { kind: "project", path: address });
+    else check(group === "grid" && id === "step" && numericValid(gridStep, value), "errors.invalid", { kind: "project", path: address });
     return { address, value, resolved: [{ address, value }] };
 }
 
@@ -53,7 +53,7 @@ export function numberEdits(design: Design, resolved: ResolvedDesign) {
         const slot = byAddress.get(JSON.stringify(address));
         if (!slot) return literalChange(design, address, value);
         if (typeof value === "string" && literalPattern.test(value.trim())) value = Number(value);
-        check(!slot.output, "请先覆盖插值", slot.location);
+        check(!slot.output, "errors.overrideInterpolation", slot.location);
         const replacement = { ...slot, value };
         const dirty = affected([slot.key]);
         const lookup = (key: string) => key === slot.key ? replacement : slots.get(key);
@@ -75,10 +75,10 @@ export function numberEdits(design: Design, resolved: ResolvedDesign) {
             const [, index] = target.path;
             const pair = target.owner === "geo" ? widths.get(Number(index)) : undefined;
             if (pair) {
-                check(validStripWidths(pair), "无效", { ...target.location, path: ["construction", "widths"] });
+                check(validStripWidths(pair), "errors.invalid", { ...target.location, path: ["construction", "widths"] });
                 widths.delete(Number(index));
             }
-            if (target.spec) check(numericValid(target.spec, result), "无效", target.location);
+            if (target.spec) check(numericValid(target.spec, result), "errors.invalid", target.location);
         }
         return {
             address, value,

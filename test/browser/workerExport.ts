@@ -1,3 +1,4 @@
+import { exportLocale } from "../localization.ts";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { parseDesign } from "../../src/core/design/model.ts";
@@ -80,7 +81,7 @@ export async function checkWorkerExport(url: string, commit: string, shared: boo
         assert.deepEqual(state.fields.height, { values: hash(values), defined: hash(defined) });
         assert.deepEqual(state.issues, JSON.parse(JSON.stringify(project.issues)));
 
-        const bytes = await read(), actual = readZip(bytes), expected = readZip(await exportProject(project, commit));
+        const bytes = await read(), actual = readZip(bytes), expected = readZip(await exportProject(project, commit, exportLocale));
         assert.deepEqual([...actual.keys()], [...expected.keys()]);
         assert.equal(readProject(actual).prompt, authored);
         for (const [path, data] of expected) {
@@ -239,7 +240,7 @@ export function checkImageExport(url: string) {
         await evaluate(() => window.probe.saveName = "B.png");
         await fileAction("relief");
         await wait(() => document.querySelector("#toast")?.textContent === "已导出“B.png”");
-        const preview = readZip(await exportProject(new Project(parseDesign(design)), "")).get("preview.png")!;
+        const preview = readZip(await exportProject(new Project(parseDesign(design)), "", exportLocale)).get("preview.png")!;
         assert.deepEqual(decodePreview(await read("B.png")), decodePreview(preview));
         assert.deepEqual(await evaluate(() => window.probe.suggestions), ["round46-image-export-基质.png", "round46-image-export-晕渲.png"]);
     }, design);

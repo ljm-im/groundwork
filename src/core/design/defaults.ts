@@ -1,4 +1,5 @@
-import { type FieldDeclaration, type InputDeclaration } from "./v5.ts";
+import { literal, message } from "../message.ts";
+import { type Design, type FieldDeclaration, type InputDeclaration } from "./v5.ts";
 
 export const defaultFieldPrecision = .1;
 export type FieldSettings = Pick<FieldDeclaration, "unit" | "precision">;
@@ -27,6 +28,14 @@ export function fieldIds(fields: Record<string, FieldDeclaration>) {
 
 export function fieldSettings(fields: Record<string, FieldDeclaration>, id: string): FieldSettings | undefined {
     return id === heightId ? reserved.field[heightId] : Object.hasOwn(fields, id) ? fields[id] : undefined;
+}
+
+export function declarationLabel(design: Pick<Design, "inputs" | "fields">, kind: "input" | "field", id: string) {
+    if (kind === "input" && id === seedId) return message("builtin.input.seed");
+    if (kind === "field" && id === heightId) return message("builtin.field.height");
+    const declarations = kind === "input" ? design.inputs : design.fields;
+    const label = Object.hasOwn(declarations, id) ? declarations[id]?.label : undefined;
+    return label === undefined ? undefined : literal(label);
 }
 
 export function defaultInputRange(id: string): InputDeclaration["range"] {

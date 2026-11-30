@@ -112,7 +112,7 @@ export function referenceLabel(key: string, d: Design, slots: Map<string, Slot>)
     if (kind === "field") return { icon: "field" as const, builtin: isBuiltin("field", id), name: declarationName(d, "field", id) ?? i18n.t("errors.missingField", { id }) };
     const s = slots.get(key);
     if (kind === "input") return { icon: "inputs" as const, builtin: isBuiltin("input", id), name: declarationName(d, "input", id) ?? i18n.t("errors.missingInput", { id }) };
-    return { icon: s?.output ? "outputValue" : "property", builtin: false, name: s?.name ?? id, property: s?.label } as const;
+    return { icon: s?.output ? "outputValue" : "property", builtin: false, name: s ? i18n.render(s.name) : id, property: s && i18n.render(s.label) } as const;
 }
 // A reference chip occupies one caret stop and serializes to its full JSON reference.
 export function editorText(node: Node): string {

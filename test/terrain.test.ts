@@ -1,3 +1,4 @@
+import { message } from "../src/core/message.ts";
 import { test } from "node:test";
 import { resolveDesign } from "../src/core/design/parameters.ts";
 import assert from "node:assert/strict";
@@ -161,7 +162,7 @@ test("Shared strips match touching and overlapping rectangles and ranges survive
     p.nodes.splice(2, 1);
     assert.deepEqual(mask(), selected);
     p.nodes.pop();
-    assert.throws(() => parseDesign(d), /range.*找不到/);
+    assert.throws(() => parseDesign(d), /range.*errors.missingRange/);
 });
 
 test("Blend is monotone, split holds both side values, and a batter measures its grade and residual", () => {
@@ -181,7 +182,7 @@ test("Blend is monotone, split holds both side values, and a batter measures its
     for (let i = 1; i < fill.length; i++) assert(Math.abs((fill[i - 1] - fill[i]) / .5 - 1) < .02);
     const issues = terrainIssues(resolveDesign(d), terrain).filter(i => i.kind === "short-batter");
     assert.equal(issues.length, 1);
-    assert.match(issues[0].message, /放坡不到底.*2\.00/);
+    assert.deepEqual(issues[0].message, message("problems.shortBatter", { height: "2.00", point: issues[0].point.map(x => +x.toFixed(2)).join(", ") }));
     strip.construction.widths = [0, 12];
     assert.equal(generateTerrain(d).batterResiduals.size, 0);
 });
@@ -204,7 +205,7 @@ test("Height diagnostics count uncovered cardinal pairs once and ignore non-heig
     const raw = issues();
     assert.equal(raw.length, 1);
     assert.equal(raw[0].geoNode, "A");
-    assert.match(raw[0].message, /20 处.*3\.00/);
+    assert.deepEqual(raw[0].message, message("problems.untreatedHeight", { count: "20", height: "3.00", point: raw[0].point.join(", ") }));
     d.geoNodes[2].field = "height";
     assert.equal(issues().length, 0);
     d.geoNodes.pop(); d.geoNodes[1].function = { type: "flat", amount: .5 };

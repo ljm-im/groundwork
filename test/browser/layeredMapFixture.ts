@@ -1,3 +1,4 @@
+import { newGeometryName } from "../../src/app/state/defaultNames.ts";
 import assert from "node:assert/strict";
 import { defaultFunction } from "../../src/core/edit/geoNodes.ts";
 import { type Box } from "../../src/core/math/geometry.ts";
@@ -89,7 +90,7 @@ function sampleDesign() {
     d.inputs.B = { label: "长表达式", value: "{input:A}" + " + 1".repeat(28), range: [-100, 100, .1] };
     d.fields.F = { label: "基质", unit: "%", precision: .01 };
     d.fields.U = { label: "场 U" };
-    const mountain = defaultFunction(d, "mountain");
+    const mountain = defaultFunction(d, "mountain", newGeometryName);
     assert(mountain.type === "mountain");
     for (const y of [23, 27, 31]) {
         mountain.ridges.push(fixtureCurve(d, { curve: withNodeSlope(openCurve([{ p: [-33, y], h: 5 }, { p: [-7, y], h: 5 }, { p: [18, y], h: 5 }], "corner", "ridge-" + y + "-"), 2) }, ["h", "slope"]));

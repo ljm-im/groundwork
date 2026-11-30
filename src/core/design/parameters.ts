@@ -1,5 +1,6 @@
+import { indexedName, MessageError, message, sequence, type MessagePart } from "../message.ts";
 import { readAt, writeAt, type Address } from "./address.ts";
-import { fieldSettings, seedId } from "./defaults.ts";
+import { declarationLabel, fieldSettings } from "./defaults.ts";
 import { expandKeys, functionParameters, functionTable, markParameters, matchesKey, parameterDefault, stripWidths, type NumericParameter } from "./functionTable.ts";
 import { curveGraph, curveParameterName, nodeQuantityPath, placedPoint, pointHolderSlots, resolvedCurvePath, type HolderSlot } from "./curveReferences.ts";
 import { interpolates, lineProfile, profileMix } from "./polyline.ts";
@@ -10,7 +11,7 @@ import { type Design, type Expression, type GeoNode, type NodeQuantity, type Res
 export { readAt, writeAt, type Address } from "./address.ts";
 export type Owner = "input" | "geo" | "mark";
 type Interpolation = { from: string; to: string; t: number };
-export type Slot = { key: string; owner: Owner; id: string; name: string; label: string; field: boolean; type: NumericParameter["type"];
+export type Slot = { key: string; owner: Owner; id: string; name: MessagePart; label: MessagePart; field: boolean; type: NumericParameter["type"];
     path: Address; resolvedPath: Address; aliases?: Address[]; location: Location; value: Expression; output?: Interpolation | true; spec?: NumericParameter };
 
 export function geoParameter(node: GeoNode, path: Address) {
@@ -21,7 +22,7 @@ export function geoParameter(node: GeoNode, path: Address) {
         return functionParameters(node.function).find(p => matchesKey(p.key, key));
 }
 
-export function geoParameterName(d: Design, node: GeoNode, path: Address, context = true): string | undefined {
+export function geoParameterName(d: Design, node: GeoNode, path: Address, context = true): MessagePart | undefined {
     const curve = curveParameterName(path);
     if (curve) return curve;
     const spec = geoParameter(node, path);
@@ -30,20 +31,21 @@ export function geoParameterName(d: Design, node: GeoNode, path: Address, contex
     if (path[0] === "construction" && c.type === "strip" && c.of?.length === 2 && typeof path[2] === "number") {
         const id = c.of[path[2]];
         const label = d.geoNodes.find(n => n.id === id)?.label ?? id;
-        return (context ? label : "“" + label + "”") + "一侧";
+        return message("common.side", { name: context ? label : quotedLocation(label) });
     }
-    const prefix: string[] = [];
-    for (const [key, label] of [["ridges", "山脊"], ["valleys", "山谷"], ["lines", "坡线"], ["peaks", "山峰"], ["nodes", "节点"]] as const) {
+    const prefix: MessagePart[] = [];
+    for (const [key, label] of [["ridges", "drawing.ridge"], ["valleys", "drawing.valley"], ["lines", "drawing.slopeLine"], ["peaks", "drawing.peak"], ["nodes", "common.node"]] as const) {
         const i = path.indexOf(key);
         if (i !== -1 && context && typeof path[i + 1] === "number")
-            prefix.push(label + " " + (Number(path[i + 1]) + 1));
+            prefix.push(indexedName(message(label), Number(path[i + 1]) + 1));
     }
-    return [...prefix, spec.label].join(path.includes("nodes") ? "." : " ");
+    const label = message(spec.label);
+    return prefix.length ? sequence([...prefix, label], path.includes("nodes") ? "." : " ") : label;
 }
 
 export function parameters(d: Design, geoIndex?: number, curves = curveGraph(d), includeInactive = false) {
     const slots = new Map<string, Slot>();
-    function add(location: Location & { kind: Owner; id: string }, name: string, root: Address, property: Address, label: string,
+    function add(location: Location & { kind: Owner; id: string }, name: MessagePart, root: Address, property: Address, label: MessagePart,
         type: NumericParameter["type"], fallback: Expression, output?: Slot["output"], spec?: NumericParameter, resolvedAt = location.path, aliases?: Address[]) {
         const path = [...root, ...location.path], input = readAt(d, path);
         const { kind: owner, id } = location;
@@ -52,16 +54,17 @@ export function parameters(d: Design, geoIndex?: number, curves = curveGraph(d),
             value: (output || input === undefined ? fallback : input) as Expression, output, spec, aliases });
     }
     if (geoIndex === undefined)
-        for (const [id, v] of Object.entries(d.inputs)) add({ kind: "input", id, path: ["value"] }, v?.label ?? (id === seedId ? "种子" : ""), ["inputs", id], [], "当前值", "number", 0);
+        for (const id of Object.keys(d.inputs)) add({ kind: "input", id, path: ["value"] }, declarationLabel(d, "input", id) ?? "",
+            ["inputs", id], [], message("common.currentValue"), "number", 0);
     const nodes: Iterable<[number, GeoNode]> = geoIndex === undefined ? d.geoNodes.entries() : [[geoIndex, d.geoNodes[geoIndex]]];
     for (const [index, n] of nodes) {
         const f = n.function, c = n.construction;
         const at = (path: Address): Location & { kind: "geo" } => ({ kind: "geo", id: n.id, index, path });
-        check(f && Object.hasOwn(functionTable, f.type), "无效", at(["function", "type"]));
+        check(f && Object.hasOwn(functionTable, f.type), "errors.invalid", at(["function", "type"]));
         const addGeo = (path: Address, property: Address, p: NumericParameter, fallback = parameterDefault(p, n.id), output?: Slot["output"], resolvedAt = path, holder?: HolderSlot, labelAt = path) => {
             const aliases = holder && curves.holderPlacements(holder).filter(item => item !== holder && item.active)
                 .map(item => [...item.path, ...resolvedAt.slice(holder.location.path.length)]);
-            const name = geoParameterName(d, n, labelAt) ?? p.label;
+            const name = geoParameterName(d, n, labelAt) ?? message(p.label);
             add(at(path), n.label, ["geoNodes", index], property, name, p.type, fallback, output, p, resolvedAt, aliases);
         };
         for (const p of includeInactive ? functionTable[f.type].parameters : functionParameters(f)) {
@@ -101,7 +104,7 @@ export function parameters(d: Design, geoIndex?: number, curves = curveGraph(d),
     if (geoIndex === undefined) d.marks.forEach((m, index) => {
         if (m.kind !== "scale" || !includeInactive && m.follow === "screen") return;
         const p = markParameters.scale;
-        add({ kind: "mark", id: m.id, index, path: p.key }, m.label, ["marks", index], p.key, p.label, p.type, p.default, undefined, p);
+        add({ kind: "mark", id: m.id, index, path: p.key }, m.label, ["marks", index], p.key, message(p.label), p.type, p.default, undefined, p);
     });
     return slots;
 }
@@ -143,28 +146,30 @@ export function expressionLookup(d: Design, slot: (key: string) => Slot | undefi
     function get(key: string): Value {
         if (key.startsWith("field:")) {
             const id = key.slice("field:".length);
-            if (!fieldSettings(d.fields, id)) throw Error("找不到场“" + id + "”");
+            if (!fieldSettings(d.fields, id)) throw new MessageError(message("errors.missingField", { id }));
             return fieldValue(id);
         }
         const inputKey = key;
         key = canonical(key);
         const s = slot(key);
-        if (!s) throw Error((key.startsWith("input:") ? "找不到数值变量“" : "找不到数类型属性“") + inputKey.slice(inputKey.indexOf(":") + 1) + "”");
+        if (!s) throw new MessageError(message(key.startsWith("input:") ? "errors.missingInput" : "errors.missingNumericProperty", {
+            id: inputKey.slice(inputKey.indexOf(":") + 1)
+        }));
         const found = values.get(key) ?? unchanged?.(key);
         if (found !== undefined) return found;
         const cycle = visiting.indexOf(key);
-        if (cycle >= 0) throw Error("引用成环：" + [...visiting.slice(cycle), key].map(k => slotName(slot(k)!)).join(" → "));
+        if (cycle >= 0) throw new MessageError(message("errors.cycle", { chain: sequence([...visiting.slice(cycle), key].map(k => slotName(slot(k)!)), " → ") }));
         visiting.push(key);
         try {
             let value = typeof s.output === "object" ? interpolation(s.output) : evaluate(s.value, ref => {
                 const result = get(ref);
                 if (!s.field && typeof result !== "number") {
                     const target = slot(canonical(ref));
-                    if (target?.field) throw Error(slotName(target) + "现在是场，不能填进数类型参数");
+                    if (target?.field) throw new MessageError(message("errors.fieldParameter", { name: slotName(target) }));
                 }
                 return result;
             });
-            if (!s.field && typeof value !== "number") throw Error("这里不能用场");
+            if (!s.field && typeof value !== "number") throw new MessageError("errors.fieldNotAllowed");
             if (s.type === "seed") value = Math.round(value as number);
             values.set(key, value);
             return value;
@@ -176,7 +181,7 @@ export function expressionLookup(d: Design, slot: (key: string) => Slot | undefi
     function interpolation({ from, to, t }: Interpolation) {
         const a = get(from) as number;
         const value = from === to ? a : profileMix(a, get(to) as number, t);
-        if (!Number.isFinite(value)) throw Error("数值必须有限");
+        if (!Number.isFinite(value)) throw new MessageError("errors.finite");
         return value;
     }
     return get;
@@ -205,7 +210,8 @@ export function resolveParameterValues(slots: Iterable<Slot>, get: (key: string)
             if (!slot.output) values.set(slot, result);
         }
         catch (error) {
-            errors.push({ location: slot.location, message: (error as Error).message });
+            if (!(error instanceof MessageError)) throw error;
+            errors.push({ location: slot.location, message: error.detail });
         }
     }
     if (errors.length) throw new DesignError(errors);

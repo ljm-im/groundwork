@@ -1,3 +1,4 @@
+import { MessageError } from "../message.ts";
 const ascii = new TextEncoder();
 const maxZipSize = 0xffffffff;
 
@@ -13,12 +14,12 @@ function crc32(bytes: Uint8Array) {
 }
 
 function zipSize(size: number) {
-    if (size > maxZipSize) throw Error("建模资料超过 ZIP32 的大小上限");
+    if (size > maxZipSize) throw new MessageError("errors.zipSize");
     return size;
 }
 
 export function zip(entries: [string, Uint8Array][]) {
-    if (entries.length > 0xffff) throw Error("建模资料的文件数超过 ZIP32 的上限");
+    if (entries.length > 0xffff) throw new MessageError("errors.zipEntries");
     const files = entries.map(([path, data]) => ({ name: ascii.encode(path), data }));
     const localSize = 30, centralSize = 46, endSize = 22;
     const directoryAt = files.reduce((offset, { name, data }) => offset + localSize + name.length + zipSize(data.length), 0);
@@ -79,7 +80,7 @@ export async function png(width: number, height: number, pixels: Uint8Array | Ui
     { bitDepth = 8, colorType = 6, text }: PngOptions = {}) {
     const channels = colorType === 6 ? 4 : colorType === 4 ? 2 : 1;
     const stride = width * channels * (bitDepth / 8);
-    if (pixels.length !== stride * height) throw Error("PNG 像素数据与尺寸不符");
+    if (pixels.length !== stride * height) throw Error("PNG pixel data does not match the dimensions");
     const scanlines = new Uint8Array((stride + 1) * height);
     for (let row = 0; row < height; row++)
         scanlines.set(pixels.subarray(row * stride, (row + 1) * stride), row * (stride + 1) + 1);
@@ -96,7 +97,7 @@ export async function png(width: number, height: number, pixels: Uint8Array | Ui
     if (text) {
         const { keyword, value } = text, utf8 = ascii.encode(value);
         if (!/^[\x20-\x7e\xa1-\xff]{1,79}$/.test(keyword) || keyword.trim() !== keyword || keyword.includes("  "))
-            throw Error("PNG 文字关键字无效");
+            throw Error("Invalid PNG text keyword");
         const data = new Uint8Array(keyword.length + 5 + utf8.length);
         data.set(Uint8Array.from(keyword, char => char.charCodeAt(0)));
         data.set(utf8, keyword.length + 5);

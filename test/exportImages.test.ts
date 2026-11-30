@@ -1,3 +1,4 @@
+import { hasMessage } from "./localization.ts";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { fieldRange } from "../src/core/design/results.ts";
@@ -33,5 +34,5 @@ test("Field images clip and round samples in grid order with both missing-value 
         undefined: "transparent", origin: [-120, 340], step: 1, rowOrder: "north-to-south"
     });
     assert.equal(JSON.parse(solid.internationalText!.value).unit, "m");
-    assert.throws(() => exportFieldImage(data, { ...options, max: 0, bitDepth: 8, undefined: "min" }), /最高值要大于最低值/);
+    assert.throws(() => exportFieldImage(data, { ...options, max: 0, bitDepth: 8, undefined: "min" }), hasMessage("errors.invertedImageRange"));
 });

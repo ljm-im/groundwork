@@ -1,3 +1,6 @@
+import { message } from "../src/core/message.ts";
+import { hasMessage } from "./localization.ts";
+import { newGeometryName } from "../src/app/state/defaultNames.ts";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { defaultInputRange } from "../src/core/design/defaults.ts";
@@ -71,12 +74,12 @@ test("Closed profiles interpolate across the join and a single explicit stop rem
     const stored = n.function.valleys[0];
     assert("curve" in stored);
     stored.interpolate!["node-0"] = ["h"];
-    assert.throws(() => parseDesign(d), /第一个节点必须写明高度/);
+    assert.throws(() => parseDesign(d), hasMessage("errors.firstNode", { name: message("parameters.height") }));
 });
 
 test("Deleting an endpoint promotes its neighbor at the old reading and preserves the unchanged span", () => {
     const d = syntheticDesign();
-    const slope = defaultFunction(d, "slope", { center: [2, 0] });
+    const slope = defaultFunction(d, "slope", newGeometryName, { center: [2, 0] });
     assert(slope.type === "slope");
     const curve = openCurve([{ p: [-4, 0], h: 0 }, { p: [0, 0], h: 40, interpolate: ["h"] }, { p: [4, 0], h: 8 }]);
     slope.lines.push(fixtureCurve(d, { curve }, ["h"]));
@@ -94,7 +97,7 @@ test("Deleting an endpoint promotes its neighbor at the old reading and preserve
 });
 
 test("Slope cells use the closest profile and prefer the earlier profile at an equal distance", () => {
-    const d = syntheticDesign(), f = defaultFunction(d, "slope", { center: [0, 0] });
+    const d = syntheticDesign(), f = defaultFunction(d, "slope", newGeometryName, { center: [0, 0] });
     assert(f.type === "slope");
     d.geoNodes[1].function = { type: "flat", amount: 0 };
     const baseline = generateTerrain(d);
@@ -112,7 +115,7 @@ test("Slope cells use the closest profile and prefer the earlier profile at an e
 });
 
 test("Valleys can carve below the lower field and the mountain floor still applies", () => {
-    const d = syntheticDesign(), f = defaultFunction(d, "mountain");
+    const d = syntheticDesign(), f = defaultFunction(d, "mountain", newGeometryName);
     assert(f.type === "mountain");
     f.footRound = 0;
     f.valleys.push(fixtureCurve(d, { curve: openCurve([{ p: [-2.5, .5], h: -3, slope: 1 }, { p: [4.5, .5], h: -3, slope: 1 }]) }, ["h", "slope"]));
@@ -214,14 +217,14 @@ test("Visibility switches block readers while dormant values and newly authored 
 test("The parser rejects removed holder fields and a missing mandatory slope-line increment", () => {
     const d = syntheticDesign(), n = d.geoNodes[1];
     const curve = openCurve([{ p: [0, 0], h: 0 }, { p: [2, 0] }]);
-    const f = defaultFunction(d, "slope", { center: [0, 0] });
+    const f = defaultFunction(d, "slope", newGeometryName, { center: [0, 0] });
     assert(f.type === "slope");
     f.lines.push(fixtureCurve(d, { curve }, ["h"]));
     n.function = f;
-    assert.throws(() => parseDesign(d), /首尾节点必须写明增量/);
+    assert.throws(() => parseDesign(d), hasMessage("errors.endNodes", { name: message("common.increment") }));
     const line = f.lines[0];
     assert("curve" in line);
     line.h!["node-1"] = 2;
     for (const [key, value] of [["line", f.lines[0]], ["ease", true]] as const)
-        assert.throws(() => parseDesign({ ...d, geoNodes: [d.geoNodes[0], { ...n, function: { ...f, [key]: value } }] }), /请在 lines 中写入坡线及其设置/);
+        assert.throws(() => parseDesign({ ...d, geoNodes: [d.geoNodes[0], { ...n, function: { ...f, [key]: value } }] }), hasMessage("errors.slopeLines"));
 });

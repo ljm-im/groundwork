@@ -1,3 +1,4 @@
+import { newGeometryName, newTerrainName } from "./defaultNames.ts";
 import * as i18n from "../i18n.svelte.ts";
 import { type Design, type NodeRecords, type Point, type ProfileCurve, type ResolvedDesign } from "../../core/design/v5.ts";
 import { heightId } from "../../core/design/defaults.ts";
@@ -39,8 +40,9 @@ export function startCurveDrawing(e: Editor, tool: "redrawCurve" | "continueCurv
     const kind = slot.holder?.kind;
     const curveName = kind === "valley" ? i18n.t("drawing.valleyLine") : kind === "line" ? i18n.t("drawing.slopeLine") : undefined;
     const source = graph.source(slot), ownPage = geometryPage || !slot.holder;
-    const name = ownPage ? source.slot.name : curveSlotName(slot);
-    const label = kind === "outline" ? slot.holder!.label : curveName ?? (kind === "ridge" ? i18n.t("drawing.ridgeLine") : slot.holder && holderLabel(slot.holder));
+    const name = ownPage ? source.slot.name : i18n.render(curveSlotName(slot));
+    const part = kind === "outline" ? slot.holder!.label : slot.holder && holderLabel(slot.holder);
+    const label = curveName ?? (kind === "ridge" ? i18n.t("drawing.ridgeLine") : part && i18n.render(part));
     const redrawTitle = ownPage ? i18n.t("geometry.redrawNamed", { name: source.slot.name }) : i18n.t("geometry.redrawPart", { name: slot.name, part: label });
     draft.curve = { key, endpoint, name, redrawTitle, original: graph.materialize(slot),
         pen: ownPage || slot.location.path[0] === "construction" ? "boundary" : "terrain",
@@ -156,9 +158,9 @@ function snapDraft(e: Editor, draft: GeoDraft, raw: Point, draggingHandle: boole
 export function finishCurveDraft(d: Design, draft: GeoDraft, terrain?: Terrain) {
     const id = nodeIds(d);
     const nodes = draft.nodes.map(v => ({ ...v, id: id() }));
-    if (draft.tool === "geometryPoint") return addGeometry(d, { point: nodes[0].p }, true);
+    if (draft.tool === "geometryPoint") return addGeometry(d, { point: nodes[0].p }, newGeometryName, true);
     if (draft.tool === "geometryCurve" || draft.tool === "geometryClosed")
-        return addGeometry(d, { curve: penPath(nodes, draft.tool === "geometryClosed") }, true);
+        return addGeometry(d, { curve: penPath(nodes, draft.tool === "geometryClosed") }, newGeometryName, true);
     const { key, endpoint, requiredClosed } = draft.curve!;
     editCurveSource(d, key, (curve, local) => {
         for (const node of nodes) node.p = local(node.p);
@@ -181,7 +183,7 @@ export function finishDraft(d: Design, terrain: Terrain, draft: GeoDraft) {
             else delete n.construction.range;
             return n;
         }
-        return createStrip(d, draft.ids, range);
+        return createStrip(d, draft.ids, newTerrainName, range);
     }
     const group = profileGroupForTool(tool);
     if (group && n) {
@@ -196,11 +198,11 @@ export function finishDraft(d: Design, terrain: Terrain, draft: GeoDraft) {
         }, { redraw: height });
         else {
             const members = f.type === "mountain" && group !== "lines" ? f[group] : f.type === "slope" && f.kind === "path" && group === "lines" ? f.lines : undefined;
-            if (!members) throw Error(i18n.t("errors.functionMember", { name: profileGroups[group].label }));
+            if (!members) throw Error(i18n.t("errors.functionMember", { name: i18n.t(profileGroups[group].label) }));
             const quantities = nodeQuantities(profileGroups[group].kind);
             const profile: ProfileCurve = structuredClone(line), records: NodeRecords = {};
             writeCurveProfile(records, seedProfile(profile, quantities, d.grid.step / 8, group !== "lines", height), quantities);
-            members.push({ curve: addGeometry(d, { curve: line }), ...records });
+            members.push({ curve: addGeometry(d, { curve: line }, newGeometryName), ...records });
         }
         return n;
     }
@@ -210,11 +212,11 @@ export function finishDraft(d: Design, terrain: Terrain, draft: GeoDraft) {
         const h = tenth(sampleField(terrain, heightId, p));
         if (tool === "peak" && n?.function.type === "mountain") {
             const path = ["peaks", n.function.peaks.length];
-            writeAt(n.function, path, { at: holdPoint(d, p), height: h }); fillFunctionParameters(n.function, path);
+            writeAt(n.function, path, { at: holdPoint(d, p, newGeometryName), height: h }); fillFunctionParameters(n.function, path);
         }
         if (tool === "center" && n) {
             if (n.function.type === "slope") movePointGeometry(d, n.function.center, p);
-            else n.function = defaultFunction(d, "slope", { slope: "radial", center: p });
+            else n.function = defaultFunction(d, "slope", newGeometryName, { slope: "radial", center: p });
         }
         return n!;
     }
@@ -227,14 +229,14 @@ export function finishDraft(d: Design, terrain: Terrain, draft: GeoDraft) {
             for (const v of path.nodes) v.p = local(v.p);
             Object.assign(curve, path);
         });
-        else n.function = defaultFunction(d, "coast", { shore: path,
+        else n.function = defaultFunction(d, "coast", newGeometryName, { shore: path,
             center: constructionCenter(resolveDesign(d).geoNodes.find(v => v.id === n.id)!.construction, d.grid.step, terrain.grid, terrain.regions.get(n.id)) });
         return n;
     }
     if (tool === "addOutline" && n?.construction.type === "outline") {
-        n.construction.outlines.push({ curve: addGeometry(d, { curve: path }) }); return n;
+        n.construction.outlines.push({ curve: addGeometry(d, { curve: path }, newGeometryName) }); return n;
     }
-    return createOutline(d, path, draft.ids[0]);
+    return createOutline(d, path, newTerrainName, newGeometryName, draft.ids[0]);
 }
 function closingPoint(draft: GeoDraft, at: Point, scale: number) {
     const { curve, nodes } = draft;

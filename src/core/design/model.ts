@@ -1,3 +1,4 @@
+import { message } from "../message.ts";
 import { defaultFollow, type Design } from "./v5.ts";
 import { defaultFieldPrecision, defaultInputRange, heightId, reserved, seedId } from "./defaults.ts";
 import { distance } from "../math/geometry.ts";
@@ -10,52 +11,52 @@ import { parameters, resolveDesign, writeAt } from "./parameters.ts";
 
 export function parseDesign(text: unknown, allowBrokenReferences = false): Design {
     const d: Design = typeof text === "string" ? JSON.parse(text) : structuredClone(text);
-    check(d && typeof d === "object", "不支持的版本");
-    check(d.version === 5, "不支持的版本");
+    check(d && typeof d === "object", "errors.unsupportedVersion");
+    check(d.version === 5, "errors.unsupportedVersion");
     validateGeometry(d);
     if (d.grid && d.grid.step === undefined) d.grid.step = gridStep.default as number;
-    check(numericValid(gridStep, d.grid?.step), "无效", { kind: "project", path: gridStep.key });
+    check(numericValid(gridStep, d.grid?.step), "errors.invalid", { kind: "project", path: gridStep.key });
 
-    for (const [key, kind, label] of [["geoNodes", "geo", "地件"], ["sections", "section", "剖面线"], ["marks", "mark", "标记"]] as const) {
+    for (const [key, kind, label] of [["geoNodes", "geo", "common.terrainElement"], ["sections", "section", "common.section"], ["marks", "mark", "common.mark"]] as const) {
         const list = d[key];
-        check(Array.isArray(list), "缺少" + label + "列表");
+        check(Array.isArray(list), message("errors.missingList", { name: message(label) }));
         const seen = new Set<string>();
         list.forEach((item, index) => {
             const at: Location = { kind, id: item?.id, index, path: [] };
-            check(item && typeof item.id === "string" && item.id && !seen.has(item.id), "缺失或重复", { ...at, path: ["id"] });
-            check(typeof item.label === "string", "无效", { ...at, path: ["label"] });
-            check(!Object.hasOwn(item, "showLabel") || typeof item.showLabel === "boolean", "无效", { ...at, path: ["showLabel"] });
+            check(item && typeof item.id === "string" && item.id && !seen.has(item.id), "errors.missingOrDuplicate", { ...at, path: ["id"] });
+            check(typeof item.label === "string", "errors.invalid", { ...at, path: ["label"] });
+            check(!Object.hasOwn(item, "showLabel") || typeof item.showLabel === "boolean", "errors.invalid", { ...at, path: ["showLabel"] });
             if (key !== "marks" && "labelOffset" in item)
                 check(Array.isArray(item.labelOffset) && item.labelOffset.length === 2 &&
-                    Number.isFinite(item.labelOffset[0]) && Number.isFinite(item.labelOffset[1]), "只能填写两个有限数", { ...at, path: ["labelOffset"] });
+                    Number.isFinite(item.labelOffset[0]) && Number.isFinite(item.labelOffset[1]), "errors.pair", { ...at, path: ["labelOffset"] });
             seen.add(item.id);
         });
     }
     for (const [index, mark] of d.marks.entries()) {
         const at = (path: string[]): Location => ({ kind: "mark", id: mark.id, index, path });
         validatePointHolder(mark.point, at(["point"]));
-        check(point(mark.screen), "只能填写数字坐标", at(["screen"]));
-        check(mark.kind === "text" || mark.kind === "scale", "无效", at(["kind"]));
+        check(point(mark.screen), "errors.coordinates", at(["screen"]));
+        check(mark.kind === "text" || mark.kind === "scale", "errors.invalid", at(["kind"]));
         if (mark.follow === undefined) mark.follow = defaultFollow(mark.kind);
-        check(mark.follow === "screen" || mark.follow === "map", "无效", at(["follow"]));
+        check(mark.follow === "screen" || mark.follow === "map", "errors.invalid", at(["follow"]));
         if (mark.kind === "text") {
-            for (const key of ["elevation", "showElevation"]) check(!Object.hasOwn(mark, key), "退役键", at([key]));
-            check(!Object.hasOwn(mark, "showValue") || typeof mark.showValue === "boolean", "无效", at(["showValue"]));
+            for (const key of ["elevation", "showElevation"]) check(!Object.hasOwn(mark, key), "errors.retiredKey", at([key]));
+            check(!Object.hasOwn(mark, "showValue") || typeof mark.showValue === "boolean", "errors.invalid", at(["showValue"]));
         }
         else {
             if (mark.length === undefined) mark.length = markParameters.scale.default;
             if (mark.follow === "screen") {
                 if (typeof mark.length === "string" && !literalPattern.test(mark.length.trim())) tokens(mark.length);
                 else check(numericValid(markParameters.scale, Number(mark.length)) &&
-                    (typeof mark.length === "number" || typeof mark.length === "string"), "无效", at(["length"]));
+                    (typeof mark.length === "number" || typeof mark.length === "string"), "errors.invalid", at(["length"]));
             }
         }
     }
-    check(record(d.inputs), "缺少数值变量声明");
-    check(record(d.fields), "缺少场声明");
+    check(record(d.inputs), "errors.missingInputs");
+    check(record(d.fields), "errors.missingFields");
     if (!Object.hasOwn(d.inputs, seedId)) d.inputs[seedId] = structuredClone(reserved.input[seedId]);
     for (const [id, input] of Object.entries(d.inputs)) {
-        check(record(input), "无效", { kind: "input", id, path: [] });
+        check(record(input), "errors.invalid", { kind: "input", id, path: [] });
         if (input.range === undefined) input.range = defaultInputRange(id);
     }
 
@@ -64,23 +65,23 @@ export function parseDesign(text: unknown, allowBrokenReferences = false): Desig
         if (node.field === undefined) node.field = heightId;
         const f = node.function;
         if (f?.type === "coast") {
-            check(record(f.harbor), "无效", at(["function", "harbor"]));
+            check(record(f.harbor), "errors.invalid", at(["function", "harbor"]));
             validatePointHolder(f.harbor.center, at(["function", "harbor", "center"]));
             fillFunctionParameters(f, ["harbor"]);
         }
         if (f?.type === "mountain") {
-            check(Array.isArray(f.peaks), "无效", at(["function", "peaks"]));
+            check(Array.isArray(f.peaks), "errors.invalid", at(["function", "peaks"]));
             f.peaks.forEach((peak, j) => {
-                check(record(peak), "无效", at(["function", "peaks", j]));
+                check(record(peak), "errors.invalid", at(["function", "peaks", j]));
                 validatePointHolder(peak.at, at(["function", "peaks", j, "at"]));
             });
         }
-        if (f?.type === "erosion") check(f.spacing !== undefined, "缺少计算间距", at(["function", "spacing"]));
+        if (f?.type === "erosion") check(f.spacing !== undefined, "errors.missingSpacing", at(["function", "spacing"]));
         validateCurves(node, index);
     }
     for (const [index, section] of d.sections.entries()) {
         const at = (path: (string | number)[]): Location => ({ kind: "section", id: section.id, index, path });
-        check(Array.isArray(section.points) && section.points.length === 2, "长度无效", at(["points"]));
+        check(Array.isArray(section.points) && section.points.length === 2, "errors.invalidLength", at(["points"]));
         section.points.forEach((p, i) => validatePointHolder(p, at(["points", i])));
     }
     const curves = curveGraph(d);
@@ -96,15 +97,15 @@ export function parseDesign(text: unknown, allowBrokenReferences = false): Desig
     validateGeo(numeric, allowBrokenReferences);
     for (const [index, mark] of numeric.marks.entries()) if (mark.kind === "scale") {
         const spec = markParameters.scale;
-        check(numericValid(spec, mark.length), "无效", { kind: "mark", id: mark.id, index, path: spec.key });
+        check(numericValid(spec, mark.length), "errors.invalid", { kind: "mark", id: mark.id, index, path: spec.key });
     }
     for (const object of [d, ...d.geoNodes, ...d.sections]) {
-        check(!Object.hasOwn(object, "prompt") || typeof object.prompt === "string", "描述必须是字符串");
+        check(!Object.hasOwn(object, "prompt") || typeof object.prompt === "string", "errors.promptType");
         if (object.prompt === "") delete object.prompt;
     }
     for (const [i, s] of numeric.sections.entries()) {
         const at = (path: string[]): Location => ({ kind: "section", id: s.id, index: i, path });
-        check(distance(...s.points) > 0, "长度无效", at(["points"]));
+        check(distance(...s.points) > 0, "errors.invalidLength", at(["points"]));
     }
     return d;
 }

@@ -1,3 +1,4 @@
+import { newGeometryName } from "../../src/app/state/defaultNames.ts";
 import assert from "node:assert/strict";
 import { resolveDesign } from "../../src/core/design/parameters.ts";
 import { parseDesign, serializeDesign } from "../../src/core/design/model.ts";
@@ -53,7 +54,7 @@ async function observeCurveEditing() {
 
 async function checkDrawnCurves(url: string) {
     const design = syntheticDesign(), filename = "drawn-curve-editing.json";
-    const mountain = { ...addLayer(design, "M", rect(-45, -33, 12, 30), defaultFunction(design, "mountain")), label: "山" };
+    const mountain = { ...addLayer(design, "M", rect(-45, -33, 12, 30), defaultFunction(design, "mountain", newGeometryName)), label: "山" };
     const slope = { ...addLayer(design, "S", rect(17, -24, 53, 24), {
         type: "slope", kind: "path", lines: [{ curve: openCurve([{ p: [20, -18], h: 0 }, { p: [49, -18], h: 2 }]) }], center: [0, 0], radius: 5, value: 2, rate: -.2
     }), label: "坡面" };

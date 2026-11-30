@@ -1,3 +1,6 @@
+import { DesignError, problemPath } from "../core/design/problems.ts";
+import { MessageError } from "../core/message.ts";
+import * as i18n from "./i18n.svelte.ts";
 import { type ControlPreview, type GeoControl } from "../core/edit/geoControls.ts";
 import { type Point, type Section } from "../core/design/v5.ts";
 import { type Handle, type Selection } from "../core/edit/types.ts";
@@ -23,4 +26,9 @@ export type Gesture = GestureStart & (
   { pan: "middle" | "space" | "stationary"; center: number[]; click?: () => void } |
   { handle: Handle; offset: Point; movePoint: boolean; snap?: DragSnap; pointPreview?: (at: Point) => ControlPreview }
 );
-export const errorText = (error: unknown) => error instanceof Error ? error.message : String(error);
+export function errorText(error: unknown): string {
+    if (error instanceof DesignError)
+        return error.problems.map(({ location, message }) => [problemPath(location), i18n.render(message)].filter(Boolean).join(" ")).join("\n");
+    if (error instanceof MessageError) return i18n.render(error.detail);
+    return error instanceof Error ? error.message : String(error);
+}

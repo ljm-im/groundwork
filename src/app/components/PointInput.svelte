@@ -1,5 +1,5 @@
 {#if slot}
-    <GeometryInput {label} summary={pointHolderName(editor.project.design, slot.value)}
+    <GeometryInput {label} summary={i18n.render(pointHolderName(editor.project.design, slot.value))}
         active={!!holder && holder.group !== "peaks" && editor.holderSelected(holder.group, holder.index)}
         onclick={() => editor.openPoint(target)} redraw={() => editor.movePointOnMap(target)}
         redrawLabel={i18n.t("common.selectOrMove", { name: label })} redrawing={editor.pointToolActive(target)} reference={{ editor, target }}

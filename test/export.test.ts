@@ -1,3 +1,5 @@
+import { literal } from "../src/core/message.ts";
+import { exportLocale, renderMessage } from "./localization.ts";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { createHash } from "node:crypto";
@@ -37,7 +39,7 @@ async function loadExample() {
         addLayer(design, "B", rect(-40, 10, -20, 18), { type: "flat", amount: -3 }),
         addLayer(design, "F", rect(-30, -6, 30, 8), { type: "ground", value: .123456 }, "F"),
         addLayer(design, "X", { type: "strip", of: ["missing"], widths: [1, 2] }, { type: "blend" }));
-    const project = new Project(parseDesign(design, true)), zip = await exportProject(project, commit), files = readZip(zip);
+    const project = new Project(parseDesign(design, true)), zip = await exportProject(project, commit, exportLocale), files = readZip(zip);
     return { project, zip, files, info: readProject(files) };
 }
 
@@ -47,7 +49,7 @@ const example = () => sample ??= loadExample();
 test("Export includes a deterministic ZIP32, fixed instructions and the exact authored source", async () => {
     const { project, zip, files, info } = await example();
     assert.deepEqual([...files.keys()], ["README.md", "project.json", "terrain/heights.npy", "terrain/surface.npy", "preview.png", "source/design.json"]);
-    assert.deepEqual(await exportProject(project, commit), zip);
+    assert.deepEqual(await exportProject(project, commit, exportLocale), zip);
 
     const expected = serializeDesign(project.design), source = files.get(info.source.design)!, readme = text.decode(files.get("README.md"));
     assert.equal(text.decode(source), expected);
@@ -84,7 +86,7 @@ test("NumPy grids carry the original Float32 bits and terrain surface types", as
     assert.equal(info.terrain.triangulation, "northwest-southeast");
     assert.deepEqual(info.terrain.heights, { file: "terrain/heights.npy", dtype: "float32", undefined: "NaN" });
     assert.deepEqual(info.terrain.surface.types, { 0: "海底", 1: "沙", 2: "岩石", 3: "草" });
-    assert.deepEqual(info.terrain.surface.rules, surfaceRules);
+    assert.deepEqual(info.terrain.surface.rules, { ...surfaceRules, seabed: "已定义且标高低于零", grass: "其余已定义的格子" });
     const heights = readNpy(files.get(info.terrain.heights.file)!), surface = readNpy(files.get(info.terrain.surface.file)!);
     assert.deepEqual([heights.dtype, heights.height, heights.width], ["<f4", height, width]);
     assert.deepEqual([surface.dtype, surface.height, surface.width], ["|u1", height, width]);
@@ -134,8 +136,8 @@ test("Placement can be reproduced on triangle interiors, shared edges, holes and
     const defined = new Uint8Array(grid.size).fill(1);
     defined[2] = 0;
     const terrain = { ...project.terrain, grid, fields: { height: { values, defined } }, shore: new Float32Array(grid.size) };
-    const issues: Issue[] = points.map(point => ({ point, kind: "geo-reference", severity: "error", message: "问题" }));
-    const files = readZip(await exportProject({ ...project, terrain, issues }, commit)), info = readProject(files);
+    const issues: Issue[] = points.map(point => ({ point, kind: "geo-reference", severity: "error", message: literal("问题") }));
+    const files = readZip(await exportProject({ ...project, terrain, issues }, commit, exportLocale)), info = readProject(files);
     const h = readNpy(files.get(info.terrain.heights.file)!).view;
     const zs = [3, 7, null, 9, null, 15];
     assert.deepEqual(info.marks.map(m => [m.id, m.position[2]]), [["A", 3], ["B", 7], ["D", 9], ["F", 15]]);
@@ -152,7 +154,7 @@ test("A point on the diagonal needs only the northwest and southeast heights", a
     design.marks.push(fixtureMark(design, { id: "A", label: "A", kind: "text", follow: "map", point }));
     const project = new Project(parseDesign(design)), grid = createGrid({ xMin: -.5, xMax: 1.5, yMin: -.5, yMax: 1.5, step: 1 });
     const values = Float32Array.of(1.25, 21, 10, 9.25);
-    const issues: Issue[] = [{ point, kind: "geo-reference", severity: "error", message: "问题" }];
+    const issues: Issue[] = [{ point, kind: "geo-reference", severity: "error", message: literal("问题") }];
     const cases = [
         { mask: [1, 0, 1, 1], z: 3.25 },
         { mask: [1, 1, 0, 1], z: 3.25 },
@@ -163,7 +165,7 @@ test("A point on the diagonal needs only the northwest and southeast heights", a
     for (const { mask, z } of cases) {
         const field = { values, defined: Uint8Array.from(mask) };
         const terrain = { ...project.terrain, grid, fields: { height: field }, shore: new Float32Array(grid.size) };
-        const files = readZip(await exportProject({ ...project, issues, terrain }, commit)), info = readProject(files);
+        const files = readZip(await exportProject({ ...project, issues, terrain }, commit, exportLocale)), info = readProject(files);
         const heights = readNpy(files.get(info.terrain.heights.file)!).view;
         assert.equal(ground(point, info, heights), z, String(mask));
         assert.deepEqual(info.issues[0].position, [...point, z], String(mask));
@@ -182,8 +184,8 @@ test("Only map text marks with terrain are included and issue records keep their
         const [x, y] = issue.point.map(millimeters);
         assert.deepEqual(position, [x, y, ground([x, y], info, h)]);
         assert.deepEqual(exported, {
-            id: "issue-" + (i + 1), label: issue.label ?? issue.message, type: "issue." + issue.kind,
-            kind: issue.kind, severity: issue.severity, message: issue.message, ...(issue.geoNode && { geoNode: issue.geoNode })
+            id: "issue-" + (i + 1), label: renderMessage(issue.label ?? issue.message), type: "issue." + issue.kind,
+            kind: issue.kind, severity: issue.severity, message: renderMessage(issue.message), ...(issue.geoNode && { geoNode: issue.geoNode })
         });
     }
 });
@@ -219,5 +221,5 @@ test("PNG preview matches the light map relief both at full resolution and when 
     base.outlines.push({ curve: hole });
     design.geoNodes = [addLayer(design, "A", base, { type: "ground", value: -1 }), addLayer(design, "B", rect(-991, -2, 1021, 2), { type: "flat", amount: 3 })];
     const wide = new Project(parseDesign(design));
-    checkPreview(wide, readZip(await exportProject(wide, commit)), 2);
+    checkPreview(wide, readZip(await exportProject(wide, commit, exportLocale)), 2);
 });

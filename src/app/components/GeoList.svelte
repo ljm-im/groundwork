@@ -94,7 +94,7 @@
     function rowDetail(n: GeoNode) {
         const c = n.construction, f = n.function;
         return {
-            name: functionTable[f.type].name,
+            name: i18n.t(functionTable[f.type].name),
             amount: f.type === "flat" ? flatAmount(n, f.amount) : undefined,
             along: c.type === "strip" ? i18n.t("inspector.along", { names: c.of.map(id => "“" + (d.geoNodes.find(n => n.id === id)?.label ?? id) + "”").join("、") }) : undefined,
             field: n.field !== heightId ? declarationName(d, "field", n.field) ?? i18n.t("errors.missingField", { id: n.field }) : undefined

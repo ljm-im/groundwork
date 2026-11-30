@@ -17,13 +17,13 @@
     import ChoiceList from "./ChoiceList.svelte";
     let { editor, slot }: { editor: session.Editor; slot: CurveSlot } = $props();
     let opened = $state(false), pointerOpened = $state(false), button = $state<HTMLButtonElement>(null!);
-    let category = $derived(holderLabel(slot.holder!)), label = $derived(i18n.t("geometry.reference", { name: category }));
+    let category = $derived(i18n.render(holderLabel(slot.holder!))), label = $derived(i18n.t("geometry.reference", { name: category }));
     let current = $derived(slot.holder && isHolderRef(slot.holder.value) ? refKey(slot.holder.value.ref) : undefined);
     let choices = $derived.by(() => {
         if (!opened) return [];
         const graph = editor.curves;
         const holders = [...graph.holders.values()].filter(candidate => graph.canUseHolder(slot, candidate)).map(candidate => ({
-            id: candidate.key, name: curveSlotName(candidate),
+            id: candidate.key, name: i18n.render(curveSlotName(candidate)),
             icon: graph.source(graph.ofHolder(candidate)).curve.closed ? "closedPath" as const : "curve" as const, selected: candidate.key === current
         }));
         return [...(current ? [{ items: [{ id: "unlink", name: i18n.t("geometry.unlink") }] }] : []),

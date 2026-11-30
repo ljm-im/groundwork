@@ -1,4 +1,5 @@
 import { sampleDefined, type Grid, type Point } from "../math/geometry.ts";
+import { type Message } from "../message.ts";
 import { type Location } from "./problems.ts";
 import { type Region } from "./regions.ts";
 
@@ -24,7 +25,7 @@ export interface Terrain {
 }
 export interface SurfaceCell { type: 0 | 1 | 2 | 3; slope: number }
 export interface Issue {
-    kind: string; severity: "error" | "warning"; message: string; point: Point; geoNode?: string; label?: string; location?: Location;
+    kind: string; severity: "error" | "warning"; message: Message; point: Point; geoNode?: string; label?: Message; location?: Location;
 }
 export function sampleField(t: Terrain, id: string, p: Point) {
     if (!Object.hasOwn(t.fields, id)) return;

@@ -1,3 +1,4 @@
+import { MessageError } from "../message.ts";
 import { png } from "./formats.ts";
 
 export interface FieldImageOptions {
@@ -17,7 +18,7 @@ interface FieldImageData {
 
 export function exportFieldImage(data: FieldImageData, options: FieldImageOptions) {
     const { field, min, max, bitDepth, undefined: missing } = options;
-    if (!Number.isFinite(min) || !Number.isFinite(max) || max <= min) throw Error("最高值要大于最低值");
+    if (!Number.isFinite(min) || !Number.isFinite(max) || max <= min) throw new MessageError("errors.invertedImageRange");
     const { width, height, step, origin, label, unit, values, defined } = data, size = width * height;
     const alpha = missing === "transparent", bytes = bitDepth / 8, high = bitDepth === 16 ? 65535 : 255;
     const stride = (alpha ? 2 : 1) * bytes, pixels = new Uint8Array(size * stride), view = new DataView(pixels.buffer);

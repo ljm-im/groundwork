@@ -1,3 +1,4 @@
+import { literal, message } from "../message.ts";
 import { type ResolvedDesign, type Point } from "../design/v5.ts";
 import { heightId } from "../design/defaults.ts";
 import { functionTable } from "../design/functionTable.ts";
@@ -38,11 +39,13 @@ export function terrainIssues(d: ResolvedDesign, t: Terrain): Issue[] {
                 if (row + 1 < height && (j + 1 === rows || !mask[at + columns])) measure(k, k + width);
             }
         }
-        if (count) issues.push({ kind: "untreated-height", severity: "warning", point, geoNode: n.id, label: n.label,
-            message: `未处理高差共 ${count} 处，最大 ${max.toFixed(2)} m（${point.join(", ")}）` });
+        if (count) issues.push({ kind: "untreated-height", severity: "warning", point, geoNode: n.id, label: literal(n.label),
+            message: message("problems.untreatedHeight", { count: String(count), height: max.toFixed(2), point: point.join(", ") }) });
         const residual = t.batterResiduals.get(n.id);
-        if (residual) issues.push({ kind: "short-batter", severity: "warning", geoNode: n.id, label: n.label, point: residual.point,
-            message: `放坡不到底，最大残留陡坎 ${residual.height.toFixed(2)} m（${residual.point.map(x => +x.toFixed(2)).join(", ")}）` });
+        if (residual) issues.push({ kind: "short-batter", severity: "warning", geoNode: n.id, label: literal(n.label), point: residual.point,
+            message: message("problems.shortBatter", {
+                height: residual.height.toFixed(2), point: residual.point.map(x => +x.toFixed(2)).join(", ")
+            }) });
     }
     return issues;
 }

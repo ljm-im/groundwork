@@ -1,3 +1,4 @@
+import { newGeometryName } from "../../src/app/state/defaultNames.ts";
 import assert from "node:assert/strict";
 import { type Point } from "../../src/core/design/v5.ts";
 import { defaultFunction } from "../../src/core/edit/geoNodes.ts";
@@ -21,7 +22,7 @@ export function checkMapParameterOverlays(url: string) {
     shore.nodes[0].bulge = .3;
     const harbor: Point = [27, 0], firstPeak: Point = [-29, -5], nextPeak: Point = [-13, -6];
     const ridge = openCurve([{ p: [-36, 10], h: 6 }, { p: [-22, 15], h: 9 }, { p: [-8, 10], h: 6 }]);
-    const coast = defaultFunction(design, "coast", { shore, center: harbor });
+    const coast = defaultFunction(design, "coast", newGeometryName, { shore, center: harbor });
     assert(coast.type === "coast");
     coast.harbor.radius = 10;
     design.geoNodes = [design.geoNodes[0], addLayer(design, "C", rect(5, -30, 43, 28), coast),
@@ -167,7 +168,7 @@ export function checkOutlineHoleHits(url: string) {
     const design = syntheticDesign(), outer = rect(-25, -20, 26, 21), hole = rect(-8, -7, 9, 8).outlines[0];
     for (const node of hole.curve.nodes) node.id = "hole-" + node.id;
     outer.outlines.push(hole);
-    design.geoNodes[1] = addLayer(design, "T", outer, defaultFunction(design, "slope", { slope: "radial", center: [16, 11] }));
+    design.geoNodes[1] = addLayer(design, "T", outer, defaultFunction(design, "slope", newGeometryName, { slope: "radial", center: [16, 11] }));
     return withCurveMap(url, "round40-outline-hole", async page => {
         const { authored, click, drag, evaluate, frame, key, paint, pixels, pointer, tap, text, translated } = page;
         const point: Point = [0, 0];

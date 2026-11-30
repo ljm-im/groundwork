@@ -19,7 +19,7 @@
                         });
                     }} />
                 {:else}
-                    <NumberInput {editor} label={markParameters.scale.label} unit={markParameters.scale.unit} step={markParameters.scale.step} address={["marks", index, ...markParameters.scale.key]} self={"mark:" + mark!.id + ".length"} />
+                    <NumberInput {editor} label={i18n.t(markParameters.scale.label)} unit={markParameters.scale.unit} step={markParameters.scale.step} address={["marks", index, ...markParameters.scale.key]} self={"mark:" + mark!.id + ".length"} />
                 {/if}
             {/if}
         </Part>

@@ -59,6 +59,7 @@
 </style>
 
 <script lang="ts">
+    import * as i18n from "../i18n.svelte.ts";
     import { type Snippet } from "svelte";
     import Icon from "./Icon.svelte";
     import Heading from "./Heading.svelte";
@@ -77,6 +78,6 @@
         if (!reference || !holder || !isHolderRef(holder.value)) return;
         const graph = reference.editor.curves, key = refKey(holder.value.ref)!;
         const target = graph.holders.get(key);
-        if (target) return { key, name: curveSlotName(target), closed: graph.source(graph.ofHolder(target)).curve.closed };
+        if (target) return { key, name: i18n.render(curveSlotName(target)), closed: graph.source(graph.ofHolder(target)).curve.closed };
     });
 </script>

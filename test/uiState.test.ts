@@ -1,3 +1,5 @@
+import { literal, message } from "../src/core/message.ts";
+import { renderMessage } from "./localization.ts";
 import { test } from "node:test";
 import "../configs/register-svelte.ts";
 import assert from "node:assert/strict";
@@ -321,7 +323,7 @@ test("Map issue hits keep the view and inspector issues only pan from outside it
     const session = await import("../src/app/state/session.svelte.ts");
     const { default: GeoProperties } = await import("../src/app/components/GeoProperties.svelte");
     const selected = baseline.issues.find(i => i.severity === "warning" && i.geoNode)!;
-    const error = { kind: "test", severity: "error" as const, message: "测试错误", point: selected.point };
+    const error = { kind: "test", severity: "error" as const, message: literal("测试错误"), point: selected.point };
     baseline.issues.push(error);
     const map: ProjectMap = Object.assign(Object.create(ProjectMap.prototype), {
         width: 1000, height: 700, cameraChanged() {}
@@ -381,9 +383,9 @@ test("A shared strip quotes a side label and a full property path independently"
     const strip = { ...addLayer(d, "S", { type: "strip", of: [west.id, east.id], widths: [2, 3] }, { type: "split" }), label: "条带" };
     d.geoNodes.push(east, strip);
     d.geoNodes[1] = west;
-    const message = "无效", path = ["construction", "widths", 0];
-    assert.equal(geoParameterName(d, strip, path, false), "“西台”一侧");
-    assert.equal(designProblemText({ location: { kind: "geo", id: strip.id, path }, message }, d), "“条带.西台一侧” 无效");
+    const detail = message("errors.invalid"), path = ["construction", "widths", 0];
+    assert.equal(renderMessage(geoParameterName(d, strip, path, false)!), "“西台”一侧");
+    assert.equal(designProblemText({ location: { kind: "geo", id: strip.id, path }, message: detail }, d), "“条带.西台一侧” 无效");
 });
 
 test("A committed prompt, undo and redo preserve all terrain references", async t => {

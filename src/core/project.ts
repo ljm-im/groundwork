@@ -7,6 +7,7 @@ import { type Terrain, type Issue } from "./design/results.ts";
 import { TerrainCache } from "./terrain/cache.ts";
 import { terrainIssues } from "./checks/terrain.ts";
 import { type WorkPool } from "./math/work.ts";
+import { literal, message } from "./message.ts";
 
 export type ProjectView = { design: ResolvedDesign } & Pick<Project, "terrain" | "issues">;
 
@@ -27,7 +28,7 @@ export class Project {
             const c = n?.construction;
             const ref = c?.type === "strip" ? design.geoNodes.findLast(v => c.of.some(id => id === v.id))?.construction : c;
             const point: Point = ref?.type === "outline" ? ref.outlines[0].nodes[0].p : [0, 0];
-            return { kind: "geo-reference", severity: "error", point, geoNode: n?.id, label: n?.label, message, location };
+            return { kind: "geo-reference", severity: "error", point, geoNode: n?.id, label: n && literal(n.label), message, location };
         });
         return broken.size ? { ...design, geoNodes: design.geoNodes.map(n => broken.has(n.id) ? { ...n, disabled: true as const } : n) } : design;
     }
@@ -45,7 +46,7 @@ export class Project {
         const broken = new Set(this.structural.map(i => i.geoNode));
         const users = geometryUsers(this.design);
         const unused = Object.entries(this.design.geometry).flatMap(([id, item]): Issue[] => geometryReferenceCount(this.design, id, users) ? [] : [{
-            kind: "unused-geometry", severity: "warning", label: item.label, message: "没有被引用",
+            kind: "unused-geometry", severity: "warning", label: literal(item.label), message: message("problems.unusedGeometry"),
             location: { kind: "geometry", id, path: [] }, point: "point" in item ? item.point : item.curve.nodes[0].p
         }]);
         this.issues = [...this.structural, ...terrainIssues(this.resolved, this.terrain).filter(i => !broken.has(i.geoNode)), ...unused];

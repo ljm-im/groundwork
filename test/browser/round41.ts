@@ -1,3 +1,4 @@
+import { newGeometryName } from "../../src/app/state/defaultNames.ts";
 import assert from "node:assert/strict";
 import { type Design, type Point } from "../../src/core/design/v5.ts";
 import { defaultFunction } from "../../src/core/edit/geoNodes.ts";
@@ -8,7 +9,7 @@ import { withCurveMap } from "./curveMapFixture.ts";
 export function checkProfilesAndLabels(url: string) {
     const d: Design = syntheticDesign();
     const ridge: Point[] = [[-34, 12], [-24, 12], [-14, 12]];
-    const mountain = defaultFunction(d, "mountain"), slope = defaultFunction(d, "slope", { center: [0, -14] });
+    const mountain = defaultFunction(d, "mountain", newGeometryName), slope = defaultFunction(d, "slope", newGeometryName, { center: [0, -14] });
     assert(mountain.type === "mountain" && slope.type === "slope");
     mountain.ridges.push(fixtureCurve(d, { curve: openCurve(ridge.map((p, i) => ({ p, h: i === 1 ? 20 : 8, slope: 1 })), "corner", "ridge-") }, ["h", "slope"]));
     d.geoNodes.splice(1, 1,

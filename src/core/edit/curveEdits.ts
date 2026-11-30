@@ -1,3 +1,4 @@
+import { MessageError, message, sequence } from "../message.ts";
 import { readAt, writeAt, type Address } from "../design/address.ts";
 import { curveGraph, geometrySlot, geometryUsers, isHolderRef, nodeQuantities, nodeQuantityPath, refKey, translateCurve, type CurveSlot, type PointSlot } from "../design/curveReferences.ts";
 import { quotedLocation } from "../design/problems.ts";
@@ -6,7 +7,7 @@ import { defaultNodeSlope, slopeEndpointValues } from "../design/functionTable.t
 import { expressionLookup, parameters, slotName, type Slot } from "../design/parameters.ts";
 import { interpolates, lineProfile, needsNodeValue, profileMix, setNodeInterpolation, writeCurveProfile } from "../design/polyline.ts";
 import { type Curve, type Design, type NodeQuantity, type Point, type ProfileCurve } from "../design/v5.ts";
-import { copyGeometry } from "./geoNodes.ts";
+import { copyGeometry, type GeometryName } from "./geoNodes.ts";
 import { type Selection } from "./types.ts";
 
 type Graph = ReturnType<typeof curveGraph>;
@@ -34,7 +35,7 @@ function nodeRemovalUsers(d: Design, graph: Graph, placements: CurveSlot[], ids:
 }
 
 function requireUnusedNodes(uses: Slot[]) {
-    if (uses.length) throw Error("仍被引用：\n" + [...new Set(uses.map(slotName))].join("\n"));
+    if (uses.length) throw new MessageError(message("errors.referenced", { uses: sequence(uses.map(slotName), "\n", true) }));
 }
 
 export function curveNodePointUsers(d: Design, id: string, ids?: readonly string[]) {
@@ -140,7 +141,7 @@ export function editCurveSource<T>(d: Design, key: string, change: (curve: Curve
     if (!slot) return;
     const source = graph.source(slot), offset = graph.offset(slot), next = structuredClone(source.curve);
     const result = change(next, p => localPoint(offset, p));
-    if (!next.closed && source.curve.closed && graph.needsClosed(source.slot)) throw Error("需要闭合曲线");
+    if (!next.closed && source.curve.closed && graph.needsClosed(source.slot)) throw new MessageError("errors.expectedClosedCurve");
     if (sameNodes(source.curve, next) && !edit.redraw) {
         writeAt(d, source.slot.path, next);
         return result;
@@ -149,7 +150,7 @@ export function editCurveSource<T>(d: Design, key: string, change: (curve: Curve
     const placements = graph.curvePlacements(source.id).map(graph.ofHolder);
     const owners = placements.filter(p => p.holder && !isHolderRef(p.holder.value) && nodeQuantities(p.holder.kind).length);
     const points = curveNodePointUsers(d, source.id, edit.redraw ? undefined : removedNodes(source.curve, next));
-    if (points.length) throw Error("仍被引用：\n" + points.map(slot => quotedLocation(slot.name, slot.label)).join("\n"));
+    if (points.length) throw new MessageError(message("errors.referenced", { uses: sequence(points.map(slot => quotedLocation(slot.name, slot.label)), "\n") }));
     if (edit.redraw && owners.length) for (const [i, node] of next.nodes.entries()) node.id = source.curve.nodes[i]?.id ?? node.id;
     requireUnusedNodes(nodeRemovalUsers(d, graph, placements, removedNodes(source.curve, next)));
 
@@ -177,13 +178,13 @@ export function setCurveOverride(d: Design, key: string, index: number, q: NodeQ
     writeCurveProfile(holder.value, curve, nodeQuantities(holder.kind));
 }
 
-export function setCurveReference(d: Design, key: string, target?: string) {
+export function setCurveReference(d: Design, key: string, name: GeometryName, target?: string) {
     const graph = curveGraph(d), slot = graph.slots.get(key), holder = slot?.holder;
     if (!slot || !holder) return;
     const owned = graph.holder(holder), previous = graph.source(slot), quantities = nodeQuantities(holder.kind);
     if (!target) {
         if (!graph.canUnlink(slot)) return;
-        writeAt(d, holder.path, { ...structuredClone(owned.value), curve: copyGeometry(d, previous.id) });
+        writeAt(d, holder.path, { ...structuredClone(owned.value), curve: copyGeometry(d, previous.id, name) });
         return;
     }
 
@@ -198,7 +199,7 @@ export function setCurveReference(d: Design, key: string, target?: string) {
     }).map(graph.ofHolder);
     const same = graph.holders.get(target);
     if (same) {
-        if (!graph.canUseHolder(slot, same)) throw Error("不能引用“" + same.label + "”");
+        if (!graph.canUseHolder(slot, same)) throw new MessageError(message("errors.referenceSpecific", { name: same.label ?? same.name }));
         const next = graph.source(graph.ofHolder(same)).curve;
         requireUnusedNodes(nodeRemovalUsers(d, graph, places, removedNodes(previous.curve, next), holder.path));
         writeAt(d, holder.path, { ref: "{" + target + "}" });
@@ -206,7 +207,7 @@ export function setCurveReference(d: Design, key: string, target?: string) {
     }
 
     const candidate = graph.slots.get(target);
-    if (!candidate || candidate.holder || !graph.canUse(slot, candidate)) throw Error("不能引用这条曲线");
+    if (!candidate || candidate.holder || !graph.canUse(slot, candidate)) throw new MessageError("errors.referenceCurve");
     if (previous.id === candidate.id && !isHolderRef(holder.value)) return;
     const { curve: next } = graph.source(candidate);
     requireUnusedNodes(nodeRemovalUsers(d, graph, places, removedNodes(previous.curve, next)));

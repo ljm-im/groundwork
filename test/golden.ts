@@ -1,4 +1,7 @@
+import { exportLocale } from "./localization.ts";
 import assert from "node:assert/strict";
+import { renderIssue } from "../src/i18n/messages.ts";
+import { renderMessage } from "./localization.ts";
 import { createHash } from "node:crypto";
 import { readFixture, writeGolden, readRegressions } from "../configs/read-fixture.ts";
 import { evaluateStack } from "../src/core/terrain/terrain.ts";
@@ -29,7 +32,7 @@ export async function snapshots(previous?: Record<string, Snapshot>) {
         const serialized = digest(serializeDesign(design));
         const project = new Project(design), terrain = project.terrain, fields = evaluateStack(design).fields;
         assert.deepEqual(terrain.fields, fields);
-        const files = readZip(await exportProject(project, exportCommit));
+        const files = readZip(await exportProject(project, exportCommit, exportLocale));
         const decoder = new TextDecoder();
         const metadata = JSON.parse(decoder.decode(files.get("project.json")));
         assert.equal(digest(files.get(metadata.source.design)!), serialized);
@@ -48,7 +51,7 @@ export async function snapshots(previous?: Record<string, Snapshot>) {
                 path === "preview.png" ? decodePreview(data).pixels : data)]));
         return [name, {
             fields: Object.fromEntries(Object.entries(fields).map(([key, field]) => [key, { values: bytes(field.values), defined: bytes(field.defined) }])),
-            issues: values(project.issues),
+            issues: values(project.issues.map(issue => renderIssue(issue, renderMessage))),
             serialized: sourceHash,
             exported
         }];

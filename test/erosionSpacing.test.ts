@@ -1,3 +1,4 @@
+import { newGeometryName } from "../src/app/state/defaultNames.ts";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { functionTable } from "../src/core/design/functionTable.ts";
@@ -59,7 +60,7 @@ test("Coarse erosion averages partial blocks and interpolates changes only onto 
 });
 
 test("Erosion spacing defaults to half its own radius and supports an authored number or expression", () => {
-    const design = syntheticDesign(), layer = addLayer(design, "E", design.geoNodes[0].construction, defaultFunction(design, "erosion", { id: "E" }));
+    const design = syntheticDesign(), layer = addLayer(design, "E", design.geoNodes[0].construction, defaultFunction(design, "erosion", newGeometryName, { id: "E" }));
     const fn = layer.function;
     assert(fn.type === "erosion");
     design.geoNodes.push(layer);

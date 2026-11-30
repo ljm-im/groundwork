@@ -1,10 +1,14 @@
+import { errorText } from "../src/app/types.ts";
+import { message } from "../src/core/message.ts";
+import { hasMessage, renderMessage } from "./localization.ts";
+import { newGeometryName } from "../src/app/state/defaultNames.ts";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { evaluate, fieldValue, sampleValue } from "../src/core/design/expression.ts";
 import { canReference, expressionGraph, referenceSlots, resolveDesign, slotName, type Owner } from "../src/core/design/parameters.ts";
-import { DesignError, problemText } from "../src/core/design/problems.ts";
+import { DesignError, problemPath, quotedLocation } from "../src/core/design/problems.ts";
 import { parseDesign, serializeDesign } from "../src/core/design/model.ts";
-import { newDesign } from "../src/core/design/newDesign.ts";
+import { createDesign } from "../src/app/state/defaultNames.ts";
 import { type Design, type Expression } from "../src/core/design/v5.ts";
 import { deleteGeo, removalUses, holdPoint } from "../src/core/edit/geoNodes.ts";
 import { defaultInputRange } from "../src/core/design/defaults.ts";
@@ -14,7 +18,7 @@ import { generateTerrain } from "../src/core/terrain/terrain.ts";
 import { fixtureMark, withNodeSlope, literalCurve, addLayer, rect, syntheticDesign, openCurve, fixtureFunction } from "./scenarios.ts";
 
 function referenceUses(d: Design, kind: Owner, id: string) {
-    return referenceSlots(d, kind, id).map(s => slotName(s) + "（" + problemText({ location: s.location, message: "" }).trimEnd() + "）");
+    return referenceSlots(d, kind, id).map(s => renderMessage(slotName(s)) + "（" + problemPath(s.location) + "）");
 }
 
 test("Arithmetic and linear fields observe precedence, signed scalars and undefined samples", () => {
@@ -26,8 +30,8 @@ test("Arithmetic and linear fields observe precedence, signed scalars and undefi
     assert.equal(sampleValue(evaluate("{field:rock} * 0.75 + 0.3", ref), read), 3.3);
     assert.equal(sampleValue(evaluate("2 * ({field:rock} - {field:height}) + {field:height} / 2", ref), read), 5);
     assert.equal(sampleValue(evaluate("{field:height} * 0 + 4", ref), () => undefined), undefined);
-    for (const [bad, error] of [["{field:a} * {field:b}", /场不能与场相乘/], ["3 / {field:a}", /除数不能是场/],
-        ["1 / (2 - 2)", /除数不能为 0/], ["(1 + 3", /括号/], ["1 2", /运算符/], ["{input:a} +", /缺少/]] as const)
+    for (const [bad, error] of [["{field:a} * {field:b}", hasMessage("errors.multiplyFields")], ["3 / {field:a}", hasMessage("errors.divideByField")],
+        ["1 / (2 - 2)", hasMessage("errors.divideByZero")], ["(1 + 3", hasMessage("errors.missingParenthesis")], ["1 2", hasMessage("errors.expectedOperator", { position: "3" })], ["{input:a} +", hasMessage("errors.missingOperand")]] as const)
         assert.throws(() => evaluate(bad, ref), error);
 });
 
@@ -51,23 +55,23 @@ test("Author inputs form one graph across stacks, array parameters and marks", (
     assert(!canReference(slots, "input:b", "input:b"));
     assert(canReference(slots, "input:b", "input:A"));
     assert(referenceUses(d, "geo", "T").some(p => p.includes("inputs.b.value")));
-    assert.throws(() => deleteGeo(d, "T"), /仍被引用[\s\S]*“b”/);
+    assert.throws(() => deleteGeo(d, "T"), e => hasMessage("errors.referenced")(e) && errorText(e).includes("“b”"));
 });
 
 test("Format and type errors identify the authored slot and cycles name every participant", () => {
     const d: Design = syntheticDesign(), a = d.geoNodes[0], b = d.geoNodes[1];
     a.function = { type: "ground", value: "{geo:T.value} + 1" };
-    b.function = { type: "slope", kind: "radial", lines: [], center: holdPoint(d, [0, 0]), radius: 1, value: "{geo:G.value}", rate: 0 };
-    assert.throws(() => parseDesign(d), /“G.数值” → “T.增量” → “G.数值”/);
+    b.function = { type: "slope", kind: "radial", lines: [], center: holdPoint(d, [0, 0], newGeometryName), radius: 1, value: "{geo:G.value}", rate: 0 };
+    assert.throws(() => parseDesign(d), e => hasMessage("errors.cycle")(e) && errorText(e).includes("“G.数值” → “T.增量” → “G.数值”"));
     b.function.value = "{input:A}"; d.inputs.A.value = "{geo:G.value}";
-    assert.throws(() => parseDesign(d), e => e instanceof Error && ["“G.数值”", "“T.增量”", "“A”", "引用成环"].every(v => e.message.includes(v)));
+    assert.throws(() => parseDesign(d), e => hasMessage("errors.cycle")(e) && ["“G.数值”", "“T.增量”", "“A”", "引用成环"].every(v => errorText(e).includes(v)));
     d.inputs.A.value = 4;
     for (const bad of ["{field:height}", "{geo:G.construction.outlines.0.curve.nodes.0.p.0}", "{building:A.padElevation}", "{edge:E.length}", "{node:a.point.1}", "1 + @"])
         assert.throws(() => parseDesign({ ...d, inputs: { A: { label: "A", value: bad } } }), /inputs.A.value/);
     b.function = { type: "flat", amount: 1 };
     for (const old of [{ var: "A", offset: 1 }, { field: "height", scale: .5 }]) {
         Object.assign(b.function, { amount: old });
-        assert.throws(() => parseDesign(d), /geoNodes\[1\]\.function\.amount.*未知/);
+        assert.throws(() => parseDesign(d), /geoNodes\[1\]\.function\.amount.*errors.expressionType/);
     }
     b.function.amount = 1;
     a.function.value = 0;
@@ -97,8 +101,9 @@ test("Field parameters can feed numeric slots until their transitive value conta
         assert(error instanceof DesignError);
         assert.deepEqual(error.problems, [{
             location: { kind: "geo", id: "B", index: 3, path: ["function", "feather"] },
-            message: "“A.增量”现在是场，不能填进数类型参数"
+            message: message("errors.fieldParameter", { name: quotedLocation("A", message("common.increment")) })
         }]);
+        assert.equal(renderMessage(error.problems[0].message), "“A.增量”现在是场，不能填进数类型参数");
         return true;
     };
     const field = "{field:height} * 0.5";
@@ -115,7 +120,7 @@ test("Field parameters can feed numeric slots until their transitive value conta
     });
     assert.equal(sampleValue(reading, () => 7), 8);
     d.geoNodes[2].function = { type: "flat", amount: "{geo:T.amount} * {field:height}" };
-    assert.throws(() => resolveDesign(d), /场不能与场相乘/);
+    assert.throws(() => resolveDesign(d), hasMessage("errors.multiplyFields"));
 });
 
 test("Scale mark lengths are references in both directions of the numeric graph", () => {
@@ -129,11 +134,11 @@ test("Scale mark lengths are references in both directions of the numeric graph"
     assert.equal(fn.feather, 10);
     assert.deepEqual(removalUses(d, "mark", "M").map(use => use.kind === "parameter" && use.slot.key), ["geo:T.amount", "mark:S.length"]);
     d.inputs.A.value = "{mark:M.length}";
-    assert.throws(() => resolveDesign(d), /引用成环/);
+    assert.throws(() => resolveDesign(d), hasMessage("errors.cycle"));
 });
 
 test("Rounded per-layer seeds and transitive scalar inputs invalidate only their readers", () => {
-    const d: Design = newDesign(), base = d.geoNodes[0], cache = new TerrainCache();
+    const d: Design = createDesign(), base = d.geoNodes[0], cache = new TerrainCache();
     d.geoNodes.push(addLayer(d, "N", base.construction, { type: "noise", amplitude: 1, scale: 7, seed: "{input:seed}" }));
     d.inputs.seed.value = 2.6;
     const a = cache.generate(d);
@@ -161,7 +166,7 @@ test("Intermediate mountain slopes interpolate and mandatory endpoint slopes are
     d.inputs.c = { label: "c", range: defaultInputRange("c"), value: "{geo:T.floor} + {geo:T.seed} + {geo:T.ridges.0.slope.node-1}" };
     assert.equal(resolveDesign(parseDesign(d)).inputs.c.value, -999.25);
     delete m.ridges[0].slope!["node-0"];
-    assert.throws(() => parseDesign(d), /首尾节点必须写明坡度/);
+    assert.throws(() => parseDesign(d), hasMessage("errors.endNodes", { name: message("common.slope") }));
 });
 
 test("Geometry inputs expose concrete defaults without changing authored height stops", () => {

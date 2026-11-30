@@ -8,13 +8,14 @@ import { interfaceColors, mapColors } from "../src/render/palette.ts";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
 const tests = resolve(root, "test"), core = resolve(root, "src/core"), render = resolve(root, "src/render");
-const browserTests = resolve(tests, "browser");
+const browserTests = resolve(tests, "browser"), i18n = resolve(root, "src/i18n");
 const testImports = new Set(["node:assert/strict", "node:crypto", "node:test", "node:zlib", "svelte/server"]);
 const browserImports = new Set(["vite", "node:child_process", "node:fs", "node:fs/promises", "node:os", "node:path", "node:stream", "node:timers/promises"]);
 const browserNames = new Set(["document", "window", "localStorage", "HTMLCanvasElement", "navigator", "Path2D", "requestAnimationFrame"]);
 const ioNames = new Set(["require", "process", "fetch", "XMLHttpRequest", "Worker"]);
 
 const allowed: Record<string, string[]> = {
+    "message.ts": [],
     math: [],
     design: ["math"],
     terrain: ["math", "design"],
@@ -40,7 +41,7 @@ function checkDirectory(directory: string, graph: Map<string, Set<string>>) {
             const line = file.getLineAndCharacterOfPosition(node.getStart()).line + 1;
             assert.fail(`${relative(root, path)}:${line} ${reason}`);
         }
-        function dependency(node: ts.Expression, dynamic = false) {
+        function dependency(node: ts.Expression, dynamic = false, typeOnly = false) {
             // CDP callbacks import the running app by its Vite URL and type it with a local import.
             if (inBrowser && dynamic && ts.isIdentifier(node)) return;
             if (!ts.isStringLiteral(node)) fail(node, "Use a literal module specifier.");
@@ -49,10 +50,14 @@ function checkDirectory(directory: string, graph: Map<string, Set<string>>) {
                 inPoolTest && name === "node:worker_threads") return;
             if (!name.startsWith(".")) fail(node, "Unexpected dependency " + name);
             const target = resolve(entry.parentPath, name);
+            if (inCore && target.startsWith(i18n + sep)) {
+                if (!typeOnly) fail(node, "Core may only import types from i18n.");
+                return;
+            }
             if (inCore && target.startsWith(core + sep) && extname(target) === ".ts") {
                 const group = relative(core, path).split(sep)[0];
                 const dependencyGroup = relative(core, target).split(sep)[0];
-                if (!Object.hasOwn(allowed, group) || group !== dependencyGroup && !allowed[group].includes(dependencyGroup))
+                if (!Object.hasOwn(allowed, group) || group !== dependencyGroup && dependencyGroup !== "message.ts" && !allowed[group].includes(dependencyGroup))
                     fail(node, group + " cannot depend on " + dependencyGroup);
                 graph.get(path)!.add(target);
                 return;
@@ -64,10 +69,19 @@ function checkDirectory(directory: string, graph: Map<string, Set<string>>) {
             fail(node, "Unexpected file dependency " + name);
         }
         function visit(node: ts.Node) {
-            if (ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) {
-                if (node.moduleSpecifier) dependency(node.moduleSpecifier);
+            if (ts.isImportDeclaration(node)) {
+                const clause = node.importClause, named = clause?.namedBindings;
+                const typeOnly = !!clause?.isTypeOnly || !clause?.name && !!named && ts.isNamedImports(named) &&
+                    named.elements.length > 0 && named.elements.every(binding => binding.isTypeOnly);
+                dependency(node.moduleSpecifier, false, typeOnly);
             }
-            else if (ts.isImportTypeNode(node) && ts.isLiteralTypeNode(node.argument)) dependency(node.argument.literal);
+            else if (ts.isExportDeclaration(node) && node.moduleSpecifier) {
+                const clause = node.exportClause;
+                const typeOnly = node.isTypeOnly || !!clause && ts.isNamedExports(clause) &&
+                    clause.elements.length > 0 && clause.elements.every(binding => binding.isTypeOnly);
+                dependency(node.moduleSpecifier, false, typeOnly);
+            }
+            else if (ts.isImportTypeNode(node) && ts.isLiteralTypeNode(node.argument)) dependency(node.argument.literal, false, true);
             else if (ts.isCallExpression(node)) {
                 if (node.expression.kind === ts.SyntaxKind.ImportKeyword) dependency(node.arguments[0], true);
                 if (inTests && ts.isIdentifier(node.expression) && ["readFixture", "fixtureOptions"].includes(node.expression.text)) {
@@ -148,6 +162,34 @@ export function checkEditorSource() {
             assert.doesNotMatch(source, /(?<!变量)标签/u, file + " uses the retired name wording");
         }
     }
+}
+
+export function checkLocalization() {
+    const cjk = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]/u;
+    const used = new Set<string>(), prefixes = new Set<string>();
+    for (const directory of ["src", "public"]) {
+        for (const entry of readdirSync(resolve(root, directory), { recursive: true, withFileTypes: true })) {
+            if (!entry.isFile() || !/\.(?:[cm]?[jt]s|svelte|css|html|json|svg|txt|webmanifest)$/u.test(entry.name)) continue;
+            const path = resolve(entry.parentPath, entry.name), source = readFileSync(path, "utf8");
+            assert.doesNotMatch(source, cjk, relative(root, path));
+            if (directory !== "src") continue;
+            for (const [, key] of source.matchAll(/["'\x60]([a-z][\w-]*(?:\.[\w-]+)+)["'\x60]/giu)) used.add(key);
+            for (const [, prefix] of source.matchAll(/\x60([a-z][\w.-]*)\.\$\{/giu)) prefixes.add(prefix + ".");
+        }
+    }
+    const html = readFileSync(resolve(root, "index.html"), "utf8");
+    assert.doesNotMatch(html.replace("<title>Groundwork (石出)</title>", ""), cjk, "index.html");
+
+    const catalog = readFileSync(resolve(root, "locales/zh-CN.json"), "utf8");
+    assert.doesNotMatch(catalog, /[「」·]/u, "locales/zh-CN.json");
+    function check(node: Record<string, unknown>, parent: string) {
+        for (const [name, value] of Object.entries(node)) {
+            const key = parent + name;
+            if (value && typeof value === "object" && !Array.isArray(value)) check(value as Record<string, unknown>, key + ".");
+            else assert(used.has(key) || [...prefixes].some(prefix => key.startsWith(prefix)), "Unused translation: " + key);
+        }
+    }
+    check(JSON.parse(catalog), "");
 }
 
 export function checkDesignTokens() {

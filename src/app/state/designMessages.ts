@@ -21,11 +21,12 @@ function geoProperty(path: Address) {
 
 type ProblemContext = "location" | "property" | "message";
 
-export function designProblemText({ location, message }: DesignProblem, d: Design, context: ProblemContext = "location") {
+export function designProblemText({ location, message: detail }: DesignProblem, d: Design, context: ProblemContext = "location") {
+    const message = i18n.render(detail);
     if (!location || context === "message") return message;
     const { kind, path } = location;
     const key = path[0];
-    if (kind === "project") return key === "grid" ? gridStep.label + " " + message : message;
+    if (kind === "project") return key === "grid" ? i18n.t(gridStep.label) + " " + message : message;
     const { id } = location;
     let label: string | undefined, property: string | undefined;
     if (kind === "geo") {
@@ -34,12 +35,13 @@ export function designProblemText({ location, message }: DesignProblem, d: Desig
         let curve = path;
         if (path.at(-2) === "h" || path.at(-2) === "slope" || path.at(-2) === "interpolate") curve = path.slice(0, -2);
         else if (path.at(-1) === "ref" || path.at(-1) === "offset" || path.at(-1) === "point") curve = path.slice(0, -1);
-        property = (n && geoParameterName(d, n, path)) ?? curveParameterName(curve) ?? geoProperty(path);
+        const parameter = (n && geoParameterName(d, n, path)) ?? curveParameterName(curve);
+        property = parameter ? i18n.render(parameter) : geoProperty(path);
     }
     else if (kind === "mark") {
         const mark = d.marks.find(m => m.id === id);
         label = mark?.label;
-        if (mark?.kind === "scale" && key === markParameters.scale.key[0]) property = markParameters.scale.label;
+        if (mark?.kind === "scale" && key === markParameters.scale.key[0]) property = i18n.t(markParameters.scale.label);
         else if (key === "showValue") property = i18n.t("common.fieldValue");
         else if (key === "follow") property = i18n.t("marks.follow");
     }
@@ -54,7 +56,7 @@ export function designProblemText({ location, message }: DesignProblem, d: Desig
     if (!property && key === "label") property = i18n.t("common.name");
     if (!property && key === "showLabel") property = i18n.t("common.showName");
     if (!property && key === "labelOffset") property = i18n.t("common.namePosition");
-    const prefix = context === "location" ? quotedLocation(label ?? id, property) : property;
+    const prefix = context === "location" ? i18n.render(quotedLocation(label ?? id, property)) : property;
     return prefix ? prefix + " " + message : message;
 }
 

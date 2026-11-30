@@ -174,11 +174,11 @@ export function withCurvePart(path: SelectionPath, curve: Curve, control: GeoCon
 
 export function placementRedrawLabel(slot: CurveSlot) {
     switch (slot.holder?.kind) {
-        case "outline": return "轮廓";
-        case "shore": return "海岸线";
-        case "ridge": return "山脊线";
-        case "valley": return "山谷线";
-        case "line": return "坡线";
-        default: return "曲线";
+        case "outline": return "common.outline";
+        case "shore": return "drawing.shore";
+        case "ridge": return "drawing.ridgeLine";
+        case "valley": return "drawing.valleyLine";
+        case "line": return "drawing.slopeLine";
+        default: return "common.curve";
     }
 }

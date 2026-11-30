@@ -14,7 +14,6 @@ export function createI18n(language: Locale = defaultLocale) {
         fallbackLng: defaultLocale,
         supportedLngs: [...locales],
         initAsync: false,
-        returnEmptyString: false,
         interpolation: { escapeValue: false }
     });
     return instance;

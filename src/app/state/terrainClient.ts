@@ -1,3 +1,4 @@
+import * as i18n from "../i18n.svelte.ts";
 import { type Command, type KnownRegions, type Missing, type ProjectData, type Reply, type Request, type ViewData, replyError } from "../../compute/messages.ts";
 import { type Design, type Point, type ResolvedDesign } from "../../core/design/v5.ts";
 import { copyAt, type Address } from "../../core/design/address.ts";
@@ -153,7 +154,8 @@ export class TerrainClient {
     }
 
     async export(source: number, design: Design, image?: ImageExport) {
-        const reply = await this.request(image ? { kind: "image", source, design, image } : { kind: "export", source, design });
+        const locale = i18n.getLocale();
+        const reply = await this.request(image ? { kind: "image", source, design, image, locale } : { kind: "export", source, design, locale });
         if (reply?.kind !== "export") throw Error("Missing export response");
         return reply.bytes;
     }

@@ -1,30 +1,31 @@
-
+import { type TranslationKey } from "../../i18n/i18n.ts";
+import { message, type Message, type MessagePart } from "../message.ts";
 import { jsonPath, type Address } from "./address.ts";
 
 const collections = { geo: "geoNodes", input: "inputs", field: "fields", geometry: "geometry", mark: "marks", section: "sections" } as const;
 export type Location = { kind: keyof typeof collections; id: string; index?: number; path: Address } | { kind: "project"; path: Address };
-export type DesignProblem = { message: string; location?: Location };
+export type DesignProblem = { message: Message; location?: Location };
 
-export function quotedLocation(name: string, property?: string) {
-    return "“" + name + (property ? "." + property : "") + "”";
+export function quotedLocation(name: MessagePart, property?: MessagePart) {
+    return property ? message("common.quotedProperty", { name, property }) : message("common.quotedName", { name });
 }
 
-export function problemText({ message, location }: DesignProblem) {
-    if (!location) return message;
+export function problemPath(location?: Location) {
+    if (!location) return "";
     const root = location.kind === "project" ? [] : [collections[location.kind], location.index ?? location.id];
-    const path = jsonPath([...root, ...location.path]);
-    return path ? path + " " + message : message;
+    return jsonPath([...root, ...location.path]);
 }
 
 export class DesignError extends Error {
     readonly problems: DesignProblem[];
 
     constructor(problems: DesignProblem[]) {
-        super(problems.map(problemText).join("\n"));
+        super(problems.map(({ location, message }) => [problemPath(location), message.key].filter(Boolean).join(" ")).join("\n"));
+        this.name = "DesignError";
         this.problems = problems;
     }
 }
 
-export function check(ok: unknown, message: string, location?: Location): asserts ok {
-    if (!ok) throw new DesignError([{ message, location }]);
+export function check(ok: unknown, detail: Message | TranslationKey, location?: Location): asserts ok {
+    if (!ok) throw new DesignError([{ message: typeof detail === "string" ? message(detail) : detail, location }]);
 }

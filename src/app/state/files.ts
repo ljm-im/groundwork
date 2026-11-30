@@ -3,7 +3,7 @@ import { declarationName } from "./declarations.ts";
 import { flushSync } from "svelte";
 import { History } from "../../core/edit/history.ts";
 import { serializeDesign } from "../../core/design/model.ts";
-import { newDesign } from "../../core/design/newDesign.ts";
+import { createDesign } from "./defaultNames.ts";
 import { type ImageExport } from "../../core/export/images.ts";
 import { type Design, errorText } from "../types.ts";
 import { FileWrites, type WriteHandle, writeFile } from "./fileWrites.ts";
@@ -163,7 +163,7 @@ export class DesignFiles {
         return e.working(label, async () => {
             if (action === "new") {
                 const box = e.map?.canvas?.getBoundingClientRect();
-                await this.install(newDesign(box && [box.width * .1, box.height * .9]), i18n.t("common.unnamed"), { unbound: true });
+                await this.install(createDesign(box && [box.width * .1, box.height * .9]), i18n.t("common.unnamed"), { unbound: true });
                 e.message(i18n.t("files.created"));
             }
             else {

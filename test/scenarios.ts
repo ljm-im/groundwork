@@ -1,3 +1,4 @@
+import { newGeometryName } from "../src/app/state/defaultNames.ts";
 import assert from "node:assert/strict";
 import { type ClosedCurve, type Construction, type Curve, type Design, type Expression, type GeoFunction, type GeoNode,
     type Held, type Mark, type NodeQuantity, type NodeRecords, type Point, type PointHolder, type ProfileCurve, type ProfileNode,
@@ -58,7 +59,7 @@ export function fixtureCurve(d: Design, value: CurveTemplate<Curve>, quantities:
         return shape;
     });
     if (quantities.length) writeCurveProfile(values, profile, quantities.filter(q => profile.nodes.some(n => n[q] !== undefined)));
-    return { ...holder, ...values, curve: addGeometry(d, { curve: { closed: profile.closed, nodes } }) };
+    return { ...holder, ...values, curve: addGeometry(d, { curve: { closed: profile.closed, nodes } }, newGeometryName) };
 }
 
 export function fixtureConstruction(d: Design, c: FixtureConstruction): Construction {
@@ -67,7 +68,7 @@ export function fixtureConstruction(d: Design, c: FixtureConstruction): Construc
 
 export function fixtureFunction(d: Design, value: FixtureFunction): GeoFunction {
     const f = structuredClone(value);
-    const point = (at: FixturePosition) => Array.isArray(at) ? holdPoint(d, at) : at;
+    const point = (at: FixturePosition) => Array.isArray(at) ? holdPoint(d, at, newGeometryName) : at;
     if (f.type === "coast")
         return { ...f, shore: fixtureCurve(d, f.shore), harbor: { ...f.harbor, center: point(f.harbor.center) } };
     if (f.type === "slope")
@@ -92,13 +93,13 @@ export function addLayer(d: Design, ...args: Parameters<typeof layer>): GeoNode 
 }
 
 export function fixtureSection(d: Design, section: Omit<Section<"resolved">, "points"> & { points: [Point, Point] }): Section {
-    return { ...section, points: [holdPoint(d, section.points[0]), holdPoint(d, section.points[1])] };
+    return { ...section, points: [holdPoint(d, section.points[0], newGeometryName), holdPoint(d, section.points[1], newGeometryName)] };
 }
 
 type FixtureMark = (Omit<TextMark, "point" | "screen"> | Omit<ScaleMark, "point" | "screen">) & { point: Point; screen?: Point };
 export function fixtureMark(d: Design, mark: FixtureMark): Mark {
     return { ...mark, screen: mark.screen ?? (mark.follow === "screen" ? mark.point : [0, 0]),
-        point: holdPoint(d, mark.follow === "map" ? mark.point : [0, 0]) };
+        point: holdPoint(d, mark.follow === "map" ? mark.point : [0, 0], newGeometryName) };
 }
 
 export function overlappingLandforms(): Design {

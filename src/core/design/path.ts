@@ -1,3 +1,4 @@
+import { MessageError } from "../message.ts";
 import { type Curve, type Point } from "./v5.ts";
 import { distance, mixPoint, projection } from "../math/geometry.ts";
 
@@ -10,7 +11,7 @@ export const degreesFromBulge = (bulge: number) => Math.atan(bulge) * (720 / Mat
 
 export function bulgeFromDegrees(angle: number) {
     if (!Number.isFinite(angle) || angle === 0 || Math.abs(angle) >= 360)
-        throw Error("请输入大于 −360°、小于 360° 且非零的数字");
+        throw new MessageError("errors.angleRange");
     return Math.tan(angle * (Math.PI / 720)) || Math.sign(angle) * Number.MIN_VALUE;
 }
 

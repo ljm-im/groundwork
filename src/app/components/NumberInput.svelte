@@ -178,12 +178,12 @@
         const excluded = self ? editor.numberEdits.affected([self]) : undefined;
         const allowed = (key: string) => !excluded?.has(key);
         const leaves = [...slots.values()].filter(s => allowed(s.key) && (kind === "field" || !s.field || typeof editor.numberEdits.get(s.key) === "number"));
-        if (parent) return [{ title: leaves.find(s => s.owner + ":" + s.id === parent)?.name ?? i18n.t("common.properties"),
+        if (parent) return [{ title: i18n.render(leaves.find(s => s.owner + ":" + s.id === parent)?.name ?? i18n.t("common.properties")),
             items: leaves.filter(s => s.owner + ":" + s.id === parent).map((s): Option => {
                 const declaration = s.location.kind === "geo" ? fieldSettings(base.fields, base.geoNodes[s.location.index!].field) : undefined;
                 const reading = s.output && s.spec ? displayValue(editor.numberEdits.get(s.key) as number,
                     parameterStep(s.spec, declaration), parameterUnit(s.spec, declaration?.unit)) : undefined;
-                return { key: s.key, name: s.label, icon: s.output ? "outputValue" : "property", reading };
+                return { key: s.key, name: i18n.render(s.label), icon: s.output ? "outputValue" : "property", reading };
             }).filter(filter) }];
         const items: Option[] = inputIds(base.inputs).flatMap(id => {
             const key = "input:" + id;
@@ -199,7 +199,7 @@
         for (const [owner, title, icon] of [["geo", i18n.t("common.terrainElement"), "terrain"], ["mark", i18n.t("common.mark"), "marks"]] as const) {
             const items = new SvelteMap<string, Option>();
             for (const s of leaves) if (s.owner === owner && !items.has(s.id))
-                items.set(s.id, { key: owner + ":" + s.id, name: s.name, icon, branch: true });
+                items.set(s.id, { key: owner + ":" + s.id, name: i18n.render(s.name), icon, branch: true });
             result.push({ title, items: [...items.values()].filter(filter) });
         }
         return result.filter(group => group.items.length);

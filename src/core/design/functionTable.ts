@@ -1,3 +1,4 @@
+import { type TranslationKey } from "../../i18n/i18n.ts";
 import { type Address, readAt, writeAt } from "./address.ts";
 import { fieldPrecision, heightId, seedId, type FieldSettings } from "./defaults.ts";
 import { type Expression, type GeoFunction } from "./v5.ts";
@@ -8,7 +9,7 @@ type Constraint = "positive" | "nonnegative" | "positive-integer" | "nonnegative
 type ParameterStep = number | "field";
 interface ParameterBase {
     key: Address;
-    label: string;
+    label: TranslationKey;
     unit: Unit;
     step: ParameterStep;
     advanced: boolean;
@@ -24,9 +25,9 @@ export interface NumericParameter extends ParameterBase {
 type GeometryDefault = "boundary" | "center" | "draw-line" | "draw-point" | "empty";
 interface GeometryParameter extends ParameterBase { type: "geometry"; default: GeometryDefault }
 type ParameterSpec = NumericParameter | GeometryParameter;
-interface Toggle { key: Address; label: string; default: boolean }
+interface Toggle { key: Address; label: TranslationKey; default: boolean }
 interface FunctionSpec {
-    name: string;
+    name: TranslationKey;
     initial: boolean;
     writes: "any" | "height";
     reading: "none" | "point" | "neighborhood";
@@ -36,96 +37,96 @@ interface FunctionSpec {
 }
 
 const asKey = (key: string): Address => key.split(".").map(part => /^\d+$/.test(part) ? Number(part) : part);
-function number<S extends ParameterStep, D extends NumericParameter["default"]>(key: string, label: string, unit: Unit, step: S, value: D,
+function number<S extends ParameterStep, D extends NumericParameter["default"]>(key: string, label: TranslationKey, unit: Unit, step: S, value: D,
     options: Partial<Pick<NumericParameter, "type" | "constraint" | "advanced" | "variant" | "create" | "profile">> = {}): NumericParameter & { step: S; default: D } {
     return { key: asKey(key), label, unit, step, default: value, type: "number", advanced: false, ...options };
 }
-function geometry(key: string, label: string, value: GeometryDefault, variant?: GeometryParameter["variant"]): GeometryParameter {
+function geometry(key: string, label: TranslationKey, value: GeometryDefault, variant?: GeometryParameter["variant"]): GeometryParameter {
     return { key: asKey(key), label, unit: "", step: .1, default: value, type: "geometry", advanced: false, variant };
 }
-const seed = number("seed", "种子", "", 1, 0, { type: "seed", create: "{input:" + seedId + "}" });
-const floor = number("floor", "作用下限", "m", 1, -1000);
-const sea = number("seaLevel", "海平面", "m", .1, 0);
-const feather = number("feather", "羽化宽度", "m", .1, 0, { constraint: "nonnegative" });
+const seed = number("seed", "builtin.input.seed", "", 1, 0, { type: "seed", create: "{input:" + seedId + "}" });
+const floor = number("floor", "parameters.floor", "m", 1, -1000);
+const sea = number("seaLevel", "parameters.seaLevel", "m", .1, 0);
+const feather = number("feather", "parameters.feather", "m", .1, 0, { constraint: "nonnegative" });
 const advanced = { advanced: true, constraint: "nonnegative" } as const;
 export const slopeEndpointValues = [0, 2] as const;
 export const defaultNodeSlope = .75;
-export const smoothIncrement: Toggle = { key: ["ease"], label: "平滑增量过渡", default: false };
-const mountainLineParameters = (group: "ridges" | "valleys", label: string) => [
+export const smoothIncrement: Toggle = { key: ["ease"], label: "parameters.smoothIncrement", default: false };
+const mountainLineParameters = (group: "ridges" | "valleys", label: TranslationKey, line: TranslationKey) => [
     geometry(group, label, "empty"),
-    geometry(group + ".*.curve", label + "线", "draw-line"),
-    number(group + ".*.curve.nodes.*.h", "高度", "field", "field", 0, { profile: true }),
-    number(group + ".*.curve.nodes.*.slope", "坡度", "m/m", .01, defaultNodeSlope, { profile: true, constraint: "positive" })
+    geometry(group + ".*.curve", line, "draw-line"),
+    number(group + ".*.curve.nodes.*.h", "parameters.height", "field", "field", 0, { profile: true }),
+    number(group + ".*.curve.nodes.*.slope", "common.slope", "m/m", .01, defaultNodeSlope, { profile: true, constraint: "positive" })
 ];
 export const functionTable: Record<GeoFunction["type"], FunctionSpec> = {
-    ground: { name: "定值", initial: true, writes: "any", reading: "none", parameters: [
-        number("value", "数值", "field", "field", 0)
+    ground: { name: "functions.ground", initial: true, writes: "any", reading: "none", parameters: [
+        number("value", "common.numericValue", "field", "field", 0)
     ] },
-    coast: { name: "海岸", initial: false, writes: "height", reading: "point", readArea: "canvas", parameters: [
-        geometry("shore", "海岸线", "boundary"),
-        number("roughness", "海岸粗糙度", "m", .1, 6, { type: "field" }),
-        geometry("harbor.center", "港湾圆心", "center"),
-        number("harbor.radius", "港湾半径", "m", 1, 0, { constraint: "nonnegative" }),
-        number("harbor.span", "过渡宽度", "m", 1, 3, { constraint: "positive" }), seed
+    coast: { name: "functions.coast", initial: false, writes: "height", reading: "point", readArea: "canvas", parameters: [
+        geometry("shore", "drawing.shore", "boundary"),
+        number("roughness", "parameters.roughness", "m", .1, 6, { type: "field" }),
+        geometry("harbor.center", "drawing.harborCenter", "center"),
+        number("harbor.radius", "parameters.harborRadius", "m", 1, 0, { constraint: "nonnegative" }),
+        number("harbor.span", "parameters.transitionWidth", "m", 1, 3, { constraint: "positive" }), seed
     ] },
-    mountain: { name: "山脉", initial: false, writes: "height", reading: "point", parameters: [
-        floor, seed, ...mountainLineParameters("ridges", "山脊"), ...mountainLineParameters("valleys", "山谷"),
-        geometry("peaks", "山峰", "empty"),
-        number("crestRound", "圆角半径", "m", .1, 4, advanced),
-        number("footRound", "边缘过渡高度", "m", .1, 5, advanced),
-        number("blend", "融合高度", "m", .1, 5, advanced),
-        geometry("peaks.*.at", "位置", "draw-point"),
-        number("peaks.*.height", "高度", "field", "field", 0),
-        number("peaks.*.radius", "半径", "m", .1, 5, { constraint: "positive" }),
-        number("peaks.*.noise", "半径起伏", "m", .1, 0),
-        number("peaks.*.scale", "噪声尺度", "m", 1, 12, { constraint: "positive" })
+    mountain: { name: "functions.mountain", initial: false, writes: "height", reading: "point", parameters: [
+        floor, seed, ...mountainLineParameters("ridges", "drawing.ridge", "drawing.ridgeLine"), ...mountainLineParameters("valleys", "drawing.valley", "drawing.valleyLine"),
+        geometry("peaks", "drawing.peak", "empty"),
+        number("crestRound", "parameters.crestRound", "m", .1, 4, advanced),
+        number("footRound", "parameters.footRound", "m", .1, 5, advanced),
+        number("blend", "parameters.blendHeight", "m", .1, 5, advanced),
+        geometry("peaks.*.at", "common.position", "draw-point"),
+        number("peaks.*.height", "parameters.height", "field", "field", 0),
+        number("peaks.*.radius", "parameters.radius", "m", .1, 5, { constraint: "positive" }),
+        number("peaks.*.noise", "parameters.radiusNoise", "m", .1, 0),
+        number("peaks.*.scale", "parameters.noiseScale", "m", 1, 12, { constraint: "positive" })
     ] },
-    cliff: { name: "海崖", initial: false, writes: "height", reading: "neighborhood", readArea: "canvas", parameters: [
-        number("factor", "悬崖系数", "m/m", .05, .6, { type: "field" }), sea, seed
+    cliff: { name: "functions.cliff", initial: false, writes: "height", reading: "neighborhood", readArea: "canvas", parameters: [
+        number("factor", "parameters.cliffFactor", "m/m", .05, .6, { type: "field" }), sea, seed
     ] },
-    erosion: { name: "侵蚀", initial: false, writes: "height", reading: "neighborhood", parameters: [
-        number("strength", "侵蚀强度", "", .1, 1, { type: "field" }), floor,
-        number("radius", "作用半径", "m", .5, 2, { constraint: "positive" }), seed,
-        number("droplets", "水滴数", "", 1000, 40000, { ...advanced, constraint: "nonnegative-integer" }),
-        number("inertia", "惯性", "", .01, .06, advanced),
-        number("capacity", "携沙能力", "", .1, 5, advanced),
-        number("minCapacity", "最小携沙量", "", .001, .002, advanced),
-        number("deposition", "沉积率", "", .01, .25, advanced),
-        number("erosion", "侵蚀率", "", .01, .35, advanced),
-        number("evaporation", "蒸发率", "", .01, .02, advanced),
-        number("gravity", "重力", "", .1, 6, advanced),
-        number("lifetime", "流动距离", "m", 1, 50, { ...advanced, constraint: "positive" }),
-        number("spacing", "计算间距", "m", .1, id => "{geo:" + id + ".radius} / 2", { ...advanced, constraint: "positive" })
+    erosion: { name: "functions.erosion", initial: false, writes: "height", reading: "neighborhood", parameters: [
+        number("strength", "parameters.erosionStrength", "", .1, 1, { type: "field" }), floor,
+        number("radius", "parameters.erosionRadius", "m", .5, 2, { constraint: "positive" }), seed,
+        number("droplets", "parameters.droplets", "", 1000, 40000, { ...advanced, constraint: "nonnegative-integer" }),
+        number("inertia", "parameters.inertia", "", .01, .06, advanced),
+        number("capacity", "parameters.capacity", "", .1, 5, advanced),
+        number("minCapacity", "parameters.minCapacity", "", .001, .002, advanced),
+        number("deposition", "parameters.deposition", "", .01, .25, advanced),
+        number("erosion", "parameters.erosion", "", .01, .35, advanced),
+        number("evaporation", "parameters.evaporation", "", .01, .02, advanced),
+        number("gravity", "parameters.gravity", "", .1, 6, advanced),
+        number("lifetime", "parameters.lifetime", "m", 1, 50, { ...advanced, constraint: "positive" }),
+        number("spacing", "parameters.spacing", "m", .1, id => "{geo:" + id + ".radius} / 2", { ...advanced, constraint: "positive" })
     ] },
-    islets: { name: "礁石", initial: false, writes: "height", reading: "neighborhood", readArea: "canvas", parameters: [
-        number("density", "礁石密度", "", .05, .5, { type: "field" }),
-        number("reach", "离岸距离", "m", 1, 12, { constraint: "nonnegative" }),
-        number("threshold", "密度阈值", "", .01, .45), sea, seed
+    islets: { name: "functions.islets", initial: false, writes: "height", reading: "neighborhood", readArea: "canvas", parameters: [
+        number("density", "parameters.isletDensity", "", .05, .5, { type: "field" }),
+        number("reach", "parameters.reach", "m", 1, 12, { constraint: "nonnegative" }),
+        number("threshold", "parameters.isletThreshold", "", .01, .45), sea, seed
     ] },
-    flat: { name: "升降", initial: false, writes: "any", reading: "point", parameters: [
-        number("amount", "增量", "field", "field", 1, { type: "field" }), feather
+    flat: { name: "functions.flat", initial: false, writes: "any", reading: "point", parameters: [
+        number("amount", "common.increment", "field", "field", 1, { type: "field" }), feather
     ] },
-    slope: { name: "坡面", initial: false, writes: "any", reading: "point", parameters: [
-        geometry("lines", "坡线", "empty", "path"),
-        geometry("lines.*.curve", "坡线", "draw-line", "path"),
-        number("lines.*.curve.nodes.*.h", "增量", "field", "field", slopeEndpointValues[0], { variant: "path", profile: true }),
-        geometry("center", "圆心", "center", "radial"),
-        number("radius", "半径", "m", .1, 5, { variant: "radial" }),
-        number("value", "增量", "field", "field", 2, { variant: "radial" }),
-        number("rate", "径向变化率", "field/m", "field", -.2, { variant: "radial" })
+    slope: { name: "functions.slope", initial: false, writes: "any", reading: "point", parameters: [
+        geometry("lines", "drawing.slopeLine", "empty", "path"),
+        geometry("lines.*.curve", "drawing.slopeLine", "draw-line", "path"),
+        number("lines.*.curve.nodes.*.h", "common.increment", "field", "field", slopeEndpointValues[0], { variant: "path", profile: true }),
+        geometry("center", "drawing.center", "center", "radial"),
+        number("radius", "parameters.radius", "m", .1, 5, { variant: "radial" }),
+        number("value", "common.increment", "field", "field", 2, { variant: "radial" }),
+        number("rate", "parameters.radialRate", "field/m", "field", -.2, { variant: "radial" })
     ] },
-    noise: { name: "噪声", initial: false, writes: "any", reading: "point", parameters: [
-        number("amplitude", "振幅", "field", "field", 1, { type: "field" }),
-        number("scale", "噪声尺度", "m", 1, 24, { constraint: "positive" }),
-        number("octaves", "倍频数", "", 1, 5, { constraint: "positive-integer" }), feather, seed,
-        number("warp", "取样扭曲", "m", .1, 0, advanced),
-        number("warpScale", "扭曲尺度", "m", 1, 60, { advanced: true, constraint: "positive" }),
-        number("carve", "沟谷深度", "%", 1, 0, { advanced: true, constraint: "percentage" })
+    noise: { name: "functions.noise", initial: false, writes: "any", reading: "point", parameters: [
+        number("amplitude", "parameters.amplitude", "field", "field", 1, { type: "field" }),
+        number("scale", "parameters.noiseScale", "m", 1, 24, { constraint: "positive" }),
+        number("octaves", "parameters.octaves", "", 1, 5, { constraint: "positive-integer" }), feather, seed,
+        number("warp", "parameters.warp", "m", .1, 0, advanced),
+        number("warpScale", "parameters.warpScale", "m", 1, 60, { advanced: true, constraint: "positive" }),
+        number("carve", "parameters.carve", "%", 1, 0, { advanced: true, constraint: "percentage" })
     ] },
-    blend: { name: "过渡", initial: false, writes: "any", reading: "neighborhood", construction: "strip", parameters: [] },
-    split: { name: "断开", initial: false, writes: "any", reading: "neighborhood", construction: "strip", parameters: [] },
-    batter: { name: "放坡", initial: false, writes: "height", reading: "neighborhood", construction: "strip", parameters: [
-        number("grade", "放坡坡度", "m/m", .01, .5, { constraint: "positive" })
+    blend: { name: "functions.blend", initial: false, writes: "any", reading: "neighborhood", construction: "strip", parameters: [] },
+    split: { name: "functions.split", initial: false, writes: "any", reading: "neighborhood", construction: "strip", parameters: [] },
+    batter: { name: "functions.batter", initial: false, writes: "height", reading: "neighborhood", construction: "strip", parameters: [
+        number("grade", "parameters.batterGrade", "m/m", .01, .5, { constraint: "positive" })
     ] }
 };
 
@@ -134,13 +135,13 @@ export function isBuiltinFunction(id: string) {
 }
 
 export const markParameters = {
-    scale: number("length", "长度", "m", 1, 10, { constraint: "positive" })
+    scale: number("length", "parameters.length", "m", 1, 10, { constraint: "positive" })
 };
-export const gridStep = number("grid.step", "采样间距", "m", .25, 1, { constraint: "positive" });
+export const gridStep = number("grid.step", "parameters.sampleSpacing", "m", .25, 1, { constraint: "positive" });
 export const displaySteps = { gridUnits: 1, gridPixels: 1, coordinates: .1, coordinateUnit: "m", section: .01, length: .1 };
 
-const sharedStripWidths = [number("widths.0", "第一侧宽度", "m", .1, 1), number("widths.1", "第二侧宽度", "m", .1, 1)];
-const singleStripWidths = [number("widths.0", "向内", "m", .1, 0), number("widths.1", "向外", "m", .1, 6)];
+const sharedStripWidths = [number("widths.0", "parameters.firstWidth", "m", .1, 1), number("widths.1", "parameters.secondWidth", "m", .1, 1)];
+const singleStripWidths = [number("widths.0", "parameters.inward", "m", .1, 0), number("widths.1", "parameters.outward", "m", .1, 6)];
 export const stripWidths = (shared: boolean) => shared ? sharedStripWidths : singleStripWidths;
 
 export function matchesKey(template: Address, path: Address) {

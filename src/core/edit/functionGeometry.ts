@@ -1,3 +1,4 @@
+import { MessageError } from "../message.ts";
 import { mixPoint } from "../math/geometry.ts";
 import { type RegionShape, type Segment } from "../design/regions.ts";
 import { type Construction, type ClosedCurve, type Point } from "../design/v5.ts";
@@ -46,7 +47,7 @@ export function functionGeometry(c: Construction<number, "resolved">, shape: Reg
     const outline = shape.boundary();
     const rings = c.type === "outline" ? outline.map(path => path.map(e => e.a)) : closedContours(outline.flat(), step * 1e-6);
     const largest = rings.flatMap((ring, i) => ring.length < 3 ? [] : [{ ring, i, ...measure(ring) }]).sort((a, b) => b.area - a.area)[0];
-    if (!largest?.area) throw Error("地件的区域没有面积");
+    if (!largest?.area) throw new MessageError("errors.emptyRegion");
     const { center } = largest;
     return { center,
         shore(): ClosedCurve {

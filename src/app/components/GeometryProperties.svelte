@@ -5,8 +5,8 @@
                 d.geometry[id].label = label;
             })}
             redraw={() => pointTarget || "point" in item ? editor.movePointOnMap(pointTarget ?? id) : editor.redrawGeometry(id)}
-            redrawLabel={pointSlot ? i18n.t("common.selectOrMove", { name: pointSlot.label.split(".").at(-1) }) : "point" in item ? i18n.t("geometry.movePoint") :
-                slot ? i18n.t("common.selectOrRedraw", { name: placementRedrawLabel(slot) }) : undefined}
+            redrawLabel={pointSlot ? i18n.t("common.selectOrMove", { name: i18n.render(pointSlot.label).split(".").at(-1) }) : "point" in item ? i18n.t("geometry.movePoint") :
+                slot ? i18n.t("common.selectOrRedraw", { name: i18n.t(placementRedrawLabel(slot)) }) : undefined}
             redrawing={pointTarget || "point" in item ? editor.pointToolActive(pointTarget ?? id) : editor.curveToolActive(slot?.key ?? curveKey(id))}
             copy={() => editor.duplicateGeometry(id)} remove={() => editor.removeElement({ kind: "geometry", id })} />
     {/snippet}
@@ -63,7 +63,7 @@
         const placed = editor.project.resolved.geoNodes.find(n => n.id === node?.id);
         const curve = placed && geometryPath(placed, path);
         if (node && curve)
-            return { node, curve, holder: { ...holder, group: holder.group }, name: memberLabel(holder.group) + " " + (holder.index + 1) };
+            return { node, curve, holder: { ...holder, group: holder.group }, name: i18n.t("common.indexedName", { name: i18n.render(memberLabel(holder.group)), index: holder.index + 1 }) };
     });
     let nodeId = $state<string>(), segmentId = $state<string>();
     function control(curve: Curve, role: "vertex" | "segment", remembered?: string): GeoControl {

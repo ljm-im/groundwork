@@ -1,3 +1,4 @@
+import { newGeometryName } from "../../src/app/state/defaultNames.ts";
 import assert from "node:assert/strict";
 import { arcGeometry, degreesFromBulge, pathBezier, pathHandle, segmentType, splitBezier } from "../../src/core/design/path.ts";
 import { geometryPath } from "../../src/core/edit/geoControls.ts";
@@ -20,15 +21,15 @@ function scene() {
     const design = syntheticDesign(), region = rect(-45, -18, -10, 12), hole = rect(-36, -8, -25, 4).outlines[0];
     for (const node of hole.curve.nodes) node.id = "hole-" + node.id;
     region.outlines.push(hole);
-    const mountain = defaultFunction(design, "mountain");
+    const mountain = defaultFunction(design, "mountain", newGeometryName);
     assert(mountain.type === "mountain");
     const ridge: Point[] = [[-43, 27], [-32, 31], [-18, 28], [-4, 32], [10, 25]];
     mountain.ridges.push(fixtureCurve(design, { curve: withNodeSlope(openCurve(ridge.map((p, i) => ({ p, h: 5 + i })), "auto"), 1) }, ["h", "slope"]));
-    mountain.peaks.push({ at: holdPoint(design, [11, 37]), height: 9, radius: 8, noise: 0, scale: 1 });
+    mountain.peaks.push({ at: holdPoint(design, [11, 37], newGeometryName), height: 9, radius: 8, noise: 0, scale: 1 });
     const shore = rect(28, 19, 51, 38).outlines[0].curve;
     for (const node of shore.nodes) node.id = "shore-" + node.id;
     shore.nodes[0].bulge = .35;
-    const coast = defaultFunction(design, "coast", { shore, center: [42, 34] });
+    const coast = defaultFunction(design, "coast", newGeometryName, { shore, center: [42, 34] });
     const slope = openCurve([{ p: [20, -22], h: 0 }, { p: [31, -16], h: 3 }, { p: [45, -14], h: 7 }]);
     design.geoNodes = [
         addLayer(design, "G", rect(-57, -45, 57, 45), { type: "ground", value: 4 }),

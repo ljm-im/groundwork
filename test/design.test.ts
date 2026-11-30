@@ -1,3 +1,6 @@
+import { message } from "../src/core/message.ts";
+import { hasMessage } from "./localization.ts";
+import { newGeometryName } from "../src/app/state/defaultNames.ts";
 import { placedPoint } from "../src/core/design/curveReferences.ts";
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -5,7 +8,7 @@ import { undeclaredDesignField } from "../configs/fixtureSchema.ts";
 import { designFixtures, fixtureOptions } from "../configs/read-fixture.ts";
 import { parseDesign, serializeDesign } from "../src/core/design/model.ts";
 import { type Design } from "../src/core/design/v5.ts";
-import { newDesign } from "../src/core/design/newDesign.ts";
+import { createDesign } from "../src/app/state/defaultNames.ts";
 import { fieldPrecision, fieldSettings } from "../src/core/design/defaults.ts";
 import { isBuiltinFunction } from "../src/core/design/functionTable.ts";
 import { resolveDesign } from "../src/core/design/parameters.ts";
@@ -18,8 +21,8 @@ import { fixtureMark, fixtureSection, syntheticDesign, rect, addLayer, polygon, 
 test("Version five opens atomically and older formats have a common version error", () => {
     const d = syntheticDesign(), bytes = serializeDesign(d);
     assert.deepEqual(parseDesign(bytes), d);
-    for (const version of [1, 2, 3, 4]) assert.throws(() => parseDesign({ version }), { message: "不支持的版本" });
-    assert.throws(() => parseDesign({ version: 6 }), { message: "不支持的版本" });
+    for (const version of [1, 2, 3, 4]) assert.throws(() => parseDesign({ version }), hasMessage("errors.unsupportedVersion"));
+    assert.throws(() => parseDesign({ version: 6 }), hasMessage("errors.unsupportedVersion"));
     assert.throws(() => parseDesign({ ...d, grid: null }), /grid.step/);
 });
 
@@ -35,24 +38,24 @@ test("Geo references report their location and reject invalid field writers", ()
     assert(p.type === "outline");
     d.geoNodes.push(n);
     n.field = "missing";
-    assert.throws(() => parseDesign(d), /geoNodes\[2\].*field.*找不到/);
+    assert.throws(() => parseDesign(d), /geoNodes\[2\].*field.*errors.missingField/);
     n.field = "f"; d.fields.f = { label: "F" };
     n.function = { type: "mountain", valleys: [], ridges: [], peaks: [] };
     assert.throws(() => parseDesign(d), /geoNodes\[2\].*field/);
     n.function = { type: "flat", feather: 0, amount: "{input:absent}" };
-    assert.throws(() => parseDesign(d), /amount.*找不到数值变量/);
+    assert.throws(() => parseDesign(d), /amount.*errors.missingInput/);
     n.function = { type: "flat", amount: 1 }; n.construction = { type: "strip", of: ["N"], widths: [1, 1] };
-    assert.throws(() => parseDesign(d), /of.*找不到下方/);
+    assert.throws(() => parseDesign(d), /of.*errors.missingBelow/);
     n.construction = p;
     literalCurve(d, p.outlines[0]).nodes.push(structuredClone(literalCurve(d, p.outlines[0]).nodes[0]));
-    assert.throws(() => parseDesign(d), /nodes\[4\].id 重复/);
+    assert.throws(() => parseDesign(d), /nodes\[4\].id errors.duplicate/);
     literalCurve(d, p.outlines[0]).nodes.pop(); n.id = d.geoNodes[0].id;
     assert.throws(() => parseDesign(d), /geoNodes\[2\].id/);
 });
 
 test("Peak height has its own numeric address and its position is a coordinate", () => {
     const d: Design = syntheticDesign(), n = d.geoNodes[1], at = [-18, -10] satisfies [number, number];
-    n.function = { type: "mountain", valleys: [], ridges: [], peaks: [{ at: holdPoint(d, at), height: "{input:A} + 10", radius: 3, scale: 1, noise: 0 }] };
+    n.function = { type: "mountain", valleys: [], ridges: [], peaks: [{ at: holdPoint(d, at, newGeometryName), height: "{input:A} + 10", radius: 3, scale: 1, noise: 0 }] };
     d.inputs.B = { label: "B", value: "{geo:T.peaks.0.height}", range: [0, 30, 1] };
     const parsed = parseDesign(serializeDesign(d)), resolved = resolveDesign(parsed);
     const mountain = resolved.geoNodes[1].function;
@@ -62,10 +65,10 @@ test("Peak height has its own numeric address and its position is a coordinate",
     assert.equal(resolved.inputs.B.value, 17);
 
     d.inputs.B.value = "{geo:T.peaks.0.at.h}";
-    assert.throws(() => parseDesign(d), /peaks\.0\.at\.h/);
+    assert.throws(() => parseDesign(d), hasMessage("errors.missingNumericProperty", { id: "T.peaks.0.at.h" }));
     d.inputs.B.value = "{geo:T.peaks.0.height}";
     Object.assign(n.function.peaks[0], { at: { p: at, h: 17 } });
-    assert.throws(() => parseDesign(d), /function\.peaks\[0\]\.at\.point 无效/);
+    assert.throws(() => parseDesign(d), /function\.peaks\[0\]\.at\.point errors.invalid/);
 });
 
 test("Noise validates its inputs", () => {
@@ -93,7 +96,7 @@ test("Supported owners preserve optional prompts, whitespace and empty prompt om
     const before = serializeDesign(d), owners = [d, d.geoNodes[0], d.sections[0]];
     for (const owner of owners) {
         Object.assign(owner, { prompt: null });
-        assert.throws(() => parseDesign(d), /描述必须是字符串/);
+        assert.throws(() => parseDesign(d), hasMessage("errors.promptType"));
         owner.prompt = "  A\n B ";
     }
     assert.deepEqual(parseDesign(serializeDesign(d)), d);
@@ -104,7 +107,7 @@ test("Supported owners preserve optional prompts, whitespace and empty prompt om
 test("Expressions reject unsupported reference namespaces", () => {
     const d = syntheticDesign();
     for (const value of ["{var:A}", "{building:A.value}", "{edge:A.value}", "{node:A.value}"])
-        assert.throws(() => parseDesign({ ...d, inputs: { A: { label: "A", value } } }), /inputs.A.value.*未知的变量/);
+        assert.throws(() => parseDesign({ ...d, inputs: { A: { label: "A", value } } }), /inputs.A.value.*errors.unknownVariable/);
 });
 
 test("Labels omit their defaults and marks round-trip with expressions and anchors", () => {
@@ -130,7 +133,7 @@ test("Labels omit their defaults and marks round-trip with expressions and ancho
     assert.equal(scale.length, 10);
     assert.equal(text.showValue, true);
     assert.deepEqual(text.point, [3, 2]);
-    const initial = newDesign([48, 72]);
+    const initial = createDesign([48, 72]);
     assert.deepEqual(initial.marks[0].screen, [48, 72]);
     assert.deepEqual(placedPoint(initial, initial.marks[0].point), [0, 0]);
     assert.equal(scale.follow, "screen"); assert.equal(text.follow, "map");
@@ -150,11 +153,11 @@ test("Text marks omit the default display mode and reject retired storage", () =
     assert.equal(JSON.parse(serializeDesign(design)).marks[0].showValue, undefined);
     for (const key of ["elevation", "showElevation"]) {
         assert.throws(() => parseDesign({ ...design, marks: [{ ...mark, [key]: false }] }),
-            new RegExp("marks\\[0\\]\\." + key + " 退役键"));
+            new RegExp("marks\\[0\\]\\." + key + " errors.retiredKey"));
     }
-    assert.throws(() => parseDesign({ ...design, marks: [{ ...mark, showValue: 1 }] }), /marks\[0\]\.showValue 无效/);
+    assert.throws(() => parseDesign({ ...design, marks: [{ ...mark, showValue: 1 }] }), /marks\[0\]\.showValue errors.invalid/);
     design.inputs.A.value = "{mark:A.elevation}";
-    assert.throws(() => parseDesign(design), /找不到数类型属性“A\.elevation”/);
+    assert.throws(() => parseDesign(design), hasMessage("errors.missingNumericProperty", { id: "A.elevation" }));
 });
 
 test("Map names save and validate finite two-coordinate offsets", () => {
@@ -171,7 +174,7 @@ test("Map names save and validate finite two-coordinate offsets", () => {
     for (const owner of [d.geoNodes[0], d.sections[0]]) {
         for (const invalid of [null, [1], [1, 2, 3], [Infinity, 2], [1, NaN], ["1", 2], Array(2)]) {
             Object.assign(owner, { labelOffset: invalid });
-            assert.throws(() => parseDesign(d), /labelOffset.*只能填写两个有限数/);
+            assert.throws(() => parseDesign(d), /labelOffset.*errors.pair/);
         }
         delete owner.labelOffset;
     }
@@ -182,7 +185,7 @@ test("Built-in seed and ranges materialize while zero-radius harbor parameters s
     for (const node of shore.nodes) node.id = "s" + node.id;
     const coast = addLayer(d, "C", rect(0, 0, 10, 8), { type: "flat", amount: 1 });
     Object.assign(coast, { function: { type: "coast", shore: fixtureCurve(d, { curve: shore }), roughness: 4,
-        harbor: { center: holdPoint(d, [5, 4]) }, seed: "{input:seed}" } });
+        harbor: { center: holdPoint(d, [5, 4], newGeometryName) }, seed: "{input:seed}" } });
     d.geoNodes.push(coast);
     const raw = JSON.parse(serializeDesign(d));
     delete raw.inputs.seed;
@@ -206,7 +209,7 @@ test("Built-in seed and ranges materialize while zero-radius harbor parameters s
     assert.match(serializeDesign(hydrated), /"harbor"/);
     Object.assign(f.harbor, { radius: "{input:A} - 7" });
     assert.match(serializeDesign(hydrated), /"harbor"/);
-    assert.throws(() => removeDeclaration(hydrated, "input", "seed", declarationName(hydrated, "input", "seed")), /“种子”是内置数值变量/);
+    assert.throws(() => removeDeclaration(hydrated, "input", "seed"), hasMessage("errors.builtinInput", { name: message("builtin.input.seed") }));
     assert.throws(() => parseDesign({ ...raw, inputs: { ...raw.inputs, seed: { label: "A", value: 1 } } }), /inputs.seed.label/);
     assert.equal(parseDesign({ ...raw, inputs: { ...raw.inputs, seed: { value: 4 } } }).inputs.seed.value, 4);
     assert.throws(() => parseDesign({ ...raw, inputs: { A: { value: 1 } } }), /inputs.A.label/);
@@ -232,7 +235,7 @@ test("Built-in declaration metadata comes from the editor without entering the d
     assert.equal(parsed.geoNodes[0].field, "height");
     assert.throws(() => parseDesign({ ...d, fields: { height: { label: "高度", unit: "m" } } }), /fields.height/);
     assert.throws(() => parseDesign({ ...d, fields: { A: { unit: "m" } } }), /fields.A.label/);
-    assert.throws(() => removeDeclaration(parsed, "field", "height"), /内置场/);
+    assert.throws(() => removeDeclaration(parsed, "field", "height"), hasMessage("errors.builtinField", { name: message("builtin.field.height") }));
     assert.throws(() => parseDesign({ ...d, marks: [{ ...fixtureMark(d, { id: "A", label: "A", kind: "text", point: [0, 0], follow: "map" }), follow: "ground" }] }),
         /marks\[0\].follow/);
     assert.throws(() => parseDesign({ ...d, geoNodes: [d.geoNodes[0], { ...d.geoNodes[1], function: { type: "add", amount: 1 } }] }),
@@ -243,7 +246,7 @@ test("Built-in declaration metadata comes from the editor without entering the d
 });
 
 test("Field precision defaults to a tenth and only custom overrides are saved", () => {
-    const d = newDesign();
+    const d = createDesign();
     d.fields.A = { label: "A" };
     assert.equal(fieldPrecision(parseDesign(d).fields.A), .1);
     const baseline = serializeDesign(d);
@@ -254,7 +257,7 @@ test("Field precision defaults to a tenth and only custom overrides are saved", 
     assert.equal(saved.fields.A.precision, .01);
     for (const precision of [0, -.1, Infinity, -Infinity, NaN, "0.1", null]) {
         const fields = { ...d.fields, A: { label: "A", precision } };
-        assert.throws(() => parseDesign({ ...d, fields }), /fields.A.precision.*正的有限数/);
+        assert.throws(() => parseDesign({ ...d, fields }), /fields.A.precision.*errors.positiveFinite/);
     }
     assert(!Object.hasOwn(d.fields, "height"));
     assert(!Object.hasOwn(d.inputs.seed, "label"));

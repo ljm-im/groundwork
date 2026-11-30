@@ -1,3 +1,4 @@
+import { newGeometryName } from "../../src/app/state/defaultNames.ts";
 import { resolveDesign } from "../../src/core/design/parameters.ts";
 import assert from "node:assert/strict";
 import { parseDesign, serializeDesign } from "../../src/core/design/model.ts";
@@ -131,7 +132,7 @@ async function observeCurveMap() {
 }
 
 function sample() {
-    const design: Design = syntheticDesign(), mountain = defaultFunction(design, "mountain");
+    const design: Design = syntheticDesign(), mountain = defaultFunction(design, "mountain", newGeometryName);
     assert(mountain.type === "mountain");
     const line = openCurve(([[-40, 25], [-30, 25], [-20, 31], [-10, 25], [0, 25], [10, 30], [20, 25], [30, 25]] as Point[])
         .map((p, i) => ({ p, h: 6 + i })));

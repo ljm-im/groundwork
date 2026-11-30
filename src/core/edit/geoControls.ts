@@ -9,7 +9,7 @@ import { arcHandle, canRemoveNode, insertPathNode, moveHandle, nearestSegment, r
     setBulge } from "./paths.ts";
 import { flattenPath, neighbor, pathHandle } from "../design/path.ts";
 import { distance } from "../math/geometry.ts";
-import { copyHeldGeometry, nodeIds, parameterRemovalUses, requireUnused, retargetCopiedReferences } from "./geoNodes.ts";
+import { copyHeldGeometry, nodeIds, parameterRemovalUses, requireUnused, retargetCopiedReferences, type GeometryName } from "./geoNodes.ts";
 
 export interface GeometryTarget { kind: "outline" | "curve" | "parameter"; index: number }
 export interface GeoControl {
@@ -278,7 +278,7 @@ export function removeGeometryItem(d: Design, n: GeoNode, path: Address, index: 
     shiftGeometryReferences(d, n, path, index, -1);
     items.splice(index, 1);
 }
-export function copyGeometryItem(d: Design, n: GeoNode, path: [FunctionMember], index: number) {
+export function copyGeometryItem(d: Design, n: GeoNode, path: [FunctionMember], index: number, name: GeometryName) {
     const items = readAt(n.function, path);
     if (!Array.isArray(items) || !items[index]) return;
     const { prefix, slots, belongs } = shiftGeometryReferences(d, n, path, index, 1);
@@ -292,7 +292,7 @@ export function copyGeometryItem(d: Design, n: GeoNode, path: [FunctionMember], 
     const holder = path[0] === "peaks" ? (copy as { at: PointHolder }).at : copy as Held;
     if (!("ref" in holder)) {
         const source = ["function", ...path, index];
-        copyHeldGeometry(d, [holder], at => at.kind === "geo" && at.id === n.id && source.every((part, i) => at.path[i] === part));
+        copyHeldGeometry(d, [holder], at => at.kind === "geo" && at.id === n.id && source.every((part, i) => at.path[i] === part), name);
     }
     items.splice(index + 1, 0, copy);
 }

@@ -55,7 +55,7 @@ function geometryGroups(selection: Selection, control: GeoControl, curve: Curve,
 }
 
 function memberGroup(id: string, group: FunctionMember, index: number): Group {
-    const name = memberLabel(group);
+    const name = i18n.render(memberLabel(group));
     return { title: name + " " + (index + 1), items: [
         { id: "copy-member", name: i18n.t("common.copy", { name }), icon: "copy", run: editor => editor.changeMember(id, group, index, true) },
         { id: "delete-member", name: i18n.t("common.delete", { name }), icon: "delete", danger: true, run: editor => editor.changeMember(id, group, index, false) }

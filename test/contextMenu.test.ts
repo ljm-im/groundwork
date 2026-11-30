@@ -1,3 +1,5 @@
+import { literal } from "../src/core/message.ts";
+import { newGeometryName } from "../src/app/state/defaultNames.ts";
 import { resolveDesign } from "../src/core/design/parameters.ts";
 import assert from "node:assert/strict";
 import { test } from "node:test";
@@ -53,14 +55,14 @@ test("Contour, curve and region menus follow the actual geometry and semantic ow
 });
 
 test("Parameter geometry menus show member operations for profiles and peaks", () => {
-    const d = syntheticDesign(), n = d.geoNodes[1], mountain = defaultFunction(d, "mountain");
+    const d = syntheticDesign(), n = d.geoNodes[1], mountain = defaultFunction(d, "mountain", newGeometryName);
     const points: Point[] = [[0, 0], [4, 0], [4, 4], [0, 4]];
     const ridge = withNodeSlope(openCurve(points.map(p => ({ p, h: 0 }))), 1);
     ridge.nodes[0].bulge = .5;
     assert(mountain.type === "mountain");
     n.function = mountain;
     mountain.ridges.push(fixtureCurve(d, { curve: withNodeSlope(ridge, 2) }, ["h", "slope"]), fixtureCurve(d, { curve: ridge }, ["h", "slope"]));
-    mountain.peaks.push({ at: holdPoint(d, [0, 0]), height: 3, radius: 18, noise: 0, scale: 1 });
+    mountain.peaks.push({ at: holdPoint(d, [0, 0], newGeometryName), height: 3, radius: 18, noise: 0, scale: 1 });
     const menu = (control?: GeoControl) => contextMenuColumns(resolveDesign(d), selection("T"), true, control);
     const first = menu(hit("segment", -2, 0));
     assert.deepEqual(titles(first), [["线段类型", "线段", "曲线"], ["山脊 2", "地件"]]);
@@ -83,14 +85,14 @@ test("Parameter geometry menus show member operations for profiles and peaks", (
     assert(n.function.type === "slope");
     literalCurve(d, n.function.lines[0]).closed = false;
     assert.deepEqual(titles(menu(hit("vertex", -1, 1))), [["节点类型", "节点", "曲线"], ["坡线 1", "地件"]]);
-    n.function = defaultFunction(d, "coast", { shore: rect(0, 0, 4, 4).outlines[0].curve, center: [0, 0] });
+    n.function = defaultFunction(d, "coast", newGeometryName, { shore: rect(0, 0, 4, 4).outlines[0].curve, center: [0, 0] });
     assert.deepEqual(titles(menu(hit("segment", -1))), [["线段类型", "线段", "闭合曲线"], ["地件"]]);
     assert.deepEqual(titles(menu(hit("parameter"))), [["地件"]]);
 });
 
 test("Issue menus use their severity group and only reveal the issue", () => {
     for (const [severity, title] of [["warning", "警告"], ["error", "错误"]] as const) {
-        const menu = issueMenuColumns({ kind: "test", severity, point: [1, 2], message: "test" });
+        const menu = issueMenuColumns({ kind: "test", severity, point: [1, 2], message: literal("test") });
         assert.deepEqual(titles(menu), [[title]]);
         assert.deepEqual(names(menu), [["在视野中显示"]]);
         assert.equal(menu[0][0].items[0].icon, "fit");
