@@ -112,7 +112,7 @@ function sampleDesign() {
 }
 
 function layeredMap(browser: Chromium, d: Design, filename: string) {
-    const { cdp, click, evaluate, mouse, wait, saved } = browser;
+    const { cdp, click, evaluate, mouse, wait, saved, fileAction } = browser;
     const panel = (id: string) => click("[data-tab=" + id + "]");
     const property = (id: string) => click("[data-property-tab=" + id + "]");
     const text = (selector: string) => evaluate(s => document.querySelector<HTMLElement>(s)?.innerText.trim() ?? "", selector);
@@ -183,7 +183,7 @@ function layeredMap(browser: Chromium, d: Design, filename: string) {
             const stream = await file.createWritable();
             await stream.write(bytes); await stream.close();
         }, { name, bytes: serializeDesign(design) });
-        await click("#open");
+        await fileAction("open");
         await wait(name => document.querySelector("#filename")?.textContent === name && !!window.layeredMapProbe.frame, name);
         await saved();
         await fit();

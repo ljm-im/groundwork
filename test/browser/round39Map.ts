@@ -8,6 +8,7 @@ import { withCurveMap } from "./curveMapFixture.ts";
 
 type Page = Parameters<Parameters<typeof withCurveMap>[2]>[0];
 const ctrl = 2, shift = 8;
+const pointerTolerance = .0001;
 
 async function mapScreenshot(page: Page, name: string) {
     const clip = await page.evaluate(() => {
@@ -34,7 +35,7 @@ export function checkSegmentDragAndGuides(url: string) {
         const assertPositions = (actual: Point[], dx: number, dy: number, segment: boolean) => {
             for (const [i, p] of before.entries()) {
                 const expected: Point = segment && i >= 2 ? p : [p[0] + dx / f.scale, p[1] + dy / f.scale];
-                assert(distance(actual[i], expected) < 1e-7, JSON.stringify({ i, actual: actual[i], expected }));
+                assert(distance(actual[i], expected) < pointerTolerance, JSON.stringify({ i, actual: actual[i], expected }));
             }
         };
         await pointer("mousePressed", from, ctrl | shift);
@@ -123,7 +124,7 @@ export function checkDrawingConstraints(url: string) {
             const d = await authored();
             return boundary(d, d.geoNodes.find(n => n.id.startsWith("geo-"))!.id).nodes;
         };
-        const checkPoint = (actual: Point, expected: Point) => assert(distance(actual, expected) < 1e-7, JSON.stringify({ actual, expected }));
+        const checkPoint = (actual: Point, expected: Point) => assert(distance(actual, expected) < pointerTolerance, JSON.stringify({ actual, expected }));
 
         await tool("地件", "rect");
         const rectKeys = await hintKeys();

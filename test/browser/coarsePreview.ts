@@ -13,7 +13,7 @@ export async function checkCoarsePreview(url: string) {
     const design = syntheticDesign();
     design.grid.step = .2;
     design.geoNodes[0].construction = fixtureConstruction(design, rect(-60, -60, 60, 60));
-    const browser = await startChromium(), { cdp, click, evaluate, mouse, wait, idle, saved } = browser;
+    const browser = await startChromium(), { cdp, click, evaluate, mouse, wait, idle, saved, fileAction } = browser;
     try {
         await cdp("Page.addScriptToEvaluateOnNewDocument", { source: "(" + installPickers.toString() + ")()" });
         await cdp("Page.navigate", { url });
@@ -37,7 +37,7 @@ export async function checkCoarsePreview(url: string) {
             await stream.write(bytes);
             await stream.close();
         }, { bytes: serializeDesign(design), url });
-        await click("#open"); await idle();
+        await fileAction("open"); await idle();
         await wait(() => document.querySelector<HTMLCanvasElement>("#map")?.dataset.terrainCells === "360000");
         await click("[data-tab=inputs]");
         const [x, y] = await evaluate(() => {

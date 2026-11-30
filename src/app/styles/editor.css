@@ -44,13 +44,6 @@ button:focus-visible, summary:focus-visible {
     box-shadow: 0 0 0 2px var(--focus-ring);
 }
 
-button.primary, button.primary:hover:enabled {
-    background: var(--accent);
-    border-color: var(--accent);
-    color: var(--on-accent);
-}
-button.primary:disabled { background: var(--border); border-color: var(--border); color: var(--text-secondary); }
-
 button.icon-button {
     flex: none;
     width: var(--icon-button);

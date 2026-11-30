@@ -99,7 +99,7 @@ export async function startChromium() {
     }
     const idle = () => wait(() => window.editorWorkSettled?.());
     const saved = () => wait(async () => await window.editorWorkSettled?.() &&
-        document.querySelector("#save-state")?.textContent === "已保存");
+        document.querySelector("#dirty-dot")?.getAttribute("aria-label") === "已保存");
 
     async function mouse(type: "mousePressed" | "mouseMoved" | "mouseReleased", x: number, y: number) {
         await cdp("Input.dispatchMouseEvent", { type, x, y, button: "left", buttons: type === "mouseReleased" ? 0 : 1, clickCount: 1 });
@@ -114,6 +114,11 @@ export async function startChromium() {
         }, selector);
         await mouse("mousePressed", x, y);
         await mouse("mouseReleased", x, y);
+    }
+    async function fileAction(id: "new" | "open" | "save" | "save-as" | "export" | "grayscale" | "relief") {
+        if (!await evaluate(() => document.querySelector("#menu-file")?.getAttribute("aria-expanded") === "true"))
+            await click("#menu-file");
+        await click(".topbar-menu[aria-label=文件] [data-option=" + id + "]");
     }
     async function key(key: string, modifiers = 0) {
         const code = key.length === 1 ? "Key" + key.toUpperCase() : key;
@@ -165,7 +170,7 @@ export async function startChromium() {
     try {
         const version = (await send("Browser.getVersion")).product;
         await openTab();
-        return { version, dialogs, cdp, evaluate, wait, idle, saved, click, mouse, key, screenshot, openTab, closeTab, close };
+        return { version, dialogs, cdp, evaluate, wait, idle, saved, click, fileAction, mouse, key, screenshot, openTab, closeTab, close };
     }
     catch (error) {
         await close();

@@ -156,7 +156,7 @@ function sample() {
 }
 
 function curveMap(browser: Chromium, design: Design, name: string, url: string) {
-    const { cdp, click, evaluate, wait, saved } = browser;
+    const { cdp, click, evaluate, wait, saved, fileAction } = browser;
     const frame = () => evaluate((): Frame => {
         const current = window.curveMapProbe.frame!, { left, top } = document.querySelector("#map")!.getBoundingClientRect();
         return { ...current, origin: [left + current.localOrigin[0], top + current.localOrigin[1]] };
@@ -218,7 +218,7 @@ function curveMap(browser: Chromium, design: Design, name: string, url: string) 
             const stream = await file.createWritable();
             await stream.write(bytes); await stream.close();
         }, { name, bytes: first ? serializeDesign(design) : undefined });
-        await click("#open");
+        await fileAction("open");
         await wait(name => document.querySelector("#filename")?.textContent === name, name);
         await saved(); await click("#fit"); await paint();
     }

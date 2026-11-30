@@ -16,7 +16,7 @@ import { checkProfilesAndLabels } from "./round41.ts";
 import { checkVisibleSearch } from "./visibleSearch.ts";
 import { createBrowserServer, startChromium } from "./chromium.ts";
 import { installPickers } from "./filePickers.ts";
-import { checkAppearance } from "./appearance.ts";
+import { checkAppearance, checkFileMenu } from "./appearance.ts";
 import { checkStripSelection } from "./stripSelection.ts";
 import { checkMapSelection } from "./mapSelection.ts";
 import { checkMapIssues } from "./mapIssues.ts";
@@ -44,6 +44,7 @@ test("Editor interactions in Chromium", async t => {
         const url = server.resolvedUrls!.local[0];
         await t.test("Editor workflows in Chromium", () => checkEditor(url));
         await t.test("Appearance changes in Chromium", () => checkAppearance(url));
+        await t.test("Menu bar, file shortcuts and Save As in Chromium", () => checkFileMenu(url));
         await t.test("Strip selection in Chromium", () => checkStripSelection(url));
         await t.test("Map selection and dragging in Chromium", () => checkMapSelection(url));
         await t.test("Map and inspector issues in Chromium", () => checkMapIssues(url));
@@ -102,7 +103,7 @@ async function checkEditor(url: string) {
     d.geoNodes.push(addLayer(d, "X", { type: "strip", of: ["missing"], widths: [1, 2] }, { type: "blend" }));
     d.marks.push(fixtureMark(d, { id: "M", label: "比例尺", kind: "scale", point: [94, 120], follow: "screen", length: 10 }));
     const browser = await startChromium();
-    const { cdp, click, evaluate, key, wait, idle, saved } = browser;
+    const { cdp, click, evaluate, key, wait, idle, saved, fileAction } = browser;
     const text = (sel: string) => evaluate(sel => document.querySelector<HTMLElement>(sel)?.innerText.trim() ?? "", sel);
     const hasBuiltinMark = (selector: string) => evaluate(s =>
         !!document.querySelector(s + " svg")!.querySelector("circle[fill=currentColor]"), selector);
@@ -158,7 +159,7 @@ async function checkEditor(url: string) {
             document.addEventListener("compositionstart", () => document.body.dataset.imeStarted = "true");
             document.addEventListener("compositionend", () => document.body.dataset.imeEnded = "true");
         }, serializeDesign(d));
-        await click("#open");
+        await fileAction("open");
         await wait(() => document.querySelector("#filename")?.textContent === "editor-interactions.json");
         await idle();
 
@@ -261,7 +262,7 @@ async function checkEditor(url: string) {
         });
         await evaluate(s => document.querySelector<HTMLTextAreaElement>(s)!.setSelectionRange(1, 1), prompt);
         await wait(async () => {
-            if (document.querySelector("#save-state")?.textContent !== "已保存") return false;
+            if (document.querySelector("#dirty-dot")?.getAttribute("aria-label") !== "已保存") return false;
             try {
                 return JSON.parse(await window.disk("editor-interactions.json")).geoNodes.find((node: { id: string }) => node.id === "T").prompt === "场地";
             }
@@ -504,11 +505,11 @@ async function checkEditor(url: string) {
         await saved();
         const before = await disk();
         assert.deepEqual(parseDesign(before, true).fields.F, { label: "岩性", unit: "‰", precision: .01 });
-        await click("#open");
+        await fileAction("open");
         await wait(() => window.probe.opens === 2);
         await idle();
         const writes = await evaluate(() => window.probe.writes);
-        await click("#save");
+        await fileAction("save");
         await wait(writes => window.probe.writes === writes + 1, writes);
         await saved();
         assert.equal(await disk(), before);
@@ -768,7 +769,7 @@ async function checkEditor(url: string) {
             await stream.write(bytes); await stream.close();
         }, serializeDesign(adjacent));
         const opens = await evaluate(() => window.probe.opens);
-        await click("#open"); await wait(n => window.probe.opens === n + 1, opens); await idle();
+        await fileAction("open"); await wait(n => window.probe.opens === n + 1, opens); await idle();
         await panel("terrain"); await click("#fit");
         const mapBox = await evaluate(() => document.querySelector("#map")!.getBoundingClientRect().toJSON() as { left: number; top: number; width: number; height: number });
         const project = new Project(parseDesign(adjacent));
@@ -832,8 +833,9 @@ async function checkEditor(url: string) {
         await click(".context-menu [data-option=insert-node]"); await idle(); await saved();
         const nextDesign = parseDesign(await disk()), changed = nextDesign.geoNodes.find(n => n.id === "A")!.construction;
         assert(changed.type === "outline" && literalCurve(nextDesign, changed.outlines[0]).nodes.length === 5);
-        assert(Math.abs(literalCurve(nextDesign, changed.outlines[0]).nodes[1].p[0] + 17) < .15);
-        assert.equal(literalCurve(nextDesign, changed.outlines[0]).nodes[1].p[1], -12);
+        const inserted = literalCurve(nextDesign, changed.outlines[0]).nodes[1].p;
+        assert(Math.abs(inserted[0] + 17) * camera.scale <= 1, JSON.stringify(inserted));
+        assert.equal(inserted[1], -12);
         await undo();
 
         await panel("marks"); await chooseTool("标记", "textMark"); await tap(at([-8, 25])); await idle(); await saved(); await selected();
@@ -873,9 +875,9 @@ async function checkEditor(url: string) {
         assert.equal(await disk(), beforeLabel);
         await click("#redo"); await idle(); await saved();
         assert.equal(await disk(), afterLabel);
-        await click("#open"); await wait(n => window.probe.opens === n + 2, opens); await idle();
+        await fileAction("open"); await wait(n => window.probe.opens === n + 2, opens); await idle();
         const labelWrites = await evaluate(() => window.probe.writes);
-        await click("#save"); await wait(n => window.probe.writes === n + 1, labelWrites); await saved();
+        await fileAction("save"); await wait(n => window.probe.writes === n + 1, labelWrites); await saved();
         assert.equal(await disk(), afterLabel);
 
         console.log("Parameter edits preserve terrain list scroll");
@@ -888,7 +890,7 @@ async function checkEditor(url: string) {
             const stream = await file.createWritable();
             await stream.write(bytes); await stream.close();
         }, serializeDesign(long));
-        await click("#open"); await wait(n => window.probe.opens === n + 3, opens); await idle();
+        await fileAction("open"); await wait(n => window.probe.opens === n + 3, opens); await idle();
         await panel("terrain"); await click("[data-geo-node=G]"); await terrainTab();
         const scroll = () => evaluate(() => document.querySelector("#panel")!.scrollTop);
         const beforeScroll = await scroll();

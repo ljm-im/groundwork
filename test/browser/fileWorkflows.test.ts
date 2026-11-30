@@ -32,10 +32,10 @@ test("Editor file workflows in Chromium", fixtureOptions("round14-coast.json", "
 test("Chromium leaves directly and reopens the latest browser draft", () => withFileServer(checkDraftLifecycle));
 
 async function checkDraftLifecycle(baseUrl: string) {
-    const browser = await startChromium(), { cdp, click, closeTab, dialogs, evaluate, key, openTab, wait } = browser;
+    const browser = await startChromium(), { cdp, click, closeTab, dialogs, evaluate, key, openTab, wait, fileAction } = browser;
     const file = (name: string) => wait(async name => document.querySelector("#filename")?.textContent === name &&
         await window.editorWorkSettled?.(), name);
-    const state = (name: string) => wait(name => document.querySelector("#save-state")?.textContent === name, name);
+    const state = (name: string) => wait(name => document.querySelector("#dirty-dot")?.getAttribute("aria-label") === name, name);
     const draft = () => evaluate(() => JSON.parse(localStorage.getItem("terrain-editor/unsaved-v1") ?? "null") as
         { filename: string; text: string; unbound?: boolean; dirty?: boolean } | null);
     const unload = () => evaluate(() => window.dispatchEvent(new Event("beforeunload", { cancelable: true })));
@@ -108,7 +108,7 @@ async function checkDraftLifecycle(baseUrl: string) {
         await leave("refresh", "未命名");
         await cleanProject(original);
         await evaluate(() => window.probe.cancelOpen = true);
-        await click("#open");
+        await fileAction("open");
         await wait(async () => window.probe.opens === 1 && await window.editorWorkSettled?.());
         assert(!await evaluate(() => document.querySelector<HTMLDialogElement>("#discard-changes")?.open));
         await cleanProject(original);
@@ -122,19 +122,19 @@ async function checkDraftLifecycle(baseUrl: string) {
         await state("未保存");
         assert(await unload(), "Unbound edits allow leaving");
         await evaluate(() => Object.assign(window.probe, { saveName: "held-write.json", hold: true }));
-        await click("#save");
+        await fileAction("save");
         await state("正在保存");
         assert(await unload(), "An open write allows leaving");
         await leave("refresh", "未命名");
         assert.equal(parseDesign((await draft())!.text).inputs.base.value, 7);
 
         await evaluate(() => Object.assign(window.probe, { saveName: "failed-write.json", fail: true }));
-        await click("#save");
+        await fileAction("save");
         await state("保存失败");
         assert(await unload(), "A failed write allows leaving");
         await leave("navigate", "未命名");
         assert.equal(parseDesign((await draft())!.text).inputs.base.value, 7);
-        await click("#new");
+        await fileAction("new");
         await wait(() => document.querySelector<HTMLDialogElement>("#discard-changes")?.open);
         await click("#discard-changes [value=discard]");
         await file("未命名");
@@ -143,14 +143,14 @@ async function checkDraftLifecycle(baseUrl: string) {
         await cleanProject(original);
 
         await evaluate(() => window.showOpenFilePicker = () => new Promise(() => {}));
-        await click("#open");
+        await fileAction("open");
         await wait(() => document.querySelector(".map-wrap[data-busy=true]"));
         assert(await unload(), "The busy editor allows leaving");
         await leave("navigate", "未命名");
         await cleanProject(original);
 
         await evaluate(() => window.probe.saveName = "first-save.json");
-        await click("#save");
+        await fileAction("save");
         await file("first-save.json");
         assert.deepEqual(await evaluate(() => window.probe.suggestions), ["project.json"]);
         assert.equal(await evaluate(() => window.disk("first-save.json")), original);
@@ -168,7 +168,7 @@ async function checkFileWorkflows(baseUrl: string, fixture: string) {
     const sha = (text: string) => createHash("sha256").update(text).digest("hex");
     await mkdir(artifactDir, { recursive: true });
     const browser = await startChromium();
-    const { cdp, evaluate, click, mouse, key, wait } = browser;
+    const { cdp, evaluate, click, mouse, key, wait, fileAction } = browser;
     async function mapPoint(design: ReturnType<typeof parseDesign>, point: Point, screen = false): Promise<Point> {
         const [x, y, width, height] = await evaluate(() => {
             const box = document.querySelector("#map")!.getBoundingClientRect();
@@ -201,14 +201,14 @@ async function checkFileWorkflows(baseUrl: string, fixture: string) {
         return { bytes: data.byteLength, sha256: Array.from(digest, n => n.toString(16).padStart(2, "0")).join("") };
     }, name);
     const prop = <K extends keyof Probe>(name: K) => evaluate(name => window.probe[name], name);
-    const state = () => evaluate(() => document.querySelector("#save-state")?.textContent);
+    const state = () => evaluate(() => document.querySelector("#dirty-dot")?.getAttribute("aria-label"));
     const draft = () => evaluate(() => JSON.parse(localStorage.getItem("terrain-editor/unsaved-v1") ?? "null") as { filename: string; text: string } | null);
     const unload = () => evaluate(() => !window.dispatchEvent(new Event("beforeunload", { cancelable: true })));
     const filename = (name: string) => wait(async name => document.querySelector("#filename")?.textContent === name &&
         await window.editorWorkSettled?.(), name);
-    const status = (value: string) => wait(value => document.querySelector("#save-state")?.textContent === value, value);
+    const status = (value: string) => wait(value => document.querySelector("#dirty-dot")?.getAttribute("aria-label") === value, value);
     const saved = (count: number) => wait(async count => window.probe.writes >= count && await window.editorWorkSettled?.() &&
-        document.querySelector("#save-state")?.textContent === "已保存", count);
+        document.querySelector("#dirty-dot")?.getAttribute("aria-label") === "已保存", count);
     async function storage() {
         return evaluate(async () => ({ keys: Object.keys(localStorage), databases: (await indexedDB.databases()).map(db => db.name) }));
     }
@@ -239,17 +239,20 @@ async function checkFileWorkflows(baseUrl: string, fixture: string) {
         await cdp("Page.addScriptToEvaluateOnNewDocument", { source: "(" + installPickers.toString() + ")()" });
         await navigate();
         check("Empty editor");
+        await click("#menu-file");
         const empty = await evaluate(() => ({
             filename: document.querySelector("#filename")!.textContent,
             intro: document.querySelector<HTMLElement>(".empty-state")!.innerText,
             actions: [...document.querySelectorAll<HTMLButtonElement>(".empty-state button")].map(el => [el.innerText, el.disabled]),
-            header: ["new", "open", "save", "undo", "redo"].map(id => (document.getElementById(id) as HTMLButtonElement).disabled),
+            header: ["new", "open", "save"].map(id => document.querySelector<HTMLButtonElement>(".topbar-menu [data-option=" + id + "]")!.disabled)
+                .concat(["#undo", "#redo"].map(selector => document.querySelector<HTMLButtonElement>(selector)!.disabled)),
             hasToolbar: !!document.querySelector(".map-tools"),
             emptyPlots: !document.querySelector("#plots")!.children.length,
             issueMarker: !!document.querySelector("#issue-dot"),
             fileInputs: document.querySelectorAll("input[type=file]").length,
             mapPixel: [...document.querySelector<HTMLCanvasElement>("#map")!.getContext("2d")!.getImageData(30, 30, 1, 1).data]
         }));
+        await click("#menu-file");
         assert.equal(empty.filename, "未打开文件");
         assert.equal(empty.intro.split(/\s+/).join(" "), "新建 打开");
         assert.deepEqual(empty.actions, [["新建", false], ["打开", false]]);
@@ -339,7 +342,7 @@ async function checkFileWorkflows(baseUrl: string, fixture: string) {
         report.checks.description = { beforeBlurUnchanged: true, afterBlur: JSON.parse(await disk(a)).prompt };
 
         check("New, cancellation and discard confirmation");
-        await click("#new");
+        await fileAction("new");
         await filename("未命名");
         assert.equal(await prop("exampleReads"), 0);
         assert.equal((await draft())?.filename, "未命名");
@@ -359,7 +362,7 @@ async function checkFileWorkflows(baseUrl: string, fixture: string) {
         assert.deepEqual(await draft(), initialDraft);
         assert.equal(await state(), "未保存");
         assert.equal(await evaluate(() => document.querySelector("#toast")!.textContent), toast);
-        await click("#open");
+        await fileAction("open");
         await wait(() => document.querySelector<HTMLDialogElement>("#discard-changes")!.open);
         assert.equal(await prop("opens"), 1);
         await click("#discard-changes [value=cancel]");
@@ -390,7 +393,7 @@ async function checkFileWorkflows(baseUrl: string, fixture: string) {
 
         check("Denied permission, explicit retry and transient write failure");
         await set({ permission: "denied" });
-        await click("#open");
+        await fileAction("open");
         await filename(a);
         await status("未保存");
         assert.equal(await unload(), false);
@@ -403,7 +406,7 @@ async function checkFileWorkflows(baseUrl: string, fixture: string) {
         assert.equal(await disk(a), lastA);
         assert.equal(await prop("writes"), openedCount);
         await set({ permission: "granted" });
-        await click("#save");
+        await fileAction("save");
         await saved(openedCount + 1);
         assert.equal(JSON.parse(await disk(a)).prompt, "只读时的修改。");
         await set({ fail: true });
@@ -427,7 +430,7 @@ async function checkFileWorkflows(baseUrl: string, fixture: string) {
         await prompt("旧文件中的最后一次写入。");
         await status("正在保存");
         await prompt("旧文件的待写步骤。");
-        await click("#new");
+        await fileAction("new");
         await wait(() => document.querySelector<HTMLDialogElement>("#discard-changes")!.open);
         await click("#discard-changes [value=discard]");
         await filename("未命名");
@@ -443,7 +446,7 @@ async function checkFileWorkflows(baseUrl: string, fixture: string) {
 
         check("Recover a named draft, bind it to a new path, then refresh");
         await set({ permission: "denied", openName: b });
-        await click("#open");
+        await fileAction("open");
         await wait(() => document.querySelector<HTMLDialogElement>("#discard-changes")!.open);
         await click("#discard-changes [value=discard]");
         await filename(b);
@@ -494,12 +497,12 @@ async function checkFileWorkflows(baseUrl: string, fixture: string) {
         await prompt("第一次保存的原稿。");
         const target = "首次 D.json";
         await set({ fail: true, saveName: target });
-        await click("#save");
+        await fileAction("save");
         await status("保存失败");
         await filename("未命名");
         assert.equal(JSON.parse((await draft())!.text).prompt, "第一次保存的原稿。");
         await set({ fail: false, hold: true });
-        await click("#save");
+        await fileAction("save");
         await status("正在保存");
         await prompt("写入期间的中间步骤。");
         await prompt("写入期间的最后一步。");
@@ -519,7 +522,7 @@ async function checkFileWorkflows(baseUrl: string, fixture: string) {
             await navigate();
             await seed(name, raw);
             await set({ openName: name });
-            await click("#open");
+            await fileAction("open");
             await filename(name);
             await click("[data-tab=terrain]");
             assert.deepEqual(await evaluate(() => [...document.querySelectorAll<HTMLElement>("[data-geo-node]")].map(b => b.dataset.geoNode)),
@@ -554,7 +557,7 @@ async function checkFileWorkflows(baseUrl: string, fixture: string) {
         const older = "earlier.json";
         await seed(older, JSON.stringify({ version: 4 }));
         await set({ openName: older });
-        await click("#open");
+        await fileAction("open");
         await wait(() => document.querySelector("#toast")?.textContent?.includes("不支持的版本"));
         await filename("land.json");
         assert.equal(await prop("writes"), 1);
@@ -567,7 +570,7 @@ async function checkFileWorkflows(baseUrl: string, fixture: string) {
         sparse.sections = [fixtureSection(sparse, { id: "A", label: "A", points: [[6, 12], [24, 12]] })];
         await navigate();
         await seed("sparse.json", JSON.stringify(sparse));
-        await set({ openName: "sparse.json" }); await click("#open"); await filename("sparse.json");
+        await set({ openName: "sparse.json" }); await fileAction("open"); await filename("sparse.json");
         await click("[data-tab=terrain]");
         assert.match(await evaluate(() => document.querySelector("[data-geo-node=\"T\"]")!.textContent!), /升降\s*\+\s*1\b/);
         await click("[data-geo-node=\"T\"]");
@@ -593,7 +596,9 @@ async function checkFileWorkflows(baseUrl: string, fixture: string) {
         await cdp("Page.addScriptToEvaluateOnNewDocument", { source: "window.showSaveFilePicker = undefined" });
         await navigate();
         assert.equal(await evaluate(() => document.querySelector(".empty-state > div")!.textContent), "需要 Chrome 或 Edge");
-        assert(await evaluate(() => [...document.querySelectorAll<HTMLButtonElement>("#new,#open,#save,.empty-actions button")].every(el => el.disabled)));
+        await click("#menu-file");
+        assert(await evaluate(() => [...document.querySelectorAll<HTMLButtonElement>(".topbar-menu button,.empty-actions button")].every(el => el.disabled)));
+        await key("Escape");
         await key("s", 2);
         assert.equal(await prop("opens"), 0);
         assert.deepEqual(await prop("suggestions"), []);
@@ -602,7 +607,7 @@ async function checkFileWorkflows(baseUrl: string, fixture: string) {
     }
     catch (error) {
         console.error("Failed browser step", step, await evaluate(() => ({ file: document.querySelector("#filename")?.textContent,
-            status: document.querySelector("#save-state")?.textContent, toast: document.querySelector("#toast")?.textContent, events: window.probe?.events })));
+            status: document.querySelector("#dirty-dot")?.getAttribute("aria-label"), toast: document.querySelector("#toast")?.textContent, events: window.probe?.events })));
         throw error;
     }
     finally {

@@ -74,8 +74,10 @@ export async function checkWorkerTerrain(url: string) {
             const rect = document.querySelector("#map")!.getBoundingClientRect();
             return { index, center: editor.map.center, x: rect.left + rect.width * .45, y: rect.top + rect.height * .45 };
         }, step);
-        await wait(() => document.querySelector(".map-wrap[data-busy=true]") &&
-            document.querySelector<HTMLButtonElement>("#save")!.disabled && document.querySelector<HTMLButtonElement>("#new")!.disabled);
+        await wait(() => document.querySelector(".map-wrap[data-busy=true]"));
+        await click("#menu-file");
+        assert(await evaluate(() => [...document.querySelectorAll<HTMLButtonElement>(".topbar-menu button")].every(item => item.disabled)));
+        await click("#menu-file");
         assert.equal(await evaluate(() => window.curveMapProbe.editor!.history.index), changed.index);
         assert.equal(await evaluate(() => {
             window.dispatchEvent(new Event("beforeunload", { cancelable: true }));

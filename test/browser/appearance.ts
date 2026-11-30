@@ -3,6 +3,7 @@ import { serializeDesign } from "../../src/core/design/model.ts";
 import { fixtureSection, addLayer, rect, syntheticDesign } from "../scenarios.ts";
 import { startChromium } from "./chromium.ts";
 import { installPickers } from "./filePickers.ts";
+import { withCurveMap } from "./curveMapFixture.ts";
 
 interface Draws {
     map: number;
@@ -110,17 +111,17 @@ export async function checkAppearance(url: string) {
     design.geoNodes.push(addLayer(design, "F", rect(-36, -36, 36, 36), { type: "ground", value: 2 }, "F"));
     design.geoNodes.push(addLayer(design, "H", rect(-32, -30, -8, 30), { type: "flat", amount: 4 }, "F"));
     const browser = await startChromium();
-    const { cdp, click, evaluate, key, wait, saved } = browser;
-    const button = "#appearance", menu = ".appearance-menu";
+    const { cdp, click, evaluate, key, wait, saved, fileAction } = browser;
+    const button = "#menu-view", menu = ".topbar-menu[aria-label=视图]";
     const emulate = (mode: "light" | "dark") => cdp("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: mode }] });
     const paint = () => evaluate(() => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
-    const ready = () => wait(() => !!document.querySelector("#appearance"));
+    const ready = () => wait(() => !!document.querySelector("#menu-view"));
     const openMenu = async () => {
         await click(button);
         await wait(sel => !!document.querySelector(sel + ":popover-open"), menu);
     };
-    const closed = () => wait(() => !document.querySelector(".appearance-menu") &&
-        document.querySelector("#appearance")?.getAttribute("aria-pressed") === "false");
+    const closed = () => wait(() => !document.querySelector(".topbar-menu[aria-label=视图]") &&
+        document.querySelector("#menu-view")?.getAttribute("aria-expanded") === "false");
     const choose = async (id: "light" | "dark") => {
         await openMenu();
         await click(menu + " [data-option=" + id + "]");
@@ -153,6 +154,14 @@ export async function checkAppearance(url: string) {
         await cdp("Page.navigate", { url });
         await ready();
         await expectTheme("light");
+        await key("Tab");
+        assert.equal(await evaluate(() => document.activeElement?.id), "menu-file");
+        await key("ArrowDown");
+        await wait(() => document.activeElement?.getAttribute("data-option") === "new");
+        assert.deepEqual(await evaluate(() => [...document.querySelectorAll<HTMLButtonElement>(".topbar-menu button:disabled")]
+            .map(item => item.dataset.option)), ["save", "save-as", "export"]);
+        await key("Escape");
+        assert.equal(await evaluate(() => document.activeElement?.id), "menu-file");
         await evaluate(observeDraws);
         const bytes = serializeDesign(design);
         await evaluate(async text => {
@@ -161,7 +170,7 @@ export async function checkAppearance(url: string) {
             const stream = await file.createWritable();
             await stream.write(text); await stream.close();
         }, bytes);
-        await click("#open"); await saved();
+        await fileAction("open"); await saved();
         await wait(() => !!document.querySelector("#plots canvas"));
         await wait(() => window.appearanceDraws.terrain > 0 && window.appearanceDraws.map > 0 && window.appearanceDraws.section > 0);
         await paint();
@@ -173,10 +182,10 @@ export async function checkAppearance(url: string) {
         assert.deepEqual(await evaluate(colorsOutsideTokens), [], "Light UI colors come from tokens");
 
         await openMenu();
-        assert.equal(await evaluate(() => document.querySelector("#appearance")?.getAttribute("aria-pressed")), "true");
-        assert.deepEqual(await evaluate(() => [...document.querySelectorAll(".appearance-menu [role=menuitemradio]")]
+        assert.equal(await evaluate(() => document.querySelector("#menu-view")?.getAttribute("aria-expanded")), "true");
+        assert.deepEqual(await evaluate(() => [...document.querySelectorAll(".topbar-menu[aria-label=视图] [role=menuitemradio]")]
             .map(option => [option.textContent?.trim(), option.getAttribute("aria-checked"), !!option.querySelector("svg")])),
-        [["跟随系统", "true", true], ["浅色", "false", true], ["深色", "false", true]]);
+        [["跟随系统", "true", false], ["浅色", "false", false], ["深色", "false", false]]);
         await click(menu + " [data-option=dark]");
         await closed();
         await expectTheme("dark");
@@ -237,7 +246,7 @@ export async function checkAppearance(url: string) {
         await wait(() => !document.querySelector(".drawing-status"));
 
         assert.deepEqual(await evaluate(async () => ({
-            state: document.querySelector("#save-state")?.textContent,
+            state: document.querySelector("#dirty-dot")?.getAttribute("aria-label"),
             undo: document.querySelector<HTMLButtonElement>("#undo")!.disabled,
             redo: document.querySelector<HTMLButtonElement>("#redo")!.disabled,
             writes: window.probe.writes, bytes: await window.disk("appearance.json")
@@ -245,12 +254,12 @@ export async function checkAppearance(url: string) {
 
         const beforeReload = await evaluate(() => performance.timeOrigin);
         await cdp("Page.reload");
-        await wait(before => performance.timeOrigin !== before && !!document.querySelector("#appearance"), beforeReload);
+        await wait(before => performance.timeOrigin !== before && !!document.querySelector("#menu-view"), beforeReload);
         assert.deepEqual(await evaluate(() => window.initialAppearance), { theme: "dark", mounted: false });
         await expectTheme("dark");
 
         await openMenu();
-        assert(await evaluate(() => document.activeElement?.matches(".appearance-menu")));
+        assert(await evaluate(() => document.activeElement?.matches(".topbar-menu[aria-label=视图]")));
         await key("ArrowDown");
         assert.equal(await focused(), "dark");
         await key("ArrowDown");
@@ -265,7 +274,7 @@ export async function checkAppearance(url: string) {
         assert.equal(await evaluate(() => performance.timeOrigin), documentStart);
 
         await key("Enter");
-        await wait(() => document.querySelector(".appearance-menu")?.matches(":popover-open"));
+        await wait(() => document.querySelector(".topbar-menu[aria-label=视图]")?.matches(":popover-open"));
         assert.equal(await focused(), "system");
         await key("ArrowDown");
         assert.equal(await focused(), "light");
@@ -277,13 +286,99 @@ export async function checkAppearance(url: string) {
         await expectTheme("light");
 
         await key("Enter");
-        await wait(() => document.querySelector(".appearance-menu")?.matches(":popover-open"));
-        assert.equal(await focused(), "light");
+        await wait(() => document.querySelector(".topbar-menu[aria-label=视图]")?.matches(":popover-open"));
+        assert.equal(await focused(), "system");
         await key("Escape");
         await closed();
-        assert.equal(await evaluate(() => document.activeElement?.id), "appearance");
+        assert.equal(await evaluate(() => document.activeElement?.id), "menu-view");
     }
     finally {
         await browser.close();
     }
+}
+
+export function checkFileMenu(url: string) {
+    return withCurveMap(url, "round46-file-menu", async ({ cdp, click, evaluate, fileAction, key, saved, wait }) => {
+        const file = "#menu-file", edit = "#menu-edit";
+        await click(file);
+        assert(await evaluate(() => document.querySelector(".topbar-menu[aria-label=文件]")?.matches(":popover-open")));
+        const readings = await evaluate(() => [...document.querySelectorAll(".topbar-menu .menu-reading")].map(item => item.textContent));
+        assert.deepEqual(readings, ["Ctrl+O", "Ctrl+S", "Ctrl+Shift+S"]);
+        await click(file);
+        assert(!await evaluate(() => document.querySelector(".topbar-menu")));
+        await click(file);
+        const [x, y] = await evaluate(s => {
+            const box = document.querySelector(s)!.getBoundingClientRect();
+            return [box.left + box.width / 2, box.top + box.height / 2];
+        }, edit);
+        await cdp("Input.dispatchMouseEvent", { type: "mouseMoved", x, y });
+        await wait(() => document.querySelector(".topbar-menu[aria-label=编辑]")?.matches(":popover-open"));
+        assert(await evaluate(() => [...document.querySelectorAll<HTMLButtonElement>(".topbar-menu button")].every(item => item.disabled)));
+        await key("ArrowRight");
+        await wait(() => document.activeElement?.getAttribute("data-option") === "system");
+        await key("ArrowRight");
+        await wait(() => document.activeElement?.getAttribute("data-option") === "new");
+        await key("ArrowLeft");
+        await wait(() => document.activeElement?.getAttribute("data-option") === "system");
+        await key("Escape");
+        assert.equal(await evaluate(() => document.activeElement?.id), "menu-view");
+        await key(" ");
+        await wait(() => document.activeElement?.getAttribute("data-option") === "system");
+        await key("ArrowDown");
+        assert.equal(await evaluate(() => document.activeElement?.getAttribute("data-option")), "light");
+        await key("Escape");
+
+        const center = await evaluate(() => {
+            const head = document.querySelector(".topbar")!.getBoundingClientRect(), box = document.querySelector(".file-info")!.getBoundingClientRect();
+            return { height: head.height, offset: (box.left + box.right - head.left - head.right) / 2 };
+        });
+        assert.equal(center.height, 40);
+        assert(Math.abs(center.offset) < 1);
+        for (const { state, token } of [
+            { state: "已保存", token: "--accent" }, { state: "未保存", token: "--warning" },
+            { state: "正在保存", token: "--text-secondary" }, { state: "保存失败", token: "--danger" }
+        ] as const) {
+            await evaluate(state => window.curveMapProbe.editor!.saveState = state, state);
+            const dot = await evaluate(token => {
+                const dot = document.querySelector("#dirty-dot")!, reference = document.createElement("span");
+                reference.style.backgroundColor = "var(" + token + ")";
+                document.body.append(reference);
+                const actual = { state: dot.getAttribute("aria-label"), color: getComputedStyle(dot).backgroundColor,
+                    expected: getComputedStyle(reference).backgroundColor, tip: dot.getAttribute("data-tip"),
+                    items: [...dot.parentElement!.children].map(element => element.id), text: dot.parentElement!.textContent?.trim() };
+                reference.remove();
+                return actual;
+            }, token);
+            assert.deepEqual(dot, { state, color: dot.expected, expected: dot.expected, tip: null, items: ["dirty-dot", "filename"],
+                text: "round46-file-menu.json" });
+        }
+        await evaluate(() => window.curveMapProbe.editor!.saveState = "已保存");
+
+        const before = await evaluate(() => window.probe.opens);
+        await key("o", 2);
+        await wait(n => window.probe.opens === n + 1, before);
+        await saved();
+        await evaluate(() => window.probe.cancel = true);
+        await fileAction("save-as");
+        assert.deepEqual(await evaluate(() => [window.probe.suggestions.at(-1), window.probe.writes, window.curveMapProbe.editor!.filename]),
+            ["round46-file-menu.json", 0, "round46-file-menu.json"]);
+
+        await evaluate(() => Object.assign(window.probe, { cancel: false, hold: true, saveName: "B.json" }));
+        await key("s", 10);
+        await wait(() => window.probe.release !== null);
+        assert.equal(await evaluate(() => window.curveMapProbe.editor!.filename), "round46-file-menu.json");
+        await evaluate(() => {
+            window.curveMapProbe.editor!.describe({ group: "design" }, "在另存时改动");
+            window.probe.release!();
+        });
+        await saved();
+        assert.equal(await evaluate(() => window.curveMapProbe.editor!.filename), "B.json");
+        const read = (name: string) => evaluate(async filename => JSON.parse(await window.disk(filename)), name);
+        assert.equal((await read("B.json")).prompt, "在另存时改动");
+        await evaluate(() => window.curveMapProbe.editor!.describe({ group: "design" }, "在另存后改动"));
+        await saved();
+        assert.equal((await read("B.json")).prompt, "在另存后改动");
+        assert.notEqual((await read("round46-file-menu.json")).prompt, "在另存时改动");
+        assert.notEqual((await read("round46-file-menu.json")).prompt, "在另存后改动");
+    });
 }

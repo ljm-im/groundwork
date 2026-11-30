@@ -66,11 +66,13 @@
     import EmptyState from "./EmptyState.svelte";
 
     let { label, groups = [], columns, choose, close, variant, kind = "menu", anchor, trigger, point, surface, viewport = false, keyboardTarget,
-        back, searching = false, openingKey, pointerOpened = false, singleLine = false, hover, empty = "没有可用的变量" }: {
+        back, searching = false, openingKey, pointerOpened = false, singleLine = false, preserveFocus = false, focusFirst = false,
+        hover, empty = "没有可用的变量" }: {
         label: string; groups?: MenuGroup[]; columns?: MenuGroup[][]; choose: (id: string) => void; close: (focus?: boolean, event?: KeyboardEvent) => void;
         variant: string; kind?: "menu" | "listbox"; anchor?: HTMLElement; trigger?: HTMLElement; point?: { x: number; y: number }; surface?: HTMLElement;
         viewport?: boolean; keyboardTarget?: HTMLElement; back?: () => void; searching?: boolean; openingKey?: string;
         pointerOpened?: boolean; singleLine?: boolean; hover?: (id?: string) => void; empty?: string;
+        preserveFocus?: boolean; focusFirst?: boolean;
     } = $props();
     let menu: HTMLElement;
     let placement = $derived(point ? { point, close, surface } : { anchor: anchor!, trigger, close, viewport });
@@ -89,14 +91,15 @@
         return buttons().find(button => id === backId ? button.classList.contains("ref-back") : button.dataset.option === id);
     }
     onMount(() => {
-        if (inputNavigation) return;
+        if (inputNavigation || preserveFocus) return;
         void tick().then(() => {
             if (!menu?.isConnected) return;
             if (pointerOpened) {
                 menu.focus({ preventScroll: true }); return;
             }
             const targets = buttons(), selected = itemButton(current);
-            (openingKey === "Home" ? targets[0] : openingKey === "End" ? targets.at(-1) : selected)?.focus({ preventScroll: true });
+            const initial = openingKey === "End" ? targets.at(-1) : openingKey === "Home" || focusFirst ? targets[0] : selected;
+            (initial ?? menu).focus({ preventScroll: true });
         });
     });
     function keyboard(e: KeyboardEvent) {
@@ -104,7 +107,7 @@
         if (e.key === "Escape") {
             e.preventDefault(); close(true, e); return;
         }
-        if (e.target !== (trigger ?? anchor) && e.target !== keyboardTarget && !(e.target instanceof Node && menu?.contains(e.target))) return;
+        if (e.target !== anchor && e.target !== trigger && e.target !== keyboardTarget && !(e.target instanceof Node && menu?.contains(e.target))) return;
         const targets = buttons();
         if (inputNavigation && e.key === "Enter") {
             e.preventDefault(); e.stopPropagation(); itemButton(current)?.click(); return;

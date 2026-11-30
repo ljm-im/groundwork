@@ -40,6 +40,7 @@ export class DesignFiles {
     private unbound = false;
     private suggestedName = "project.json";
     private choosingSaveFor: History | null = null;
+    private rebindingFor: History | null = null;
     private choosingExport = false;
     private writes = new FileWrites();
 
@@ -94,7 +95,7 @@ export class DesignFiles {
         const e = this.editor;
         if (changed) {
             this.original = null;
-            if (this.handle && this.writable) {
+            if (this.handle && this.writable && this.rebindingFor !== e.history) {
                 void this.writeTo(this.handle);
                 return;
             }
@@ -136,6 +137,7 @@ export class DesignFiles {
             this.unbound = source.unbound ?? false;
             this.suggestedName = source.recovered && !this.unbound ? filename : "project.json";
             this.choosingSaveFor = null;
+            this.rebindingFor = null;
             e.history = history;
             e.filename = filename;
             e.saveState = "已保存";
@@ -184,28 +186,27 @@ export class DesignFiles {
         await this.install(text.replace(/^\uFEFF/, ""), file.name, { handle, writable, original: text });
         this.editor.message(writable ? "已打开“" + file.name + "”" : permissionWarning);
     }
-    private writeTo(target: DesignHandle, manual = false) {
-        const e = this.editor, handle = this.handle, history = e.history, project = e.project;
+    private writeTo(target: DesignHandle, manual = false, bind = false) {
+        const e = this.editor, handle = this.handle, history = e.history;
         const canonical = history.states[history.index];
         this.status("正在保存");
-        return this.writes.request(target, this.original ?? canonical, result => {
-            if (project !== e.project || handle !== this.handle) {
-                // Undo and terrain edits can rebuild the Project within the same file and history.
-                if (history !== e.history || handle !== this.handle) return;
-            }
+        return this.writes.request(target, bind ? canonical : this.original ?? canonical, result => {
+            if (history !== e.history || handle !== this.handle) return;
             if (!result.ok) {
                 this.status("保存失败");
                 e.message("保存失败：" + errorText(result.error));
                 return;
             }
-            if (!handle) {
+            if (bind) {
                 this.handle = target;
                 this.writable = true;
                 this.unbound = false;
+                this.original = null;
+                this.rebindingFor = null;
                 e.filename = target.name;
             }
             history.saved = canonical;
-            // Edits during the first save only joined a draft until this close bound the file.
+            // Edits made while the new file was being written follow it after close.
             if (!this.writable) this.status("未保存");
             else if (history.dirty) void this.writeTo(target, manual);
             else {
@@ -240,17 +241,26 @@ export class DesignFiles {
         }
     }
 
-    async save() {
+    async save(saveAs = false) {
         const e = this.editor;
         if (!e.project || e.busy || e.gesture || e.fileRequest) return;
-        commitFocusedInput();
-        if (e.busy) await e.finishWork();
-        if (e.busy) return;
         const history = e.history, handle = this.handle;
-        if (!handle && this.choosingSaveFor === history) return;
-        if (!handle) this.choosingSaveFor = history;
+        if (this.choosingSaveFor === history) return;
+        const pick = saveAs || !handle;
+        if (pick && !this.supported) return;
+        if (pick) this.choosingSaveFor = history;
         try {
-            if (handle) {
+            commitFocusedInput();
+            if (pick) {
+                const target = await window.showSaveFilePicker!({ types, suggestedName: handle ? e.filename : this.suggestedName });
+                if (e.busy) await e.finishWork();
+                if (history !== e.history || handle !== this.handle || e.busy || e.gesture || e.fileRequest) return;
+                this.rebindingFor = history;
+                await this.writeTo(target, true, true);
+            }
+            else {
+                if (e.busy) await e.finishWork();
+                if (e.busy || history !== e.history || handle !== this.handle) return;
                 const writable = await this.permission(handle);
                 if (history !== e.history || handle !== this.handle) return;
                 this.writable = writable;
@@ -261,11 +271,6 @@ export class DesignFiles {
                 }
                 await this.writeTo(handle, true);
             }
-            else {
-                if (!this.supported) return;
-                const target = await window.showSaveFilePicker!({ types, suggestedName: this.suggestedName });
-                if (history === e.history) await this.writeTo(target, true);
-            }
         }
         catch (error) {
             if (history === e.history && !cancelled(error)) {
@@ -274,7 +279,8 @@ export class DesignFiles {
             }
         }
         finally {
-            if (!handle && this.choosingSaveFor === history) this.choosingSaveFor = null;
+            if (pick && this.choosingSaveFor === history) this.choosingSaveFor = null;
+            if (pick && this.rebindingFor === history) this.rebindingFor = null;
         }
     }
 }

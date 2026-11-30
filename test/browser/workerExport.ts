@@ -14,7 +14,7 @@ export async function checkWorkerExport(url: string, commit: string, shared: boo
     design.prompt = "打开文件时的项目描述。";
     design.geoNodes[0].function = { type: "ground", value: 4.12532 };
     design.marks.push(fixtureMark(design, { id: "A", kind: "text", label: "A", point: [2.1234, 3.5678], follow: "map" }));
-    await withCurveMap(url, scene, async ({ cdp, click, evaluate, idle, saved, wait, text, disk }) => {
+    await withCurveMap(url, scene, async ({ cdp, click, evaluate, idle, saved, wait, text, disk, fileAction }) => {
         const read = async (name = filename) => Uint8Array.from(await evaluate(async name => {
             const root = await navigator.storage.getDirectory(), handle = await root.getFileHandle(name);
             return Array.from(new Uint8Array(await (await handle.getFile()).arrayBuffer()));
@@ -27,7 +27,7 @@ export async function checkWorkerExport(url: string, commit: string, shared: boo
             window.probe.fail = true;
             window.curveMapProbe.editor!.describe({ group: "design" }, value);
         }, authored);
-        await wait(() => document.querySelector("#save-state")?.textContent === "保存失败");
+        await wait(() => document.querySelector("#dirty-dot")?.getAttribute("aria-label") === "保存失败");
         const pending = await snapshot();
         assert.equal(JSON.parse(pending.states[pending.index]).prompt, authored);
         assert.equal(JSON.parse(await disk()).prompt, design.prompt);
@@ -51,7 +51,7 @@ export async function checkWorkerExport(url: string, commit: string, shared: boo
         }, filename);
 
         const writes = await evaluate(() => window.probe.writes);
-        await click("#export");
+        await fileAction("export");
         await idle();
         assert.deepEqual(await evaluate(() => window.probe.suggestions), [scene + "-export.zip"]);
         assert.equal(await evaluate(() => window.probe.writes), writes);
@@ -61,14 +61,15 @@ export async function checkWorkerExport(url: string, commit: string, shared: boo
             window.probe.cancel = false;
             window.probe.hold = true;
         });
-        await click("#export");
+        await fileAction("export");
         await wait(() => window.probe.release !== null && document.querySelector("#toast")?.textContent === "正在导出…");
-        assert(await evaluate(() => !!document.querySelector(".inspector[inert]") && ["export", "save", "new", "open", "undo", "redo"]
-            .every(id => document.querySelector<HTMLButtonElement>("#" + id)?.disabled)));
+        await click("#menu-file");
+        assert(await evaluate(() => !!document.querySelector(".inspector[inert]") &&
+            [...document.querySelectorAll<HTMLButtonElement>(".topbar-menu button, #undo, #redo")].every(button => button.disabled)));
+        await click("#menu-file");
         assert.deepEqual(await snapshot(), pending);
         await evaluate(() => window.probe.release!());
-        await wait(message => document.querySelector("#toast")?.textContent === message &&
-            !document.querySelector<HTMLButtonElement>("#export")?.disabled, output);
+        await wait(message => document.querySelector("#toast")?.textContent === message, output);
         assert.equal(await text("#toast"), output);
         assert.deepEqual(await snapshot(), pending);
 
@@ -106,7 +107,7 @@ export async function checkWorkerExport(url: string, commit: string, shared: boo
                     return pick(options);
                 };
             }, editedName);
-            await click("#export");
+            await fileAction("export");
             await wait(name => document.querySelector("#toast")?.textContent === "已导出“" + name + "”", editedName);
             await saved();
             assert(await evaluate(() => window.probe.events.includes("export-picker-during-edit")));
@@ -137,7 +138,7 @@ export async function checkWorkerExport(url: string, commit: string, shared: boo
                     return handle;
                 };
             });
-            await click("#export");
+            await fileAction("export");
             await wait(() => document.querySelector("#toast")?.textContent === "导出失败：文件写入中断");
             await idle();
             assert.deepEqual(await read(editedName), editedBytes);
@@ -147,7 +148,7 @@ export async function checkWorkerExport(url: string, commit: string, shared: boo
                 await window.curveMapProbe.editor!.files.choose("new", true);
                 window.probe.cancel = true;
             });
-            await click("#export");
+            await fileAction("export");
             await idle();
             assert.equal(await evaluate(() => window.probe.suggestions.at(-1)), "project-export.zip");
         }

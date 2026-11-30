@@ -59,7 +59,7 @@ async function checkDrawnCurves(url: string) {
     }), label: "坡面" };
     design.geoNodes = [addLayer(design, "G", rect(-60, -47, 60, 47), { type: "ground", value: 4 }), mountain, slope];
     design.sections = [fixtureSection(design, { id: "Q", label: "剖面线 Q", points: [[-48, -37], [35, -37]], showLabel: false })];
-    const browser = await startChromium(), { cdp, click, evaluate, key, mouse, wait, saved } = browser;
+    const browser = await startChromium(), { cdp, click, evaluate, key, mouse, wait, saved, fileAction } = browser;
     const frame = () => evaluate(() => window.curveEditingProbe.frame!);
     const paint = () => evaluate(() => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
     const text = (selector: string) => evaluate(s => document.querySelector<HTMLElement>(s)?.innerText.trim() ?? "", selector);
@@ -139,7 +139,7 @@ async function checkDrawnCurves(url: string) {
             const stream = await file.createWritable();
             await stream.write(bytes); await stream.close();
         }, { filename, bytes: serializeDesign(design) });
-        await click("#open");
+        await fileAction("open");
         await wait(name => document.querySelector("#filename")?.textContent === name && !!window.curveEditingProbe.frame, filename);
         await saved();
         await click("#fit"); await paint();

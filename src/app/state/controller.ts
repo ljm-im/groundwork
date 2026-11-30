@@ -493,8 +493,15 @@ export function attachController(editor: session.Editor, canvas: HTMLCanvasEleme
     window.addEventListener("blur", stopSpacePan, { signal });
     document.addEventListener("keydown", ev => {
         if (composingKey(ev) || ev.defaultPrevented && !(ev.key === "Escape" && editor.tool !== "select")) return;
-        const save = (ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === "s";
-        if (save) ev.preventDefault();
+        const fileKey = (ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase();
+        if (fileKey === "s" || fileKey === "o" && !ev.shiftKey) {
+            ev.preventDefault();
+            if (!editor.fileRequest && !editor.removal && !editor.busy) {
+                if (fileKey === "s") void editor.files.save(ev.shiftKey);
+                else void editor.files.choose("open");
+            }
+            return;
+        }
         if (!editor.project || editor.fileRequest || editor.removal) return;
         if (ev.key === " " && !isEditableText(ev.target)) {
             if (!spaceHeld) {
@@ -509,10 +516,6 @@ export function attachController(editor: session.Editor, canvas: HTMLCanvasEleme
         }
         if (editor.busy) return;
         const input = ev.target instanceof Element && ev.target.closest("input, select, textarea, [contenteditable=true]");
-        if (save) {
-            void editor.files.save();
-            return;
-        }
         const undo = (ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === "z";
         if (undo && (!input || editor.tool !== "select")) {
             ev.preventDefault();
