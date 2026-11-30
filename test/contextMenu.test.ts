@@ -39,13 +39,13 @@ test("Contour, curve and region menus follow the actual geometry and semantic ow
         assert.equal(menu(hit("vertex", 1))[0][0].items[2].disabled, true);
     }
     assert.deepEqual(titles(menu(hit("body"))), [["区域", "地件"]]);
-    assert.deepEqual(titles(menu(hit("outline", 1))), [["轮廓 2", "区域", "地件"]]);
-    assert.deepEqual(names(menu(hit("outline", 1))), [["删除轮廓", "添加轮廓", "复制地件", "禁用地件", "删除地件"]]);
+    assert.deepEqual(titles(menu(hit("outline", 1))), [["闭合曲线"], semantic]);
+    assert.deepEqual(names(menu(hit("outline", 1))), [curveActions, ["删除轮廓", "添加轮廓", "复制地件", "禁用地件", "删除地件"]]);
     n.construction.outlines.pop();
     literalCurve(d, n.construction.outlines[0]).nodes.pop();
     assert.deepEqual(titles(menu(hit("vertex"))), [["节点类型", "闭合曲线"], ["区域", "地件"]]);
     assert.deepEqual(menu(hit("segment"))[0][1].items.map(i => i.name), ["插入节点"]);
-    assert.deepEqual(titles(menu(hit("outline"))), [["区域", "地件"]]);
+    assert.deepEqual(titles(menu(hit("outline"))), [["闭合曲线"], ["区域", "地件"]]);
     d.geoNodes.push(addLayer(d, "S", { type: "strip", of: ["T"], widths: [1, 2] }, { type: "blend" }));
     const strip = contextMenuColumns(resolveDesign(d), selection("S"), true, hit("body"));
     assert.deepEqual(titles(strip), [["区域", "地件"]]);

@@ -15,9 +15,17 @@ type Action = MenuItem & { run: (editor: Editor) => void };
 interface Group { title: string; items: Action[] }
 type HandleSide = "in" | "out";
 
+function wholeCurveGroup(control: GeoControl, curve: Curve): Group {
+    return { title: curve.closed ? "闭合曲线" : "曲线", items: [
+        { id: "curve-auto", name: "全部节点改为自动平滑", icon: "nodeAuto", run: editor => editor.wholeCurve(control, "auto") },
+        { id: "curve-line", name: "全部线段改为直线", icon: "segmentLine", run: editor => editor.wholeCurve(control, "line") }
+    ] };
+}
+
 function geometryGroups(selection: Selection, control: GeoControl, curve: Curve, handle?: HandleSide): Group[] {
-    const groups: Group[] = [], { index } = control, node = curve.nodes[index];
+    const groups: Group[] = [], { index } = control;
     if (control.role === "vertex") {
+        const node = curve.nodes[index];
         groups.push({ title: "节点类型", items: nodeModes.map(([id, name, icon]) => ({
             id, name, icon, selected: node.mode === id, disabled: id === "manual" && !canSetManual(curve, index),
             run: editor => editor.pathNodeMode(control, id)
@@ -29,7 +37,7 @@ function geometryGroups(selection: Selection, control: GeoControl, curve: Curve,
             run: editor => editor.removeCurvePart(selection, control) });
         if (items.length) groups.push({ title: "节点", items });
     }
-    else {
+    else if (control.role === "segment") {
         const type = segmentType(curve, index);
         const types: Action[] = segmentTypes.map(([id, name, icon]) => ({
             id, name, icon, selected: type === id, run: editor => editor.segment(control, id)
@@ -41,10 +49,7 @@ function geometryGroups(selection: Selection, control: GeoControl, curve: Curve,
             { id: "delete-segment", name: "删除线段", icon: "delete", danger: true, run: editor => editor.removeCurvePart(selection, control) });
         groups.push({ title: "线段类型", items: types }, { title: "线段", items });
     }
-    groups.push({ title: curve.closed ? "闭合曲线" : "曲线", items: [
-        { id: "curve-auto", name: "全部节点改为自动平滑", icon: "nodeAuto", run: editor => editor.wholeCurve(control, "auto") },
-        { id: "curve-line", name: "全部线段改为直线", icon: "segmentLine", run: editor => editor.wholeCurve(control, "line") }
-    ] });
+    groups.push(wholeCurveGroup(control, curve));
     return groups;
 }
 
@@ -58,8 +63,10 @@ function memberGroup(id: string, group: FunctionMember, index: number): Group {
 
 function geoGroups(node: PlacedGeoNode, control?: GeoControl, handle?: HandleSide): [Group[], Group[]] {
     const id = node.id, c = node.construction, f = node.function;
-    const geometry = control?.role === "vertex" || control?.role === "segment" ? geometryPath(node, control.path) : undefined;
-    const left = control && geometry ? geometryGroups({ kind: "geoNode", id }, control, geometry, handle) : [], right: Group[] = [];
+    const part = control?.role === "vertex" || control?.role === "segment";
+    const geometry = control && (part || control.role === "outline" || control.role === "curve") ? geometryPath(node, control.path) : undefined;
+    const left = control && geometry && (part || geometry.closed) ? geometryGroups({ kind: "geoNode", id }, control, geometry, handle) : [];
+    const right: Group[] = [];
     const outline = control && control.path >= 0 && (geometry || control.role === "outline") ? control.path : undefined;
     if (outline !== undefined && c.type === "outline" && c.outlines.length > 1) {
         right.push({ title: "轮廓 " + (outline + 1), items: [
@@ -95,7 +102,8 @@ export function contextMenuColumns(design: ResolvedDesign, h: Selection, map: bo
     const node = kind === "geoNode" ? geoAt(design, id) : undefined;
     const [left, right] = node && map ? geoGroups(node, control, handle) : [[], []];
     const geometry = kind === "geometry" ? geometryAt(design, id) : undefined;
-    if (geometry && "curve" in geometry && map && control && (control.role === "vertex" || control.role === "segment"))
+    if (geometry && "curve" in geometry && map && control &&
+        (control.role === "vertex" || control.role === "segment" || control.role === "curve" && geometry.curve.closed))
         left.push(...geometryGroups(h, control, geometry.curve, handle));
     if (map && linkedNode) {
         const source = geometryAt(design, linkedNode.id);

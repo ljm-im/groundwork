@@ -1,10 +1,50 @@
 import assert from "node:assert/strict";
 import { type Design, type Point } from "../../src/core/design/v5.ts";
+import { segmentType } from "../../src/core/design/path.ts";
+import { setSegment } from "../../src/core/edit/paths.ts";
 import { holderLayer } from "../../src/core/edit/selection.ts";
 import { mapColors, overlay } from "../../src/render/palette.ts";
 import { distance } from "../../src/core/math/geometry.ts";
 import { addLayer, fixtureCurve, fixtureMark, literalCurve, openCurve, rect, syntheticDesign, withNodeSlope } from "../scenarios.ts";
 import { withCurveMap } from "./curveMapFixture.ts";
+
+export function checkClosedCurveMenus(url: string) {
+    const design = syntheticDesign("ground"), region = rect(-35, -20, -9, 13), independent = rect(10, -20, 32, 13).outlines[0].curve;
+    setSegment(region.outlines[0].curve, 0, "arc");
+    setSegment(independent, 0, "arc");
+    region.outlines.push(rect(-37, 21, -24, 34).outlines[0]);
+    const node = addLayer(design, "A", region, { type: "flat", amount: 1 });
+    design.geoNodes.push(node);
+    design.geometry.B = { label: "闭合曲线 B", independent: true, curve: independent };
+    assert(node.construction.type === "outline" && "curve" in node.construction.outlines[0]);
+    const held = node.construction.outlines[0].curve;
+    return withCurveMap(url, "round46-closed-curve-menus", async ({ authored, click, evaluate, frame, saved, tap, undo }) => {
+        const groups = () => evaluate(() => [...document.querySelectorAll(".context-menu .menu-column")].map(column =>
+            [...column.querySelectorAll(".group-name")].map(title => title.textContent)));
+        const type = async (id: string) => segmentType(literalCurve(await authored(), id), 0);
+        const allLines = ".context-menu [data-option=curve-line]";
+        await tap([-22, -4], 0, "right");
+        assert.equal((await frame()).selectionPath?.at(-1)?.kind, "geometry");
+        assert.deepEqual(await groups(), [["闭合曲线"], ["轮廓 1", "区域", "地件"]]);
+        assert.equal(await type(held), "arc");
+        await click(allLines); await saved();
+        assert.equal(await type(held), "line");
+        await undo();
+        assert.equal(await type(held), "arc");
+
+        await click("[data-tab=layers]");
+        await click("input[data-layer=geometry]");
+        await click("[data-tab=inputs]");
+        await tap([21, -4], 0, "right");
+        assert.deepEqual((await frame()).selectionPath, [{ kind: "geometry", id: "B" }]);
+        assert.deepEqual(await groups(), [["闭合曲线"], ["曲线"]]);
+        assert.equal(await type("B"), "arc");
+        await click(allLines); await saved();
+        assert.equal(await type("B"), "line");
+        await undo();
+        assert.equal(await type("B"), "arc");
+    }, design);
+}
 
 export function checkSelectionHierarchy(url: string) {
     const design: Design = syntheticDesign(), landform = design.geoNodes[1];

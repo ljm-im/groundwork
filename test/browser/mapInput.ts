@@ -32,7 +32,7 @@ export async function checkLayeredHits(url: string) {
             await tap(point, 0, "right");
             assert.equal((await frame()).selection?.id, "B");
             assert.deepEqual(await evaluate(() => [...document.querySelectorAll(".context-menu .group-name")].map(n => n.textContent)),
-                ["轮廓 1", "区域", "地件"]);
+                ["闭合曲线", "轮廓 1", "区域", "地件"]);
             await key("Escape");
         }
 

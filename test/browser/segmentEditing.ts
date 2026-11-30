@@ -238,7 +238,7 @@ export async function checkSegmentEditing(url: string) {
         }));
         await key("Escape");
         await tap(inside, 0, "right");
-        assert.deepEqual(await menuGroups(), [regionGroups]);
+        assert.deepEqual(await menuGroups(), [[outlineGroups[0].at(-1)!], regionGroups]);
         assert.equal((await frame()).vertex, undefined);
         await key("Escape");
         await click("[data-tab=terrain]");

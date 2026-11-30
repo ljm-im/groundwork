@@ -151,7 +151,8 @@ export async function checkRound31Fix(url: string) {
         await dragOutline(0, [-40, 11], -1);
         await tap(inside, 0, "right");
         assert.equal((await frame()).selectionPath?.at(-1)?.kind, "geometry");
-        assert.deepEqual(await evaluate(() => [...document.querySelectorAll(".context-menu .group-name")].map(n => n.textContent)), ["轮廓 1", "区域", "地件"]);
+        assert.deepEqual(await evaluate(() => [...document.querySelectorAll(".context-menu .group-name")].map(n => n.textContent)),
+            ["闭合曲线", "轮廓 1", "区域", "地件"]);
         await key("Escape");
         await click("[data-geo-node=A]"); await tapLayer(inside, "holder", "A");
         await dragOutline(2, inside, -2);
