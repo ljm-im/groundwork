@@ -1,0 +1,10 @@
+{
+    "builtin": {
+        "input": {
+            "seed": "种子"
+        },
+        "field": {
+            "height": "高度"
+        }
+    }
+}
