@@ -12,7 +12,7 @@ import { addLayer, fixtureMark, fixtureSection, literalCurve, openCurve, rect, s
 
 const view = (project: Project, layers: Partial<MapView["layers"]>): MapView => ({
     project: project.view(), layers: { ...layerDefaults, ...layers }, grid: gridDefaults,
-    authored: project.design, curves: curveGraph(project.design), selectionPath: null, displayField: "height", referencedGeo: []
+    authored: project.design, curves: curveGraph(project.design), selectionPath: null, displayField: "height"
 });
 
 test("Text marks read the current field at their map position", () => {

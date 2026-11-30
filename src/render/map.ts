@@ -166,7 +166,6 @@ export type MapView = Readonly<{
     selectionPath: SelectionPath | null;
     hoverPath?: SelectionPath;
     hoverHandle?: "in" | "out" | "arc";
-    referencedGeo: readonly string[];
     referenceCurves?: readonly CurvePlacement[];
     referencePoints?: readonly Point[];
     curveChoices?: readonly CurveChoice[];
@@ -420,8 +419,7 @@ export class ProjectMap {
         const selected = view.selectionPath?.length === 1 && view.selectionPath[0].id === id && view.selectionPath[0].kind === kind;
         const stripSource = kind === "geoNode" && view.draft?.tool === "strip" && view.draft.ids.includes(id);
         if (selected || stripSource) return "selected";
-        if (view.hoverPath?.length === 1 && view.hoverPath[0].kind === kind && view.hoverPath[0].id === id ||
-            kind === "geoNode" && view.referencedGeo.includes(id)) return "hovered";
+        if (view.hoverPath?.length === 1 && view.hoverPath[0].kind === kind && view.hoverPath[0].id === id) return "hovered";
     }
     sectionLineReading(view: MapView, screen: Point, sections: readonly Section<"resolved">[]) {
         if (!sections.length) return;
@@ -748,7 +746,7 @@ export class ProjectMap {
             ctx.lineWidth = (contourStyle.lines[rank]?.width ?? contourStyle.zeroWidth) / scale;
             ctx.stroke(path);
         });
-        const outlined = new Set(view.referencedGeo);
+        const outlined = new Set<string>();
         if (active?.kind === "geoNode") outlined.add(active.id);
         if (view.draft?.tool === "strip") for (const id of view.draft.ids) outlined.add(id);
         if (hovered?.kind === "geoNode") outlined.add(hovered.id);
@@ -756,12 +754,7 @@ export class ProjectMap {
             const r = t.regions.get(id), state = this.outlineState(view, "geoNode", id);
             if (!r || !state) continue;
             const outline = regionOutline(r, g.step);
-            if (r.shape.spine) drawRegionArea(ctx, outline, colors.stripArea);
             strokeHighlight(ctx, colors, state, overlay.selectedWidth / scale, () => {
-                for (const edge of r.shape.spine ?? []) {
-                    line(ctx, [edge.a, edge.b]);
-                    ctx.stroke();
-                }
                 if (id === draggedRegionId && !view.dragCommitting) {
                     ctx.strokeStyle = colors.dragOrigin;
                     ctx.stroke(outline.path);

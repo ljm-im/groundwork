@@ -110,10 +110,20 @@ async function checkStripOverlay(url: string) {
         });
         const view = await frame(), points = world.map(p => pixels(view, p, true));
         await evaluate(points => window.curveMapProbe.pathChecks = points, points);
+        const samples = ([[0, 10], [0, 9]] satisfies Point[]).map(point => pixels(view, point, true));
+        const pixelsAt = () => evaluate(points => {
+            const map = window.curveMapProbe.editor!.map;
+            return points.map(([x, y]) => [...map.ctx.getImageData(Math.floor(x * map.dpr), Math.floor(y * map.dpr), 1, 1).data]);
+        }, samples);
+        await tap([20, 15]);
+        await pointer("mouseMoved", pixels(view, [20, 15]), 0, "none");
+        await paint();
+        const base = await pixelsAt();
         await click("[data-geo-node=B]"); await paint();
         const boundary = () => evaluate(color => window.curveMapProbe.pathStrokes.find(s => s.color === color && s.hits?.every(Boolean)), mapColors.light.accent);
         assert.equal((await boundary())?.alpha, 1);
-        await screenshot("round45-strip-selected");
+        assert.deepEqual(await pixelsAt(), base, "Selection leaves the interior and source edge pixel unchanged");
+        await screenshot("round46-strip-selected");
 
         await tap([20, 15]);
         const row = await evaluate(() => {
@@ -123,6 +133,8 @@ async function checkStripOverlay(url: string) {
         await pointer("mouseMoved", row, 0, "none");
         await wait(() => window.curveMapProbe.frame?.hovered?.id === "B");
         assert.equal((await boundary())?.alpha, .3);
-        await screenshot("round45-strip-hover");
+        assert.deepEqual(await pixelsAt(), base, "Hover leaves the interior and source edge pixel unchanged");
+        assert.deepEqual(await evaluate(() => window.curveMapProbe.editor!.hoverRefs), ["A"]);
+        await screenshot("round46-strip-hover");
     }, design);
 }

@@ -278,7 +278,7 @@ export class Editor {
             snapGuides: this.snapGuides, dragCommitting: this.dragCommitting, dragMark: this.dragMark, dragLabel: this.dragLabel,
             dragSection: this.dragSection, sectionRanges: this.sectionRanges, sectionReading: this.mapSectionReading,
             displayField: this.displayField,
-            layers: { ...this.layers }, grid: { ...this.displayGrid }, referencedGeo: this.hoverRefs,
+            layers: { ...this.layers }, grid: { ...this.displayGrid },
             selectedIssues: this.selectedIssues, issueStart: this.issueStart, referenceCurves: this.referenceCurves, referencePoints: this.referencePoints,
             curveChoices: this.curveChoices, hoveredCurveChoice: draft?.curve?.pick?.hovered
         };
