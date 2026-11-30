@@ -2,7 +2,7 @@
 <header class="topbar">
     <div class="topbar-left">
         <img class="brand" src="./groundwork.svg" alt="">
-        <h1>{i18n.t("app.name")}</h1>
+        <h1>Groundwork</h1>
         <nav class="menu-bar" aria-label={i18n.t("topBar.menuBar")} bind:this={bar}>
             {#each menuIds as id, index (id)}
                 <button id={"menu-" + id} class:active={open === id} aria-haspopup="menu" aria-expanded={open === id}
@@ -34,6 +34,7 @@
     {/key}
 {/if}
 {#if grayscale}<FieldImageDialog {editor} close={() => grayscale = false} />{/if}
+{#if about}<AboutDialog close={closeAbout} />{/if}
 
 <style>
     .topbar {
@@ -82,6 +83,7 @@
     import { menuDirection } from "../state/popup.ts";
     import { type Appearance } from "../state/theme.ts";
     import * as session from "../state/session.svelte.ts";
+    import AboutDialog from "./AboutDialog.svelte";
     import FieldImageDialog from "./FieldImageDialog.svelte";
     import Icon from "./Icon.svelte";
     import Menu, { type MenuItem } from "./Menu.svelte";
@@ -90,18 +92,18 @@
         editor: session.Editor; appearance: Appearance; chooseAppearance: (value: Appearance) => void;
     } = $props();
     const saveStateLabels = { saved: "topBar.saved", dirty: "topBar.dirty", saving: "topBar.saving", failed: "topBar.failed" } as const;
-    const menuIds = ["file", "edit", "view"] as const;
+    const menuIds = ["file", "edit", "view", "help"] as const;
     type MenuId = typeof menuIds[number];
     type Command = MenuItem & { run: () => void };
     type Groups = { title?: string; items: Command[] }[];
-    const menuNames = { file: i18n.t("topBar.file"), edit: i18n.t("topBar.edit"), view: i18n.t("topBar.view") };
+    const menuNames = { file: i18n.t("topBar.file"), edit: i18n.t("topBar.edit"), view: i18n.t("topBar.view"), help: i18n.t("topBar.help") };
     const appearances = { system: i18n.t("topBar.system"), light: i18n.t("topBar.light"), dark: i18n.t("topBar.dark") };
 
     const buttons = $state<HTMLButtonElement[]>([]);
     let bar = $state<HTMLElement>(null!);
     let open = $state<MenuId | null>(null), openingKey = $state<string>();
     let pointerOpened = $state(false), retainedInput = $state<HTMLElement>();
-    let grayscale = $state(false);
+    let grayscale = $state(false), about = $state(false);
 
     let unavailable = $derived(editor.busy || !editor.files.supported), noProject = $derived(unavailable || !editor.project);
     let undoDisabled = $derived(editor.busy || !editor.canUndo), redoDisabled = $derived(editor.busy || !editor.canRedo);
@@ -122,9 +124,14 @@
         ] }],
         view: [{ title: i18n.t("topBar.appearance"), items: (Object.keys(appearances) as Appearance[]).map(id => ({
             id, name: appearances[id], selected: id === appearance, run: () => chooseAppearance(id)
-        })) }]
+        })) }],
+        help: [{ items: [{ id: "about", name: i18n.t("about.menuItem"), run: () => about = true }] }]
     });
 
+    function closeAbout() {
+        about = false;
+        buttons[menuIds.indexOf("help")].focus({ preventScroll: true });
+    }
     function preserveInput(event: PointerEvent) {
         if (event.button === 0 && isEditableText(document.activeElement)) event.preventDefault();
     }

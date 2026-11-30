@@ -1,0 +1,1 @@
+declare const __GROUNDWORK_COMMIT__: string;

@@ -18,7 +18,7 @@ import { checkProfilesAndLabels } from "./round41.ts";
 import { checkVisibleSearch } from "./visibleSearch.ts";
 import { createBrowserServer, startChromium } from "./chromium.ts";
 import { installPickers } from "./filePickers.ts";
-import { checkAppearance, checkCompactSave, checkFileMenu } from "./appearance.ts";
+import { checkAbout, checkAppearance, checkCompactSave, checkFileMenu } from "./appearance.ts";
 import { checkStripSelection } from "./stripSelection.ts";
 import { checkMapSelection } from "./mapSelection.ts";
 import { checkMapIssues } from "./mapIssues.ts";
@@ -43,10 +43,11 @@ test("Editor interactions in Chromium", async t => {
     const server = await createBrowserServer();
     try {
         await server.listen();
-        const url = server.resolvedUrls!.local[0];
+        const url = server.resolvedUrls!.local[0], commit: string = JSON.parse(server.config.define!.__GROUNDWORK_COMMIT__);
         await t.test("Editor workflows in Chromium", () => checkEditor(url));
         await t.test("Appearance changes in Chromium", () => checkAppearance(url));
         await t.test("Menu bar, file shortcuts and Save As in Chromium", () => checkFileMenu(url));
+        await t.test("About dialog and license in Chromium", () => checkAbout(url, commit));
         await t.test("Platform history shortcuts in Chromium", () => checkPlatformHistory(url));
         await t.test("Built-in declarations and empty variable choices in Chromium", () => checkNumericDeclarations(url));
         await t.test("An edited design saves as compact JSON in Chromium", () => checkCompactSave(url));
@@ -64,7 +65,6 @@ test("Editor interactions in Chromium", async t => {
         await t.test("Map overlays in Chromium", () => checkMapOverlays(url));
         await t.test("Coarse numeric drag previews in Chromium", () => checkCoarsePreview(url));
         await t.test("Terrain worker, viewport and sampled expressions in Chromium", () => checkWorkerTerrain(url));
-        const commit: string = JSON.parse(server.config.define!.__GROUNDWORK_COMMIT__);
         await t.test("Terrain export with shared memory in Chromium", () => checkWorkerExport(url, commit, true));
         await t.test("Grayscale and relief image export in Chromium", () => checkImageExport(url));
         await t.test("Curve handles and camera zoom in Chromium", () => checkCurveZoom(url));

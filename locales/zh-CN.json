@@ -69,6 +69,7 @@
         "side": "{{name}}一侧"
     },
     "topBar": {
+        "help": "帮助",
         "menuBar": "菜单栏",
         "file": "文件",
         "edit": "编辑",
@@ -623,5 +624,10 @@
     },
     "app": {
         "name": "Groundwork（石出）"
+    },
+    "about": {
+        "menuItem": "关于",
+        "description": "户外场地编辑器，为 agent 建模整理资料。",
+        "license": "以 <license/> 协议开源"
     }
 }

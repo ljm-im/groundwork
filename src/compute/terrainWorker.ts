@@ -3,8 +3,6 @@ import { TerrainQueue } from "./terrainQueue.ts";
 import { ThreadPool } from "./pool.ts";
 import { webPool } from "./webPool.ts";
 
-declare const __GROUNDWORK_COMMIT__: string;
-
 const channel = self as unknown as {
     onmessage: (event: MessageEvent<Command>) => void;
     postMessage(reply: Reply, transfer: ArrayBuffer[]): void;

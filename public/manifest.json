@@ -1,7 +1,7 @@
 {
     "id": "./",
-    "name": "Groundwork (\u77f3\u51fa)",
-    "short_name": "Groundwork",
+    "name": "Groundwork",
+    "short_name": "Groundwork (石出)",
     "description": "An outdoor site editor that prepares design data for agents to model.",
     "lang": "en",
     "start_url": "./",

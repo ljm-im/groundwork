@@ -504,7 +504,7 @@ export function attachController(editor: session.Editor, canvas: HTMLCanvasEleme
     window.addEventListener("blur", stopSpacePan, { signal });
     document.addEventListener("keydown", ev => {
         if (composingKey(ev) || ev.defaultPrevented && !(ev.key === "Escape" && editor.tool !== "select")) return;
-        if (ev.target instanceof Element && ev.target.closest("#grayscale-export")) return;
+        if (ev.target instanceof Element && ev.target.closest("#grayscale-export, #about-dialog")) return;
         const fileKey = (ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase();
         if (fileKey === "s" || fileKey === "o" && !ev.shiftKey) {
             ev.preventDefault();

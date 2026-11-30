@@ -167,19 +167,30 @@ export function checkEditorSource() {
 
 export function checkLocalization() {
     const cjk = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]/u;
+    const manifest = resolve(root, "public/manifest.json");
     const used = new Set<string>(), prefixes = new Set<string>();
     for (const directory of ["src", "public"]) {
         for (const entry of readdirSync(resolve(root, directory), { recursive: true, withFileTypes: true })) {
             if (!entry.isFile() || !/\.(?:[cm]?[jt]s|svelte|css|html|json|svg|txt|webmanifest)$/u.test(entry.name)) continue;
             const path = resolve(entry.parentPath, entry.name), source = readFileSync(path, "utf8");
-            assert.doesNotMatch(source, cjk, relative(root, path));
+            const file = relative(root, path);
+            let checked = source;
+            if (path === manifest) {
+                const metadata = JSON.parse(source);
+                if (metadata.short_name === "Groundwork (石出)") {
+                    delete metadata.short_name;
+                    checked = source.replace(/"short_name"\s*:\s*"Groundwork \(石出\)"/u, "");
+                }
+                assert.doesNotMatch(JSON.stringify(metadata), cjk, file);
+            }
+            assert.doesNotMatch(checked, cjk, file);
             if (directory !== "src") continue;
             for (const [, key] of source.matchAll(/["'\x60]([a-z][\w-]*(?:\.[\w-]+)+)["'\x60]/giu)) used.add(key);
             for (const [, prefix] of source.matchAll(/\x60([a-z][\w.-]*)\.\$\{/giu)) prefixes.add(prefix + ".");
         }
     }
     const html = readFileSync(resolve(root, "index.html"), "utf8");
-    assert.doesNotMatch(html.replace("<title>Groundwork (石出)</title>", ""), cjk, "index.html");
+    assert.doesNotMatch(html, cjk, "index.html");
 
     const catalog = readFileSync(resolve(root, "locales/zh-CN.json"), "utf8");
     assert.doesNotMatch(catalog, /[「」·]/u, "locales/zh-CN.json");

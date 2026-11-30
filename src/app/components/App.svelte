@@ -23,6 +23,7 @@
     let theme = $derived(resolveTheme(appearance, systemDark));
 
     function contextMenu(event: MouseEvent) {
+        if (event.target instanceof Element && event.target.closest("#about-dialog")) return;
         if (!isEditableText(event.target)) event.preventDefault();
     }
     function chooseAppearance(value: Appearance) {

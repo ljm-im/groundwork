@@ -161,12 +161,14 @@ test("Install and activation take control and remove only old Groundwork caches"
 });
 
 test("The install manifest uses relative paths and ships each icon at its declared size", async () => {
-    const manifest = JSON.parse(await readFile(new URL("manifest.json", publicRoot), "utf8")) as {
+    const manifestText = await readFile(new URL("manifest.json", publicRoot), "utf8");
+    const manifest = JSON.parse(manifestText) as {
         id: string; name: string; short_name: string; lang: string; start_url: string; scope: string; display: string;
         icons: { src: string; purpose: string; sizes: string; type: string }[];
     };
     assert.deepEqual([manifest.id, manifest.start_url, manifest.scope], ["./", "./", "./"]);
-    assert.deepEqual([manifest.name, manifest.short_name, manifest.lang, manifest.display], ["Groundwork (石出)", "Groundwork", "en", "standalone"]);
+    assert.deepEqual([manifest.name, manifest.short_name, manifest.lang, manifest.display], ["Groundwork", "Groundwork (石出)", "en", "standalone"]);
+    assert.match(manifestText, /"short_name"\s*:\s*"Groundwork \(石出\)"/u);
     assert.deepEqual(manifest.icons.map(({ purpose, sizes }) => [purpose, sizes]),
         [["any", "any"], ["any", "192x192"], ["any", "512x512"], ["maskable", "512x512"]]);
     for (const { src, sizes, type } of manifest.icons) {

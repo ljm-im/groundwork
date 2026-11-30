@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
 import { parseDesign, serializeDesign } from "../../src/core/design/model.ts";
 import { fixtureSection, addLayer, rect, syntheticDesign } from "../scenarios.ts";
 import { startChromium } from "./chromium.ts";
@@ -301,7 +302,7 @@ export function checkFileMenu(url: string) {
     return withCurveMap(url, "round46-file-menu", async ({ cdp, click, evaluate, fileAction, key, saved, wait }) => {
         const file = "#menu-file", edit = "#menu-edit";
         assert.deepEqual(await evaluate(() => [document.querySelector(".topbar h1")?.textContent, document.title, document.documentElement.lang]),
-            ["Groundwork（石出）", "Groundwork（石出）", "zh-CN"]);
+            ["Groundwork", "Groundwork", "zh-CN"]);
         await click(file);
         assert(await evaluate(() => document.querySelector(".topbar-menu[aria-label=文件]")?.matches(":popover-open")));
         assert.equal(await evaluate(() => document.querySelector(".topbar-menu [data-option=export]")?.textContent?.trim()), "建模资料（.zip）…");
@@ -326,7 +327,11 @@ export function checkFileMenu(url: string) {
         await key("ArrowRight");
         await wait(() => document.activeElement?.getAttribute("data-option") === "system");
         await key("ArrowRight");
+        await wait(() => document.activeElement?.getAttribute("data-option") === "about");
+        await key("ArrowRight");
         await wait(() => document.activeElement?.getAttribute("data-option") === "new");
+        await key("ArrowLeft");
+        await wait(() => document.activeElement?.getAttribute("data-option") === "about");
         await key("ArrowLeft");
         await wait(() => document.activeElement?.getAttribute("data-option") === "system");
         await key("Escape");
@@ -390,6 +395,88 @@ export function checkFileMenu(url: string) {
         assert.notEqual((await read("round46-file-menu.json")).prompt, "在另存时改动");
         assert.notEqual((await read("round46-file-menu.json")).prompt, "在另存后改动");
     });
+}
+
+export async function checkAbout(url: string, commit: string) {
+    const metadata = JSON.parse(await readFile(new URL("../../package.json", import.meta.url), "utf8")) as { version: string; license: string };
+    const license = await readFile(new URL("../../LICENSE", import.meta.url), "utf8");
+    const browser = await startChromium();
+    const { cdp, click, evaluate, key, mouse, wait } = browser;
+    const help = "#menu-help", item = ".topbar-menu [data-option=about]";
+    const dialog = "#about-dialog", toggle = dialog + " [aria-controls=about-license]";
+    const open = async () => {
+        await click(help);
+        await click(item);
+        await wait(() => !!document.querySelector("#about-dialog:modal"));
+    };
+    const closed = () => wait(() => !document.querySelector("#about-dialog") && document.activeElement?.id === "menu-help");
+    try {
+        await cdp("Page.navigate", { url });
+        await wait(() => !!document.querySelector("#menu-help") && !!document.querySelector(".empty-state"));
+        await click(help);
+        const menu = await evaluate(() => {
+            const popup = document.querySelector(".topbar-menu")!;
+            return {
+                label: popup.getAttribute("aria-label"), shortcut: !!popup.querySelector(".menu-reading"),
+                items: [...popup.querySelectorAll<HTMLButtonElement>("button")].map(button => [button.textContent?.trim(), button.disabled, button.getAttribute("role")])
+            };
+        });
+        assert.deepEqual(menu, { label: "帮助", shortcut: false, items: [["关于", false, "menuitem"]] });
+        await click(item);
+        await wait(() => !!document.querySelector("#about-dialog:modal"));
+        const info = await evaluate(() => {
+            const dialog = document.querySelector<HTMLDialogElement>("#about-dialog")!;
+            const name = document.getElementById(dialog.getAttribute("aria-labelledby")!)!;
+            const image = dialog.querySelector("img")!;
+            return {
+                name: name.textContent, description: name.nextElementSibling?.textContent,
+                version: dialog.querySelector("[data-about-version]")?.textContent,
+                image: [image.getAttribute("src"), image.alt],
+                headings: dialog.querySelectorAll("h2").length,
+                links: [...dialog.querySelectorAll("a")].map(a => [a.href, a.target, a.rel, a.textContent]),
+                copyright: dialog.querySelector(".meta")?.children[2].textContent,
+                selectable: getComputedStyle(name).userSelect
+            };
+        });
+        assert.equal(info.name, "Groundwork（石出）");
+        assert.equal(info.description, "户外场地编辑器，为 agent 建模整理资料。");
+        assert.equal(info.version, "v" + metadata.version + (commit ? "（" + commit.slice(0, 7) + "）" : ""));
+        assert.deepEqual(info.image, ["./groundwork.svg", ""]);
+        assert.equal(info.headings, 0);
+        assert.deepEqual(info.links, [
+            ["https://github.com/ljm-im/groundwork", "_blank", "noopener noreferrer", "https://github.com/ljm-im/groundwork"],
+            ["https://github.com/ljm12914", "_blank", "noopener noreferrer", "LJM12914"]
+        ]);
+        assert.equal(info.copyright, "Copyright © " + new Date().getFullYear() + " LJM12914");
+        assert.equal(info.selectable, "text");
+        assert.equal(await evaluate(() => document.querySelector(".license-link")?.parentElement?.textContent), "以 " + metadata.license + " 协议开源");
+        const licenseState = () => evaluate(() => {
+            const pane = document.querySelector<HTMLPreElement>("#about-license")!;
+            const control = document.querySelector("[aria-controls=about-license]")!;
+            return { expanded: control.getAttribute("aria-expanded"), hidden: pane.hidden,
+                scrollable: pane.scrollHeight > pane.clientHeight && getComputedStyle(pane).overflowY === "auto" };
+        });
+        assert.deepEqual(await licenseState(), { expanded: "false", hidden: true, scrollable: false });
+        await click(toggle);
+        assert.deepEqual(await licenseState(), { expanded: "true", hidden: false, scrollable: true });
+        assert.equal(await evaluate(() => document.querySelector("#about-license")!.textContent), license);
+        await click(toggle);
+        assert.deepEqual(await licenseState(), { expanded: "false", hidden: true, scrollable: false });
+        await key("Escape");
+        await closed();
+
+        await open();
+        await mouse("mousePressed", 12, 120);
+        await mouse("mouseReleased", 12, 120);
+        await closed();
+
+        await open();
+        await click(dialog + " form button");
+        await closed();
+    }
+    finally {
+        await browser.close();
+    }
 }
 
 export function checkCompactSave(url: string) {
