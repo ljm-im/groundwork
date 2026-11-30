@@ -35,6 +35,7 @@ function checkDirectory(directory: string, graph: Map<string, Set<string>>) {
         const file = ts.createSourceFile(path, readFileSync(path, "utf8"), ts.ScriptTarget.Latest, true);
         const inCore = directory === core, inRender = directory === render, inTests = directory === tests;
         const inBrowser = inTests && path.startsWith(browserTests + sep);
+        const inServiceWorkerTest = inTests && entry.name === "serviceworker.test.ts";
         const inPoolTest = inTests && ["parallelBlocks.ts", "parallelTerrain.test.ts"].includes(entry.name);
         if (inCore) graph.set(path, new Set());
         function fail(node: ts.Node, reason: string): never {
@@ -47,7 +48,7 @@ function checkDirectory(directory: string, graph: Map<string, Set<string>>) {
             if (!ts.isStringLiteral(node)) fail(node, "Use a literal module specifier.");
             const name = node.text;
             if (inTests && testImports.has(name) || inBrowser && browserImports.has(name) ||
-                inPoolTest && name === "node:worker_threads") return;
+                inPoolTest && name === "node:worker_threads" || inServiceWorkerTest && (name === "node:vm" || name === "node:fs/promises")) return;
             if (!name.startsWith(".")) fail(node, "Unexpected dependency " + name);
             const target = resolve(entry.parentPath, name);
             if (inCore && target.startsWith(i18n + sep)) {

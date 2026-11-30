@@ -1,0 +1,18 @@
+{
+    "id": "./",
+    "name": "Groundwork (\u77f3\u51fa)",
+    "short_name": "Groundwork",
+    "description": "An outdoor site editor that prepares design data for agents to model.",
+    "lang": "en",
+    "start_url": "./",
+    "scope": "./",
+    "display": "standalone",
+    "theme_color": "#f2f5ed",
+    "background_color": "#f2f5ed",
+    "icons": [
+        { "src": "./groundwork.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" },
+        { "src": "./icons/192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+        { "src": "./icons/512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+        { "src": "./icons/maskable.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+    ]
+}
