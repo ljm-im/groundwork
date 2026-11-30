@@ -146,7 +146,7 @@ test("Declarations report all writers, nested inputs and marks, and bindings ret
     d.geoNodes.pop();
     d.geoNodes.shift();
     d.geoNodes.push(addLayer(d, "B", rect(1, 1, 8, 8), { type: "mountain", valleys: [], ridges: [], peaks: [{ at: [2, 2], height: bindHeight(variable), radius: 3, scale: 1, noise: 0 }], floor: bindHeight(variable) }));
-    d.marks.push(fixtureMark(d, { id: "C", label: "C", kind: "text", point: [2, 2], follow: "map", elevation: bindHeight(variable), showElevation: true }));
+    d.marks.push(fixtureMark(d, { id: "C", label: "C", kind: "scale", point: [2, 2], follow: "map", length: bindHeight(variable) }));
     n.function = { type: "noise", amplitude: bindField(field), scale: 3 }; n.field = field;
     for (const [kind, id, count] of [["input", variable, 3], ["field", field, 2]] as const) {
         const uses = removalUses(d, kind, id).map(removalUseName), before = serializeDesign(d);

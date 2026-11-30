@@ -80,10 +80,10 @@ test("Noise validates its inputs", () => {
 test("Removing a referenced custom input lists every layer and mark location", () => {
     const d = syntheticDesign();
     delete d.inputs.A;
-    d.marks = [fixtureMark(d, { id: "B", label: "B", kind: "text", point: [1, 1], follow: "map", elevation: "{input:A}", showElevation: true })];
+    d.marks = [fixtureMark(d, { id: "B", label: "B", kind: "scale", point: [1, 1], follow: "map", length: "{input:A}" })];
     d.geoNodes.push(addLayer(d, "C", rect(2, 2, 5, 5), { type: "flat", amount: "{input:A}", feather: 0 }));
     assert.throws(() => parseDesign(d), error => error instanceof Error &&
-        ["geoNodes[1].function.amount", "geoNodes[2].function.amount", "marks[0].elevation"].every(p => error.message.includes(p)));
+        ["geoNodes[1].function.amount", "geoNodes[2].function.amount", "marks[0].length"].every(p => error.message.includes(p)));
 });
 
 test("Supported owners preserve optional prompts, whitespace and empty prompt omission", () => {
@@ -110,7 +110,7 @@ test("Labels omit their defaults and marks round-trip with expressions and ancho
     const d: Design = syntheticDesign();
     d.sections.push(fixtureSection(d, { id: "S", label: "S", points: [[0, 0], [1, 1]] }));
     d.marks.push(fixtureMark(d, { id: "M", kind: "scale", label: "M", point: [1, 1], follow: "screen", length: "{input:A} + 3" }),
-        fixtureMark(d, { id: "T", kind: "text", label: "T", point: [3, 2], follow: "map", elevation: "{geo:G.value}", showElevation: true }));
+        fixtureMark(d, { id: "T", kind: "text", label: "T", point: [3, 2], follow: "map", showValue: true }));
     const others = [...d.sections, ...d.marks];
     // Unset and explicit defaults produce identical bytes for every kind.
     const defaults = serializeDesign(d);
@@ -127,7 +127,7 @@ test("Labels omit their defaults and marks round-trip with expressions and ancho
     const [scale, text] = numeric.marks;
     assert(scale.kind === "scale" && text.kind === "text");
     assert.equal(scale.length, 10);
-    assert.equal(text.elevation, 4);
+    assert.equal(text.showValue, true);
     assert.deepEqual(text.point, [3, 2]);
     const initial = newDesign([48, 72]);
     assert.deepEqual(initial.marks[0].screen, [48, 72]);
@@ -140,6 +140,20 @@ test("Labels omit their defaults and marks round-trip with expressions and ancho
     assert.equal(serializeDesign(parseDesign(switched)), switched);
     assert.throws(() => parseDesign({ ...saved, marks: [{ ...saved.marks[0], follow: "map", length: "0 - 1" }] }), /marks\[0\].length/);
     assert.throws(() => parseDesign({ ...saved, marks: [{ ...saved.marks[1], showLabel: "false" }] }), /marks\[0\].showLabel/);
+});
+
+test("Text marks omit the default display mode and reject retired storage", () => {
+    const design: Design = syntheticDesign();
+    const mark = fixtureMark(design, { id: "A", label: "A", kind: "text", point: [3, 2], follow: "map", showValue: false });
+    design.marks = [mark];
+    assert.equal(JSON.parse(serializeDesign(design)).marks[0].showValue, undefined);
+    for (const key of ["elevation", "showElevation"]) {
+        assert.throws(() => parseDesign({ ...design, marks: [{ ...mark, [key]: false }] }),
+            new RegExp("marks\\[0\\]\\." + key + " 退役键"));
+    }
+    assert.throws(() => parseDesign({ ...design, marks: [{ ...mark, showValue: 1 }] }), /marks\[0\]\.showValue 无效/);
+    design.inputs.A.value = "{mark:A.elevation}";
+    assert.throws(() => parseDesign(design), /找不到数类型属性“A\.elevation”/);
 });
 
 test("Map names save and validate finite two-coordinate offsets", () => {

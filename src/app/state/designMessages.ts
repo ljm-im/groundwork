@@ -37,7 +37,8 @@ export function designProblemText({ location, message }: DesignProblem, d: Desig
     else if (kind === "mark") {
         const mark = d.marks.find(m => m.id === id);
         label = mark?.label;
-        if (mark && key === markParameters[mark.kind].key[0]) property = markParameters[mark.kind].label;
+        if (mark?.kind === "scale" && key === markParameters.scale.key[0]) property = markParameters.scale.label;
+        else if (key === "showValue") property = "显示场数值";
         else if (key === "follow") property = "跟随";
     }
     else if (kind === "geometry") label = d.geometry[id]?.label;

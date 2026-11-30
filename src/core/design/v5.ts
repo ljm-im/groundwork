@@ -15,13 +15,12 @@ export interface Section<State extends GeometryState = "authored"> extends MapLa
 export type MarkFollow = "screen" | "map";
 type MarkBase<State extends GeometryState> = Labeled & { point: Position<State>; follow: MarkFollow } &
     (State extends "resolved" ? object : { screen: Point });
-export type TextMark<N = Expression, State extends GeometryState = "authored"> = MarkBase<State> & {
+export type TextMark<State extends GeometryState = "authored"> = MarkBase<State> & {
     kind: "text";
-    elevation?: N;
-    showElevation?: boolean;
+    showValue?: boolean;
 };
 export type ScaleMark<N = Expression, State extends GeometryState = "authored"> = MarkBase<State> & { kind: "scale"; length?: N };
-export type Mark<N = Expression, State extends GeometryState = "authored"> = TextMark<N, State> | ScaleMark<N, State>;
+export type Mark<N = Expression, State extends GeometryState = "authored"> = TextMark<State> | ScaleMark<N, State>;
 
 export const defaultFollow = (kind: Mark["kind"]): MarkFollow => kind === "scale" ? "screen" : "map";
 

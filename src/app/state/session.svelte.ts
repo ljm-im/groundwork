@@ -1347,7 +1347,7 @@ export class Editor {
         }
         else if (kind === "mark") {
             const mark = this.project.resolved.marks.find(m => m.id === id)!;
-            if (mark.follow === "map") this.map.revealMark(mark);
+            if (mark.follow === "map") this.map.revealMark(mark, this.mapView ?? undefined);
         }
     }
     private scrollToIssues(issues: Issue[]) {
@@ -1414,7 +1414,7 @@ export class Editor {
             const follow = defaultFollow(kind), [x, y] = this.map.world(...screen);
             const point = holdPoint(d, [+x.toFixed(2), +y.toFixed(2)]);
             d.marks.push(kind === "scale" ? { id, kind, label: "比例尺", point, screen, follow, length: markParameters.scale.default } :
-                { id, kind, label: "文字标记 " + id.slice(5), point, screen, follow, elevation: markParameters.text.default });
+                { id, kind, label: "文字标记 " + id.slice(5), point, screen, follow });
             return { kind: "mark", id };
         });
     }

@@ -19,7 +19,8 @@ export function checkVisibleSearch(url: string) {
         { ...addLayer(d, "strip-key", { type: "strip", of: [terrace.id], widths: [1, 2] }, { type: "blend" }), label: "过渡带丙" },
         { ...addLayer(d, "field-writer", rect(2, 2, 7, 7), { type: "ground", value: 2 }, "field-key"), label: "覆盖区丁" }
     );
-    d.marks.push(fixtureMark(d, { id: "mark-key", label: "测点", kind: "text", follow: "map", point: [25, 13], elevation: 2 }));
+    d.marks.push(fixtureMark(d, { id: "mark-key", label: "测点", kind: "text", follow: "map", point: [25, 13] }),
+        fixtureMark(d, { id: "scale-key", label: "标尺甲", kind: "scale", follow: "map", point: [25, -13] }));
     return withCurveMap(url, "round41-visible-search", async page => {
         const { cdp, click, evaluate, key, paint, wait } = page;
         const search = async (id: string, value: string) => {
@@ -70,7 +71,7 @@ export function checkVisibleSearch(url: string) {
         for (const [term, id, present] of [
             ["水位", "input:input-key", true], ["input-key", "input:input-key", false], ["shown-key", "input:shown-key", true],
             ["ground-key", "geo:ground-key", false], ["数值", "geo:ground-key", false], ["高度", "field:height", true],
-            ["测点", "mark:mark-key", true], ["mark-key", "mark:mark-key", false], ["底盘", "geo:ground-key", true]
+            ["测点", "mark:mark-key", false], ["标尺甲", "mark:scale-key", true], ["scale-key", "mark:scale-key", false], ["底盘", "geo:ground-key", true]
         ] as const) {
             await word(term);
             await has(option(id), present);

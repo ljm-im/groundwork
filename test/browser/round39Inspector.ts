@@ -179,7 +179,7 @@ export function checkInspectorActions(url: string) {
 export function checkParameterSources(url: string) {
     const d: Design = syntheticDesign();
     d.geoNodes.push(addLayer(d, "F", rect(2, -12, 14, 5), { type: "flat", amount: "{field:height} * .5" }));
-    d.marks.push(fixtureMark(d, { id: "M", kind: "text", label: "测点", point: [0, 0], elevation: 13, follow: "map" }),
+    d.marks.push(fixtureMark(d, { id: "M", kind: "text", label: "测点", point: [0, 0], follow: "map" }),
         fixtureMark(d, { id: "R", kind: "scale", label: "地图比例尺", point: [22, 23], length: 10, follow: "map" }));
     return withCurveMap(url, "round39-parameter-sources", async page => {
         const { authored, cdp, click, evaluate, key, saved, undo, wait } = page;
@@ -230,16 +230,13 @@ export function checkParameterSources(url: string) {
         await key("Escape");
 
         await click(toggle("羽化宽度"));
+        assert.equal(await evaluate(s => !!document.querySelector(s), option("mark:M")), false);
         await click(option("mark:R"));
-        await wait(s => !!document.querySelector(s), option("mark:R.length"));
-        await key("Escape");
-        await click(toggle("羽化宽度"));
-        await click(option("mark:M"));
-        await click(option("mark:M.elevation"));
+        await click(option("mark:R.length"));
         await key("Enter");
         await saved();
         const f = (await authored()).geoNodes[1].function;
         assert(f.type === "flat");
-        assert.equal(f.feather, "{mark:M.elevation}");
+        assert.equal(f.feather, "{mark:R.length}");
     }, d);
 }

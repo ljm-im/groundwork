@@ -98,8 +98,8 @@ export function parameters(d: Design, geoIndex?: number, curves = curveGraph(d),
         }
     }
     if (geoIndex === undefined) d.marks.forEach((m, index) => {
-        if (!includeInactive && m.kind === "scale" && m.follow === "screen") return;
-        const p = markParameters[m.kind];
+        if (m.kind !== "scale" || !includeInactive && m.follow === "screen") return;
+        const p = markParameters.scale;
         add({ kind: "mark", id: m.id, index, path: p.key }, m.label, ["marks", index], p.key, p.label, p.type, p.default, undefined, p);
     });
     return slots;

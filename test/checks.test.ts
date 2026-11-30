@@ -15,27 +15,37 @@ const view = (project: Project, layers: Partial<MapView["layers"]>): MapView => 
     authored: project.design, curves: curveGraph(project.design), selectionPath: null, displayField: "height", referencedGeo: []
 });
 
-test("Text marks show the resolved authored elevation when enabled", () => {
+test("Text marks read the current field at their map position", () => {
     const d = syntheticDesign();
-    d.marks.push(fixtureMark(d, { id: "A", label: "A", kind: "text", point: [1, 2], follow: "map", elevation: "{input:A}", showElevation: true }));
+    d.marks.push(fixtureMark(d, { id: "A", label: "A", kind: "text", point: [1, 2], follow: "map", showValue: true }));
+    d.geoNodes[0].function = { type: "ground", value: "{input:A}" };
+    d.fields.F = { label: "F", precision: .01 };
+    d.geoNodes.push(addLayer(d, "F", rect(-5, -5, 5, 5), { type: "ground", value: .42 }, "F"));
     d.inputs.A.value = 9;
     const project = new Project(d), mark = project.resolved.marks[0];
     assert(mark.kind === "text");
     const text: string[] = [];
-    const ctx = { save() {}, restore() {}, beginPath() {}, arc() {}, fill() {}, stroke() {}, strokeText() {}, measureText: () => ({ width: 15 }),
-        fillText: (value: string) => text.push(value) } as unknown as CanvasRenderingContext2D;
-    const map: ProjectMap = Object.assign(Object.create(ProjectMap.prototype), { markScreen: () => [0, 0] });
-    function draw() {
-        map["drawMarks"](ctx, view(project, { marks: true }), mapColors.light);
+    const ctx = { save() {}, restore() {}, strokeText() {}, measureText: () => ({
+        width: 15, actualBoundingBoxAscent: 8, actualBoundingBoxDescent: 2, actualBoundingBoxLeft: 7, actualBoundingBoxRight: 8
+    }),
+    fillText: (value: string) => text.push(value) } as unknown as CanvasRenderingContext2D;
+    const map: ProjectMap = Object.assign(Object.create(ProjectMap.prototype), { ctx, width: 300, height: 300, markObstacles: [], markScreen: () => [0, 0] });
+    function draw(displayField = "height", point?: Point) {
+        map["drawMarks"](ctx, { ...view(project, { marks: true }), displayField, dragMark: point && { id: "A", point } }, mapColors.light);
         return text.at(-1);
     }
-    assert.equal(draw(), "A 9.0 m");
+    assert.equal(draw(), "9.0 m");
+    assert.equal(draw("F"), "0.42");
+    assert.equal(draw("F", [70, 70]), "–");
     d.inputs.A.value += 2;
     project.update();
     const changed = project.resolved.marks[0];
     assert(changed.kind === "text");
-    assert.equal(draw(), "A 11.0 m");
-    changed.showElevation = false;
+    assert.equal(draw(), "11.0 m");
+    changed.follow = "screen";
+    assert.equal(draw(), "A");
+    changed.follow = "map";
+    changed.showValue = false;
     assert.equal(draw(), "A");
 });
 

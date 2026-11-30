@@ -9,16 +9,18 @@
             <PropertySelect label="跟随" value={mark!.follow} options={follows} choose={value => editor.setMarkFollow(mark!.id, value as MarkFollow)} />
             {#if mark.follow === "map"}
                 <PointInput {editor} label="位置" />
-            {/if}
-            {#if mark!.kind === "text"}
-                <CheckboxRow label="显示高度" checked={mark.showElevation ?? false} change={visible => {
-                    editor.edit(d => {
-                        const m = d.marks[index]; if (m.kind === "text") m.showElevation = visible;
-                    });
-                }} />
-                <NumberInput {editor} label={markParameters.text.label} unit={markParameters.text.unit} step={markParameters.text.step} address={["marks", index, ...markParameters.text.key]} self={"mark:" + mark!.id + ".elevation"} />
-            {:else if mark!.follow === "map"}
-                <NumberInput {editor} label={markParameters.scale.label} unit={markParameters.scale.unit} step={markParameters.scale.step} address={["marks", index, ...markParameters.scale.key]} self={"mark:" + mark!.id + ".length"} />
+                {#if mark.kind === "text"}
+                    <CheckboxRow label="显示场数值" checked={mark.showValue ?? false} change={visible => {
+                        editor.edit(d => {
+                            const m = d.marks[index];
+                            if (m.kind !== "text") return;
+                            if (visible) m.showValue = true;
+                            else delete m.showValue;
+                        });
+                    }} />
+                {:else}
+                    <NumberInput {editor} label={markParameters.scale.label} unit={markParameters.scale.unit} step={markParameters.scale.step} address={["marks", index, ...markParameters.scale.key]} self={"mark:" + mark!.id + ".length"} />
+                {/if}
             {/if}
         </Part>
     </PropertyPane>

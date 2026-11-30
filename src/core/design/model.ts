@@ -39,8 +39,8 @@ export function parseDesign(text: unknown, allowBrokenReferences = false): Desig
         if (mark.follow === undefined) mark.follow = defaultFollow(mark.kind);
         check(mark.follow === "screen" || mark.follow === "map", "无效", at(["follow"]));
         if (mark.kind === "text") {
-            check(mark.showElevation === undefined || typeof mark.showElevation === "boolean", "无效", at(["showElevation"]));
-            if (mark.elevation === undefined) mark.elevation = markParameters.text.default;
+            for (const key of ["elevation", "showElevation"]) check(!Object.hasOwn(mark, key), "退役键", at([key]));
+            check(!Object.hasOwn(mark, "showValue") || typeof mark.showValue === "boolean", "无效", at(["showValue"]));
         }
         else {
             if (mark.length === undefined) mark.length = markParameters.scale.default;
@@ -95,9 +95,9 @@ export function parseDesign(text: unknown, allowBrokenReferences = false): Desig
     }
     const numeric = resolveDesign(d, slots, curves);
     validateGeo(numeric, allowBrokenReferences);
-    for (const [index, mark] of numeric.marks.entries()) {
-        const spec = markParameters[mark.kind];
-        check(numericValid(spec, mark.kind === "scale" ? mark.length : mark.elevation), "无效", { kind: "mark", id: mark.id, index, path: spec.key });
+    for (const [index, mark] of numeric.marks.entries()) if (mark.kind === "scale") {
+        const spec = markParameters.scale;
+        check(numericValid(spec, mark.length), "无效", { kind: "mark", id: mark.id, index, path: spec.key });
     }
     for (const object of [d, ...d.geoNodes, ...d.sections]) {
         check(!Object.hasOwn(object, "prompt") || typeof object.prompt === "string", "描述必须是字符串");
@@ -126,6 +126,7 @@ export function serializeDesign(d: Design | null) {
         if (key === "precision" && fields.has(this) && value === defaultFieldPrecision) return undefined;
         const kind = marks.get(this);
         if (key === "follow" && kind && value === defaultFollow(kind)) return undefined;
+        if (key === "showValue" && kind === "text" && value === false) return undefined;
         const range = ranges.get(this);
         if (key === "range" && range && Array.isArray(value) && value.length === range.length && range.every((v, i) => v === value[i])) return undefined;
         if (key === "ease" && lines.has(this) && value === false) return undefined;

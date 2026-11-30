@@ -24,7 +24,7 @@ async function loadExample() {
     design.prompt = prompt;
     design.grid.step = 1.00049;
     design.fields.F = { label: "F" };
-    design.marks.push(fixtureMark(design, { id: "A", label: "A", kind: "text", point: [2, 3], follow: "map", elevation: "{input:A}" }),
+    design.marks.push(fixtureMark(design, { id: "A", label: "A", kind: "text", point: [2, 3], follow: "map", showValue: true }),
         fixtureMark(design, { id: "B", label: "B", kind: "scale", point: [5, 6], follow: "map", length: 10 }),
         fixtureMark(design, { id: "C", label: "C", kind: "text", point: [2, 3], follow: "screen" }),
         fixtureMark(design, { id: "D", label: "D", kind: "text", point: [9, 8], follow: "map" }));

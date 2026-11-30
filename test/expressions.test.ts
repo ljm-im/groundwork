@@ -39,12 +39,12 @@ test("Author inputs form one graph across stacks, array parameters and marks", (
     }] }));
     d.inputs.b = { range: defaultInputRange("b"), value: "{geo:T.value} + 1" };
     d.inputs.c = { range: defaultInputRange("c"), value: "{geo:M.ridges.0.slope.node-0} + 1" };
-    d.marks.push(fixtureMark(d, { id: "B", label: "B", kind: "text", follow: "map", point: [1, 2], elevation: "{input:c} - 1" }));
+    d.marks.push(fixtureMark(d, { id: "B", label: "B", kind: "scale", follow: "map", point: [1, 2], length: "{input:c} - 1" }));
     const parsed = parseDesign(serializeDesign(d)), before = serializeDesign(parsed), numeric = resolveDesign(parsed);
     assert.equal(numeric.inputs.c.value, 9);
     const mark = numeric.marks[0];
-    assert(mark.kind === "text");
-    assert.equal(mark.elevation, 8);
+    assert(mark.kind === "scale");
+    assert.equal(mark.length, 8);
     assert.equal(serializeDesign(parsed), before);
     const { slots } = expressionGraph(d);
     assert(!canReference(slots, "geo:T.value", "input:c"));
@@ -118,17 +118,17 @@ test("Field parameters can feed numeric slots until their transitive value conta
     assert.throws(() => resolveDesign(d), /场不能与场相乘/);
 });
 
-test("Text and scale mark parameters are references in both directions of the numeric graph", () => {
+test("Scale mark lengths are references in both directions of the numeric graph", () => {
     const d: Design = syntheticDesign();
-    d.marks.push(fixtureMark(d, { id: "M", kind: "text", label: "标高", point: [0, 0], follow: "map", elevation: "{input:A} + 1" }),
-        fixtureMark(d, { id: "S", kind: "scale", label: "长度", point: [0, 0], follow: "map", length: "{mark:M.elevation} + 2" }));
-    d.geoNodes[1].function = { type: "flat", amount: "{mark:M.elevation}", feather: "{mark:S.length}" };
+    d.marks.push(fixtureMark(d, { id: "M", kind: "scale", label: "M", point: [0, 0], follow: "map", length: "{input:A} + 1" }),
+        fixtureMark(d, { id: "S", kind: "scale", label: "S", point: [0, 0], follow: "map", length: "{mark:M.length} + 2" }));
+    d.geoNodes[1].function = { type: "flat", amount: "{mark:M.length}", feather: "{mark:S.length}" };
     const result = resolveDesign(parseDesign(serializeDesign(d))), fn = result.geoNodes[1].function;
     assert(fn.type === "flat");
     assert.equal(fn.amount, 8);
     assert.equal(fn.feather, 10);
     assert.deepEqual(removalUses(d, "mark", "M").map(use => use.kind === "parameter" && use.slot.key), ["geo:T.amount", "mark:S.length"]);
-    d.inputs.A.value = "{mark:M.elevation}";
+    d.inputs.A.value = "{mark:M.length}";
     assert.throws(() => resolveDesign(d), /引用成环/);
 });
 

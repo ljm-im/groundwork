@@ -134,7 +134,6 @@ export function isBuiltinFunction(id: string) {
 }
 
 export const markParameters = {
-    text: number("elevation", "高度", "m", .1, 0),
     scale: number("length", "长度", "m", 1, 10, { constraint: "positive" })
 };
 export const gridStep = number("grid.step", "采样间距", "m", .25, 1, { constraint: "positive" });

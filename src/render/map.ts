@@ -2,7 +2,7 @@ import { type PlacedGeoNode, type Curve, type Design, type GeometryObject, type 
 import { geometryAt, samePointSource, type curveGraph } from "../core/design/curveReferences.ts";
 import { displaySteps, markParameters } from "../core/design/functionTable.ts";
 import { fieldPrecision, heightId } from "../core/design/defaults.ts";
-import { type Issue, type Terrain } from "../core/design/results.ts";
+import { sampleField, type Issue, type Terrain } from "../core/design/results.ts";
 import { type GeoDraft, type Handle, type PointChoice, type Selection } from "../core/edit/types.ts";
 import { type ProjectView } from "../core/project.ts";
 import { type GridDisplay, type layerDefaults, pixelGridSpacing } from "../core/edit/display.ts";
@@ -21,7 +21,7 @@ import { constrainGeoLabel, constrainSectionLabel, geoLabelPoint } from "./label
 import { drawGeoOverlay, drawHandle, drawParameterGeometry, drawSnapGuides, hasOutlinePreview, showsParameterGeometry,
     strokeHighlight, visibleControlCurves, type HighlightState } from "./geoOverlay.ts";
 import { baseMap, canvasText, contourStyle, interfaceColors, mapColors, overlay, type MapColors, type Theme } from "./palette.ts";
-import { displayReading, displayValue } from "../core/design/display.ts";
+import { displayReading } from "../core/design/display.ts";
 import { sectionHandles } from "../core/edit/controls.ts";
 import { type SnapGuide } from "../core/edit/snapping.ts";
 import { relief } from "./relief.ts";
@@ -797,7 +797,8 @@ export class ProjectMap {
         return follow === "screen" ? screen : this.world(...screen);
     }
 
-    private markLayout(mark: Mark<number, "resolved">, ctx = this.ctx): MarkLayout {
+    private markLayout(mark: Mark<number, "resolved">, view?: Pick<MapView, "project" | "displayField">, point = mark.point): MarkLayout {
+        const ctx = this.ctx;
         const screen = mark.follow === "screen";
         ctx.save();
         ctx.font = labelFont(mark.kind === "text");
@@ -809,7 +810,7 @@ export class ProjectMap {
             ctx.restore();
             return { text, width, ruler, box: [-5, -12, ruler + 10 + width, 7] };
         }
-        const text = markReading(mark);
+        const text = markReading(mark, view, point);
         ctx.textAlign = "center";
         ctx.textBaseline = "alphabetic";
         const metrics = ctx.measureText(text), halo = overlay.labelHalo / 2;
@@ -834,8 +835,8 @@ export class ProjectMap {
         if (handoff && distance(point, handoff) === 0) return point;
         return clampMarkPoint(point, box ?? this.markLayout(mark).box, this.width, this.height, this.markObstacles);
     }
-    revealMark(mark: Mark<number, "resolved">) {
-        const { box, ruler = 0 } = this.markLayout(mark);
+    revealMark(mark: Mark<number, "resolved">, view?: Pick<MapView, "project" | "displayField">) {
+        const { box, ruler = 0 } = this.markLayout(mark, view);
         const [x, y] = mark.point, [l, t, r, b] = box;
         const right = mark.kind === "scale" ? x + (mark.length ?? Number(markParameters.scale.default)) : x;
         this.revealBounds([x, y, right, y], [l, t, r - ruler, b]);
@@ -855,7 +856,7 @@ export class ProjectMap {
             const selectedPoint = selected && view.selectionPath?.[1]?.kind === "geometry";
             const hoveredPoint = hovered && view.hoverPath?.[1]?.kind === "geometry";
             const point = view.dragMark?.id === mark.id ? view.dragMark.point : mark.point;
-            const { text, width, ruler, box, baseline, textBox } = this.markLayout(mark, ctx);
+            const { text, width, ruler, box, baseline, textBox } = this.markLayout(mark, view, point);
             const screen = mark.follow === "screen";
             const [x, y] = this.visibleMarkPoint(mark, point, box);
             const selectedNode = selected && view.selectionPath?.[1]?.kind === "vertex";
@@ -930,6 +931,8 @@ function addOffset([x, y]: Point, [dx, dy]: Point): Point {
     return [x + dx, y + dy];
 }
 
-function markReading(mark: TextMark<number, "resolved">) {
-    return mark.showElevation ? [mark.label, displayValue(mark.elevation, markParameters.text.step, markParameters.text.unit)].filter(Boolean).join(" ") : mark.label;
+function markReading(mark: TextMark<"resolved">, view: Pick<MapView, "project" | "displayField"> | undefined, point: Point) {
+    if (!view || !mark.showValue || mark.follow === "screen") return mark.label;
+    const { project, displayField } = view, field = project.design.fields[displayField];
+    return displayReading(sampleField(project.terrain, displayField, point), fieldPrecision(field), field?.unit);
 }
