@@ -35,7 +35,7 @@ const finishAngle = hint("确定终止角", [left], true);
 const point = (label: string) => [hint("放置" + label, [left], true), cancel];
 
 export const hints: Record<Tool, readonly HintItem[]> = {
-    select: [hint("逐层选中", [left], true), hint("回到上一层", [esc], true),
+    select: [hint("逐层选中", [left], true), hint("退回一层", [esc], true),
         hint("切换重叠的对象", [alt, "plus", left], true), hint("打开菜单", [right])],
     pen: closedPen,
     rect: [hint("拖动或单击两个对角", [left], true), cancel, square, noSnap],

@@ -46,6 +46,32 @@ export function checkClosedCurveMenus(url: string) {
     }, design);
 }
 
+export function checkSelectionChangesRefreshHover(url: string) {
+    const p: Point = [-30, -5];
+    return withCurveMap(url, "round46-selection-hover", async ({ frame, key, pixels, pointer, saved, tap, wait }) => {
+        await pointer("mouseMoved", pixels(await frame(), p), 0, "none");
+        const hover = (id: string, depth: number) => wait(({ id, depth }) => {
+            const path = window.curveMapProbe.frame?.hoverPath;
+            return path?.length === depth && path[0].id === id;
+        }, { id, depth });
+        await hover("A", 1);
+        await tap(p); await tap(p);
+        assert.equal((await frame()).selectionPath?.at(-1)?.kind, "holder");
+        await key("Escape");
+        await hover("A", 2);
+        assert.equal((await frame()).selectionPath?.length, 1);
+        await key("Escape");
+        await hover("A", 1);
+        assert.equal((await frame()).selectionPath, null);
+        await tap(p);
+        await key("Delete"); await saved();
+        await hover("G", 1);
+        await key("z", 2); await saved();
+        await hover("A", 2);
+        assert.deepEqual((await frame()).selectionPath, [{ kind: "geoNode", id: "A" }]);
+    });
+}
+
 export function checkSelectionHierarchy(url: string) {
     const design: Design = syntheticDesign(), landform = design.geoNodes[1];
     assert(landform.construction.type === "outline");
@@ -541,7 +567,7 @@ export function checkBranchHoverPause(url: string) {
 export function checkMapHints(url: string) {
     return withCurveMap(url, "round43-map-hints", async ({ cdp, evaluate, moveOverMap, paint, pointer, screenshot, wait }) => {
         const bar = "#mode-hint", popup = "[data-mode-hint-details]";
-        const primaries = ["逐层选中", "回到上一层", "切换重叠的对象"];
+        const primaries = ["逐层选中", "退回一层", "切换重叠的对象"];
         const all = [...primaries, "打开菜单", "拖动平移", "缩放"];
         const texts = (selector: string) => evaluate(s => [...document.querySelectorAll(s + " .hint-text")].map(el => el.textContent), selector);
         const hoverBar = async () => {
@@ -596,11 +622,13 @@ export function checkMapHints(url: string) {
         await moveOverMap();
         await wait(s => !document.querySelector(s)?.matches(":popover-open"), popup);
 
+        let truncated = false;
         for (const width of [960, 375]) {
             await cdp("Emulation.setDeviceMetricsOverride", { width, height: 960, deviceScaleFactor: 1, mobile: false });
             await moveOverMap(); await paint();
             const visible = await texts(bar);
-            assert(visible.length > 0 && visible.length < primaries.length);
+            assert(visible.length > 0 && visible.length <= primaries.length);
+            truncated ||= visible.length < primaries.length;
             assert.deepEqual(visible, primaries.slice(0, visible.length));
             const layout = await evaluate(s => {
                 const chip = document.querySelector<HTMLElement>(s)!, box = chip.getBoundingClientRect();
@@ -629,5 +657,6 @@ export function checkMapHints(url: string) {
             assert.deepEqual(await texts(popup), all);
             await moveOverMap();
         }
+        assert(truncated);
     });
 }

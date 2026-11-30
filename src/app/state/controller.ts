@@ -93,6 +93,16 @@ export function attachController(editor: session.Editor, canvas: HTMLCanvasEleme
         const path = hit.pointCurve && part && selected ? [...geometrySelectionPath(selected), part] as const : hit.path;
         editor.hoverSelectionPath(path, role === "in" || role === "out" || role === "arc" ? role : undefined);
     }
+    function selectionChanged() {
+        if (!hoverPoint) return;
+        const schedule = () => {
+            if (!signal.aborted && hoverPoint) hoverFrame ||= requestAnimationFrame(updateHover);
+        };
+        const work = editor.finishWork();
+        if (work) void work.then(schedule);
+        else queueMicrotask(schedule);
+    }
+    editor.selectionChanged = selectionChanged;
     function hoverModifier(ev: KeyboardEvent) {
         if (ev.key !== "Alt" || hoverAlternate === ev.altKey) return;
         hoverAlternate = ev.altKey;
@@ -587,6 +597,7 @@ export function attachController(editor: session.Editor, canvas: HTMLCanvasEleme
         editor.rememberPendingEdit();
     }, { signal });
     return () => {
+        if (editor.selectionChanged === selectionChanged) editor.selectionChanged = undefined;
         cancelAnimationFrame(hoverFrame);
         listeners.abort();
     };

@@ -81,6 +81,7 @@ export class Editor {
     drawingReady = $derived(this.geoDraft ? drawingReady(this.geoDraft) : false);
     selectionPath = $state.raw<SelectionPath | null>(null);
     pausedHoverPath?: SelectionPath;
+    selectionChanged?: () => void;
     private layersSelected = $derived(selectionLayers(this.selectionPath));
     selection = $derived(this.layersSelected.root ?? null);
     selectedHolder = $derived(this.layersSelected.leaf?.kind === "holder" ? this.layersSelected.leaf : undefined);
@@ -362,12 +363,15 @@ export class Editor {
     setSelection(selection: Selection | null) {
         this.setSelectionPath(selection ? [selection] : null);
     }
-    private setSelectionPath(path: SelectionPath | null) {
+    private setSelectionPath(path: SelectionPath | null, fromMapClick = false) {
+        const previous = this.selectionPath, paused = this.pausedHoverPath;
         this.pausedHoverPath = undefined;
         const next = validSelection(this.project.design, this.curves, path);
         const { root, holder } = selectionLayers(next);
         this.propertyTab = tabForSelection(root ?? null, this.propertyTab);
         this.selectionPath = next;
+        if (!fromMapClick && (paused || previous?.length !== next?.length || previous && next && !includesSelection(previous, next)))
+            this.selectionChanged?.();
         if (!root || !holder) return;
         const { group, index } = holder;
         this.propertyTab = holderPropertyTab(group);
@@ -443,12 +447,12 @@ export class Editor {
     select(h: Selection | null, open = true) {
         this.selectPath(h ? [{ kind: h.kind, id: h.id }] : null, open);
     }
-    selectPath(path: SelectionPath | null, open = true) {
+    selectPath(path: SelectionPath | null, open = true, source?: "map-click") {
         if (this.tool !== "select") this.cancelDrawing();
         this.menu = null;
         const root = path?.[0], previous = this.selection;
         if (this.properties && (root?.id !== previous?.id || root?.kind !== previous?.kind)) this.properties.scrollTop = 0;
-        this.setSelectionPath(path);
+        this.setSelectionPath(path, source === "map-click");
         this.selectedIssues = [];
         this.issueStart = undefined;
         if (open && root) {
@@ -459,7 +463,7 @@ export class Editor {
         if (path && path.length > 1) this.revealGeometry();
     }
     selectMapPath(path: SelectionPath | null, fullPath?: SelectionPath) {
-        this.selectPath(path);
+        this.selectPath(path, true, "map-click");
         const selected = this.selectionPath;
         if (selected && fullPath && includesSelection(fullPath, selected)) {
             const next = fullPath[selected.length], last = selected.at(-1);
