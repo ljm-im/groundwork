@@ -72,6 +72,34 @@
     @media (max-width: 400px) {
         .topbar h1 { display: none; }
     }
+    @media (display-mode: window-controls-overlay) {
+        :global(#app) { --overlay-topbar-h: env(titlebar-area-height, var(--topbar-h)); }
+        .topbar {
+            height: var(--overlay-topbar-h);
+            container: topbar / inline-size;
+            padding-left: calc(env(titlebar-area-x, 0px) + var(--space-3));
+            padding-right: calc(max(0px, 100% - env(titlebar-area-x, 0px) - env(titlebar-area-width, 100%)) + var(--space-3));
+            -webkit-app-region: drag;
+            app-region: drag;
+        }
+        .menu-bar button { height: var(--control-h); }
+        .brand, .menu-bar button, .header-actions button {
+            min-height: 0;
+            max-height: calc(var(--overlay-topbar-h) - 1px);
+        }
+        .menu-bar button, .header-actions button, #filename {
+            -webkit-app-region: no-drag;
+            app-region: no-drag;
+        }
+        @container topbar (max-width: 480px) {
+            .topbar-left, .file-info { gap: var(--space-1); }
+            .menu-bar { margin-inline-start: 0; }
+            .menu-bar button { padding-inline: var(--space-1); }
+        }
+        @container topbar (max-width: 400px) {
+            .topbar h1 { display: none; }
+        }
+    }
 </style>
 
 <script lang="ts">

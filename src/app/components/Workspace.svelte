@@ -22,7 +22,7 @@
 <style>
     :global {
         .workspace {
-            height: calc(100dvh - var(--topbar-h));
+            height: calc(100dvh - var(--overlay-topbar-h, var(--topbar-h)));
             display: grid;
             grid-template-columns: minmax(360px, 1fr) var(--split-target) clamp(270px, var(--right), calc(100% - 410px));
             min-height: 540px;

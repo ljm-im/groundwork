@@ -303,6 +303,11 @@ export function checkFileMenu(url: string) {
         const file = "#menu-file", edit = "#menu-edit";
         assert.deepEqual(await evaluate(() => [document.querySelector(".topbar h1")?.textContent, document.title, document.documentElement.lang]),
             ["Groundwork", "Groundwork", "zh-CN"]);
+        const topbar = await evaluate(() => {
+            const bar = document.querySelector(".topbar")!, style = getComputedStyle(bar);
+            return [style.height, style.paddingLeft, style.paddingRight, style.getPropertyValue("-webkit-app-region")];
+        });
+        assert.deepEqual(topbar, ["40px", "12px", "12px", "none"]);
         await click(file);
         assert(await evaluate(() => document.querySelector(".topbar-menu[aria-label=文件]")?.matches(":popover-open")));
         assert.equal(await evaluate(() => document.querySelector(".topbar-menu [data-option=export]")?.textContent?.trim()), "建模资料（.zip）…");

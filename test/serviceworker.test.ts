@@ -164,10 +164,12 @@ test("The install manifest uses relative paths and ships each icon at its declar
     const manifestText = await readFile(new URL("manifest.json", publicRoot), "utf8");
     const manifest = JSON.parse(manifestText) as {
         id: string; name: string; short_name: string; lang: string; start_url: string; scope: string; display: string;
+        display_override: string[];
         icons: { src: string; purpose: string; sizes: string; type: string }[];
     };
     assert.deepEqual([manifest.id, manifest.start_url, manifest.scope], ["./", "./", "./"]);
     assert.deepEqual([manifest.name, manifest.short_name, manifest.lang, manifest.display], ["Groundwork", "Groundwork (石出)", "en", "standalone"]);
+    assert.deepEqual(manifest.display_override, ["window-controls-overlay"]);
     assert.match(manifestText, /"short_name"\s*:\s*"Groundwork \(石出\)"/u);
     assert.deepEqual(manifest.icons.map(({ purpose, sizes }) => [purpose, sizes]),
         [["any", "any"], ["any", "192x192"], ["any", "512x512"], ["maskable", "512x512"]]);
