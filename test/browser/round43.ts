@@ -486,10 +486,15 @@ export function checkBranchHoverPause(url: string) {
         await click("input[data-layer=geoNodes]");
         await move(line); await tap(line);
         assert.deepEqual((await frame()).selectionPath, [root]);
+        assert.deepEqual((await frame()).hoverPath, ridgePath);
         await move([-18, 6]);
-        assert.equal((await frame()).hoverPath, undefined);
+        assert.deepEqual((await frame()).hoverPath, ridgePath);
         await move(face);
         assert.deepEqual((await frame()).hoverPath, outline);
+        await move(line); await tap(line); await paint();
+        assert.deepEqual((await frame()).selectionPath, ridgePath);
+        assert(!(await evaluate(() => window.curveMapProbe.strokes))
+            .some(stroke => distance(stroke.points[0], start) < .02 && stroke.color === mapColors.light.parameterGeometry));
     }, design);
 }
 

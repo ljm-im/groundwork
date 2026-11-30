@@ -79,7 +79,7 @@ export function checkMapParameterOverlays(url: string) {
         }
         await page.tapLayer(firstPeak, "holder", "M");
         assert(await evaluate(() => !!document.querySelector(".subitem.selected .geometry-box[aria-label=位置][aria-pressed=false]")));
-        assert.deepEqual(await handleColors(firstPeak), [mapColors.light.accent]);
+        assert.deepEqual(await handleColors(firstPeak), [mapColors.light.bgPanel, mapColors.light.accent, mapColors.light.accent]);
         await click("[aria-label=添加山峰]"); await paint();
         assert.match(await page.text(".drawing-status strong"), /添加山峰/);
         assert.deepEqual(await handleColors(firstPeak), [mapColors.light.bgPanel]);

@@ -227,8 +227,8 @@ test("A map click holds only the next layer of the branch under that click", asy
     editor.layers.geoNodes = true;
     click(line);
     assert.deepEqual(editor.selectionPath, [root]);
-    assert.deepEqual(editor.pausedHoverPath, ridgePath);
-    assert.equal(hover(line), undefined);
+    assert.equal(editor.pausedHoverPath, undefined);
+    assert.deepEqual(hover(line), ridgePath);
     assert.deepEqual(hover(face), outline);
 
     click(edge);

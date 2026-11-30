@@ -453,8 +453,12 @@ export class Editor {
     selectMapPath(path: SelectionPath | null, fullPath?: SelectionPath) {
         this.selectPath(path);
         const selected = this.selectionPath;
-        if (selected && fullPath && fullPath.length > selected.length && includesSelection(fullPath, selected))
-            this.pausedHoverPath = selectionPrefix(fullPath, selected.length + 1);
+        if (selected && fullPath && includesSelection(fullPath, selected)) {
+            const next = fullPath[selected.length], last = selected.at(-1);
+            if (next?.kind === "holder" && next.group === "outlines" ||
+                next?.kind === "geometry" && last?.kind === "holder" && last.group === "outlines")
+                this.pausedHoverPath = selectionPrefix(fullPath, selected.length + 1);
+        }
         this.hoverSelection();
     }
     stepSelectionOut() {
