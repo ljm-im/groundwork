@@ -35,7 +35,7 @@
                 selected={editor.holderSelected(group, j)} onmouseenter={() => editor.hoverHolder(group, j)} onmouseleave={clearHover}
                 reference={{ editor, slot: geometrySlot(d, n.id, path)! }}>
                 {#snippet actions()}{@render memberActions(group, j)}{/snippet}
-                {@render curveInput(spec.curve, geometryPath(resolved, path)!, path, holderLayer(group, j))}
+                {@render curveInput(i18n.t(spec.curve), geometryPath(resolved, path)!, path, holderLayer(group, j))}
             </Subitem>
         {/each}
     </Part>
@@ -90,11 +90,11 @@
                 {#each mainParameters as p (p.key.join("."))}
                     {#if p.type !== "geometry"}{@render param(p.key)}
                     {:else if f.type === "coast" && p.key[0] === "shore"}
-                        {@render curveInput(p.label, geometryPath(resolved, -1)!, -1, holderLayer("shore"))}
+                        {@render curveInput(i18n.t(p.label), geometryPath(resolved, -1)!, -1, holderLayer("shore"))}
                     {:else if f.type === "coast"}
-                        <PointInput {editor} label={p.label} holder={holderLayer("harbor")} />
+                        <PointInput {editor} label={i18n.t(p.label)} holder={holderLayer("harbor")} />
                     {:else if f.type === "slope"}
-                        <PointInput {editor} label={p.label} holder={holderLayer("center")} />
+                        <PointInput {editor} label={i18n.t(p.label)} holder={holderLayer("center")} />
                     {/if}
                 {/each}
             </Part>
@@ -114,7 +114,7 @@
                         <Subitem label={i18n.t("common.indexedName", { name: i18n.t("drawing.peak"), index: j + 1 })} open={editor.subitemOpen(n.id, "peaks", j)} onclick={() => editor.toggleSubitem(n.id, "peaks", j)}
                             selected={editor.holderSelected("peaks", j)} onmouseenter={() => editor.hoverHolder("peaks", j)} onmouseleave={clearHover}>
                             {#snippet actions()}{@render memberActions("peaks", j)}{/snippet}
-                            <PointInput {editor} label={geoParameter(n, ["function", "peaks", j, "at"])!.label} holder={holderLayer("peaks", j)} />
+                            <PointInput {editor} label={i18n.t(geoParameter(n, ["function", "peaks", j, "at"])!.label)} holder={holderLayer("peaks", j)} />
                             {#each memberParameters("peaks", j) as key (key.join("."))}
                                 {@render param(key)}
                             {/each}
