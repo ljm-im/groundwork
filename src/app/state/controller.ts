@@ -1,5 +1,6 @@
 import { composingKey } from "./numbers.ts";
 import { commitFocusedInput, isEditableText } from "./pendingInput.ts";
+import { historyShortcut } from "./platform.ts";
 import { distance } from "../../core/math/geometry.ts";
 import { moveHandle, moveSection, sectionHandlePoint } from "../../core/edit/controls.ts";
 import { commitControl, controlPreview } from "../../core/edit/geoControls.ts";
@@ -527,11 +528,11 @@ export function attachController(editor: session.Editor, canvas: HTMLCanvasEleme
         }
         if (editor.busy) return;
         const input = ev.target instanceof Element && ev.target.closest("input, select, textarea, [contenteditable=true]");
-        const undo = (ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === "z";
-        if (undo && (!input || editor.tool !== "select")) {
+        const history = historyShortcut(ev);
+        if (history && (!input || editor.tool !== "select")) {
             ev.preventDefault();
             firstClick = undefined;
-            editor.navigate(ev.shiftKey);
+            editor.navigate(history === "redo");
             return;
         }
         const draft = editor.geoDraft;

@@ -319,6 +319,7 @@ export function checkFileMenu(url: string) {
                 id: item.dataset.option, role: item.getAttribute("role"), disabled: item.disabled
             })), empty: !!menu.querySelector(".list-empty") };
         }), { role: "menu", items: ["undo", "redo"].map(id => ({ id, role: "menuitem", disabled: true })), empty: false });
+        assert.equal(await evaluate(() => document.querySelector(".topbar-menu [data-option=redo] .menu-reading")?.textContent), "Ctrl+Y");
         await key("ArrowRight");
         await wait(() => document.activeElement?.getAttribute("data-option") === "system");
         await key("ArrowRight");

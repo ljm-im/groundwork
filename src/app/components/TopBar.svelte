@@ -71,6 +71,7 @@
     import { flushSync } from "svelte";
     import { composingKey } from "../state/numbers.ts";
     import { isEditableText } from "../state/pendingInput.ts";
+    import { redoShortcut, shortcut } from "../state/platform.ts";
     import { menuDirection } from "../state/popup.ts";
     import { type Appearance } from "../state/theme.ts";
     import * as session from "../state/session.svelte.ts";
@@ -87,9 +88,6 @@
     type Groups = { title?: string; items: Command[] }[];
     const menuNames = { file: "文件", edit: "编辑", view: "视图" };
     const appearances = { system: "跟随系统", light: "浅色", dark: "深色" };
-    const { userAgentData, platform } = navigator as Navigator & { userAgentData?: { platform?: string } };
-    const mac = /mac/i.test(userAgentData?.platform || platform);
-    const shortcut = (key: string, shift = false) => mac ? (shift ? "⇧⌘" : "⌘") + key : "Ctrl+" + (shift ? "Shift+" : "") + key;
 
     const buttons = $state<HTMLButtonElement[]>([]);
     let bar = $state<HTMLElement>(null!);
@@ -112,7 +110,7 @@
         ] }],
         edit: [{ items: [
             { id: "undo", name: "撤销", reading: shortcut("Z"), disabled: undoDisabled, run: () => editor.navigate(false) },
-            { id: "redo", name: "重做", reading: shortcut("Z", true), disabled: redoDisabled, run: () => editor.navigate(true) }
+            { id: "redo", name: "重做", reading: redoShortcut, disabled: redoDisabled, run: () => editor.navigate(true) }
         ] }],
         view: [{ title: "外观", items: (Object.keys(appearances) as Appearance[]).map(id => ({
             id, name: appearances[id], selected: id === appearance, run: () => chooseAppearance(id)
