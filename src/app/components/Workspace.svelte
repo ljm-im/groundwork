@@ -92,6 +92,10 @@
     let field = $derived(editor.project?.design.fields[editor.displayField]);
     let main: HTMLElement;
     let layout = $state(readLayout());
+    $effect(() => {
+        editor.sectionPanelOpen = !layout.bottomClosed;
+        if (layout.bottomClosed) editor.clearSectionReading();
+    });
     type Split = "bottom" | "upper" | "right";
     function toggle(key: "bottomClosed" | "propertiesClosed") {
         layout[key] = !layout[key]; saveLayout(layout);

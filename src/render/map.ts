@@ -1,13 +1,13 @@
-import { type PlacedGeoNode, type Curve, type Design, type GeometryObject, type Mark, type TextMark, type Point } from "../core/design/v5.ts";
+import { type PlacedGeoNode, type Curve, type Design, type GeometryObject, type Mark, type TextMark, type Point, type Section } from "../core/design/v5.ts";
 import { geometryAt, samePointSource, type curveGraph } from "../core/design/curveReferences.ts";
 import { displaySteps, markParameters } from "../core/design/functionTable.ts";
 import { fieldPrecision, heightId } from "../core/design/defaults.ts";
 import { sampleField, type Issue, type Terrain } from "../core/design/results.ts";
 import { type GeoDraft, type Handle, type PointChoice, type Selection } from "../core/edit/types.ts";
 import { type ProjectView } from "../core/project.ts";
-import { type GridDisplay, type layerDefaults, pixelGridSpacing } from "../core/edit/display.ts";
+import { type GridDisplay, type layerDefaults, type SectionRange, pixelGridSpacing, visibleSectionRange } from "../core/edit/display.ts";
 import { type Box } from "../core/math/geometry.ts";
-import { bounds, clamp, distance, nearest } from "../core/math/geometry.ts";
+import { bounds, clamp, distance, mixPoint, nearest } from "../core/math/geometry.ts";
 import { objectIssues } from "../core/checks/issues.ts";
 import { displayCurveTolerance, hitCurveVertex, hitGeoControl, hitPointHandle, parameterPoints, pathEntries, pointHandleHitRadius,
     type ControlPreview, type GeoControl } from "../core/edit/geoControls.ts";
@@ -18,7 +18,7 @@ import { flattenPath } from "../core/design/path.ts";
 import { insidePolygon, polygonArea } from "../core/math/polygon.ts";
 import { contourLabels, fieldContours } from "./fieldContours.ts";
 import { constrainGeoLabel, constrainSectionLabel, geoLabelPoint } from "./labelLayout.ts";
-import { drawGeoOverlay, drawHandle, drawParameterGeometry, drawSnapGuides, hasOutlinePreview, showsParameterGeometry,
+import { drawDerivedLine, drawDerivedPoint, drawGeoOverlay, drawHandle, drawParameterGeometry, drawSnapGuides, hasOutlinePreview, showsParameterGeometry,
     strokeHighlight, visibleControlCurves, type HighlightState } from "./geoOverlay.ts";
 import { baseMap, canvasText, contourStyle, interfaceColors, mapColors, overlay, type MapColors, type Theme } from "./palette.ts";
 import { displayReading } from "../core/design/display.ts";
@@ -42,6 +42,12 @@ export type CurvePlacement = { id: string; curve: Curve; offset?: Point };
 export type CurveChoice = { key: string; placements: readonly CurvePlacement[] };
 
 const sectionHitRadius = 5, endpointHitRadius = 9;
+
+function sectionLineHit(points: Section<"resolved">["points"], point: Point, scale: number) {
+    const hit = nearest(...point, points);
+    if (hit.distance * scale <= sectionHitRadius && points.every(end => distance(end, point) * scale >= endpointHitRadius))
+        return hit;
+}
 
 const hitCurves = new WeakMap<Curve, { tolerance: number; edges: ReturnType<typeof flattenPath>; points: Point[]; box: Box; area?: number }>();
 
@@ -166,6 +172,8 @@ export type MapView = Readonly<{
     dragControl?: GeoControl;
     dragCommitting?: boolean;
     dragSection?: Readonly<{ id: string; index?: number }>;
+    sectionRanges?: ReadonlyMap<string, SectionRange>;
+    sectionReading?: Readonly<{ section: string; s: number }>;
     snapGuides?: readonly SnapGuide[];
     dragMark?: Readonly<{ id: string; point: Point }>;
     dragLabel?: Readonly<LabelPreview>;
@@ -392,6 +400,16 @@ export class ProjectMap {
         if (view.hoverPath?.length === 1 && view.hoverPath[0].kind === kind && view.hoverPath[0].id === id ||
             kind === "geoNode" && view.referencedGeo.includes(id)) return "hovered";
     }
+    sectionLineReading(view: MapView, screen: Point, sections: readonly Section<"resolved">[]) {
+        if (!sections.length) return;
+        const point = this.world(...screen), active = view.selectionPath?.[0];
+        for (let i = sections.length - 1; i >= 0; i--) {
+            const { id, points } = sections[i];
+            if (!view.layers.sections && !(active?.kind === "section" && active.id === id)) continue;
+            const hit = sectionLineHit(points, point, this.scale);
+            if (hit) return { section: id, s: hit.t * distance(...points) };
+        }
+    }
     *objectHits(view: MapView, screen: Point, purpose: "select" | "drag" | "point" = "select"): Generator<MapHit> {
         const { authored, curves, project: { terrain, design }, selectionPath } = view, scale = this.scale;
         const p = this.world(...screen), active = selectionLayers(selectionPath), pickingPoint = purpose === "point";
@@ -425,8 +443,7 @@ export class ProjectMap {
                 const holder = holderLayer("endpoints", i);
                 yield { path: placementSelection(authored, curves, root, holder), handle: { ...root, role: "vertex", index: i, point } };
             }
-            if (!pickingPoint && distance(section.points[index], p) * scale >= endpointHitRadius &&
-                nearest(...p, section.points).distance * scale <= sectionHitRadius) yield { path: [root] };
+            if (!pickingPoint && sectionLineHit(section.points, p, scale)) yield { path: [root] };
         }
         const empty = !hasSamples(terrain), tolerance = design.grid.step / 8;
         const controlHit = pickingPoint || linkedSelection ? undefined : this.curvePartHit(view, p);
@@ -699,6 +716,29 @@ export class ProjectMap {
                 ctx.stroke();
             });
             else stroke(ctx, points, base.sectionLine, .85, [...overlay.dash]);
+            const range = view.sectionRanges?.get(sec.id);
+            if (range) {
+                const length = distance(...sec.points), [start, end] = visibleSectionRange(length, range);
+                if (start > 0 || end < length) {
+                    const [a, b] = points, pixels = distance(a, b);
+                    if (pixels > 0) {
+                        const nx = (a[1] - b[1]) * 6 / pixels, ny = (b[0] - a[0]) * 6 / pixels;
+                        drawDerivedLine(ctx, colors, () => {
+                            for (const s of [start, end]) {
+                                const [x, y] = mixPoint(a, b, s / length);
+                                ctx.moveTo(x - nx, y - ny);
+                                ctx.lineTo(x + nx, y + ny);
+                            }
+                        });
+                    }
+                }
+            }
+        }
+        const sectionReading = view.sectionReading;
+        const readingLine = sectionReading && d.sections.find(section => section.id === sectionReading.section);
+        if (readingLine) {
+            const length = distance(...readingLine.points);
+            if (length) drawDerivedPoint(ctx, colors, ...this.screen(mixPoint(...readingLine.points, clamp(sectionReading.s / length))));
         }
         ctx.restore();
         this.drawOverlays(view, colors);

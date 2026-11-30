@@ -7,8 +7,8 @@ import { existsSelection, holderForTarget, holderLayer, holderTarget, includesSe
     type HolderGroup, type HolderLayer, type PointTarget, type SelectionPath } from "../../core/edit/selection.ts";
 import { copyAt, readAt, writeAt, type Address } from "../../core/design/address.ts";
 import { readDisplaySettings, saveDisplaySettings } from "./layers.ts";
-import { type GridDisplay } from "../../core/edit/display.ts";
-import { bounds, type Box } from "../../core/math/geometry.ts";
+import { visibleSectionRange, type GridDisplay, type SectionRange } from "../../core/edit/display.ts";
+import { bounds, distance, type Box } from "../../core/math/geometry.ts";
 import { heightId, isBuiltin } from "../../core/design/defaults.ts";
 import { defaultFollow, type Curve, type GeoNode, type GeoFunction, type PlacedGeoNode, type CurveNode, type NodeQuantity, type Section, type CurveGeometry, type PointHolder } from "../../core/design/v5.ts";
 import { geoParameter, slotName, type Slot } from "../../core/design/parameters.ts";
@@ -50,6 +50,7 @@ function nextSectionId(d: Design) {
 }
 
 type RemovalItem = { text: string; locate: () => void };
+type SectionReading = { section: string; s: number; source: "plot" | "map" };
 export type DescriptionTarget = { group: "design" } | { group: "geoNodes" | "sections"; id: string };
 
 export async function timed<T>(name: string, work: () => Promise<T>): Promise<T> {
@@ -192,6 +193,10 @@ export class Editor {
     dragMark = $state.raw<{ id: string; point: Point }>();
     dragLabel = $state.raw<LabelPreview>();
     dragSection = $state.raw<{ id: string; points: Section<"resolved">["points"]; index?: number }>();
+    sectionPanelOpen = $state(false);
+    sectionReading = $state.raw<SectionReading>();
+    sectionRanges = $state.raw<ReadonlyMap<string, SectionRange>>(new Map());
+    private mapSectionReading = $derived(this.sectionReading?.source === "plot" ? this.sectionReading : undefined);
     private issueStart = $state<number>();
     viewport = $state<string | null>(null);
     menu = $state.raw<(ReturnType<typeof contextMenuPoint> & { map?: boolean; control?: GeoControl; issue?: Issue }) | null>(null);
@@ -258,6 +263,8 @@ export class Editor {
         });
         return { ...design, sections, marks };
     });
+    plotSections = $derived(this.sectionPanelOpen ? this.mapDesign?.sections.filter(section =>
+        this.selection?.kind !== "section" || section.id === this.selection.id) ?? [] : []);
     mapView = $derived.by((): MapView | null => {
         if (!this.mapProject) return null;
         const draft = this.geoDraft;
@@ -268,7 +275,7 @@ export class Editor {
             dragNode: this.dragNode, dragGeometry: this.dragGeometry, dragNodes: this.dragPreview?.nodes, dragCurve: this.dragPreview?.curve,
             dragControl: this.dragCommitting ? undefined : this.dragPreview?.control,
             snapGuides: this.snapGuides, dragCommitting: this.dragCommitting, dragMark: this.dragMark, dragLabel: this.dragLabel,
-            dragSection: this.dragSection,
+            dragSection: this.dragSection, sectionRanges: this.sectionRanges, sectionReading: this.mapSectionReading,
             displayField: this.displayField,
             layers: { ...this.layers }, grid: { ...this.displayGrid }, referencedGeo: this.hoverRefs,
             selectedIssues: this.selectedIssues, issueStart: this.issueStart, referenceCurves: this.referenceCurves, referencePoints: this.referencePoints,
@@ -462,6 +469,22 @@ export class Editor {
         }
         this.hoverSelection();
     }
+    readSection(section: string, s: number, source: SectionReading["source"]) {
+        const reading = this.sectionReading;
+        if (reading?.section !== section || reading.s !== s || reading.source !== source) this.sectionReading = { section, s, source };
+    }
+    clearSectionReading(source?: SectionReading["source"], section?: string) {
+        const reading = this.sectionReading;
+        if (reading && (!source || reading.source === source) && (!section || reading.section === section)) this.sectionReading = undefined;
+    }
+    setSectionRange(section: string, range?: SectionRange) {
+        const previous = this.sectionRanges.get(section);
+        if (previous?.[0] === range?.[0] && previous?.[1] === range?.[1]) return;
+        const ranges = new Map(this.sectionRanges);
+        if (range) ranges.set(section, range);
+        else ranges.delete(section);
+        this.sectionRanges = ranges;
+    }
     stepSelectionOut() {
         const path = this.selectionPath;
         this.selectPath(path && path.length > 1 ? selectionPrefix(path, path.length - 1) : null, false);
@@ -476,6 +499,15 @@ export class Editor {
         }
         if (this.viewport && !this.project.design.geoNodes.some(n => n.id === this.viewport)) this.viewport = null;
         if (!Object.hasOwn(this.project.design.fields, this.displayField)) this.displayField = heightId;
+        if (reset) {
+            this.sectionRanges = new Map();
+            this.clearSectionReading();
+        }
+        else for (const [id, range] of this.sectionRanges) {
+            const section = this.project.resolved.sections.find(section => section.id === id);
+            const length = section ? distance(...section.points) : 0, next = visibleSectionRange(length, range);
+            this.setSectionRange(id, next[0] === 0 && next[1] === length ? undefined : next);
+        }
         this.hoverSelection();
         this.map.frame(this.project.terrain, reset);
         this.refreshViewport();
@@ -631,7 +663,10 @@ export class Editor {
         this.geoDraft = undefined;
         this.snapGuides = undefined;
         this.tool = mode;
-        if (mode !== "select") this.hoverSelection();
+        if (mode !== "select") {
+            this.clearSectionReading();
+            this.hoverSelection();
+        }
         if (drawingTools.includes(mode as DrawTool)) {
             this.geoDraft = startDrawing(this, mode as DrawTool, owner, member);
             updatePreview(this, this.geoDraft);

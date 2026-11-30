@@ -11,14 +11,7 @@ import { type GeoDraft } from "../../core/edit/types.ts";
 import { dragMapHit, hitsCurveControl, mapControlDrag, mapHoverHit, nextMapHit, type MapHit } from "../../render/map.ts";
 import { errorText, type Point } from "../types.ts";
 import * as session from "./session.svelte.ts";
-
-declare global {
-    interface HTMLElementEventMap {
-        gesturestart: MouseEvent & { scale: number };
-        gesturechange: MouseEvent & { scale: number };
-        gestureend: MouseEvent & { scale: number };
-    }
-}
+import { wheelInput } from "./wheel.ts";
 
 export function attachController(editor: session.Editor, canvas: HTMLCanvasElement) {
     const map = editor.map, listeners = new AbortController(), signal = listeners.signal;
@@ -26,7 +19,8 @@ export function attachController(editor: session.Editor, canvas: HTMLCanvasEleme
         const box = canvas.getBoundingClientRect();
         return [ev.clientX - box.left, ev.clientY - box.top];
     }
-    let lastWheel = -Infinity, wheelMode = "pan", pinchScale = 0;
+    const wheel = wheelInput();
+    let pinchScale = 0;
     const dragThreshold = 3;
     let hoverFrame = 0, hoverPoint: Point | undefined, hoverAlternate = false;
     let pointerInside = false, spaceHeld = false;
@@ -35,28 +29,10 @@ export function attachController(editor: session.Editor, canvas: HTMLCanvasEleme
     canvas.addEventListener("wheel", ev => {
         ev.preventDefault();
         if (!editor.project || pinchScale) return;
-        const horizontal = ev.shiftKey && !ev.deltaY && !!ev.deltaX;
-        const deltaY = horizontal ? ev.deltaX : ev.deltaY, speed = ev.shiftKey ? .25 : 1;
-        if (ev.ctrlKey || ev.metaKey) {
-            map.zoomAt(Math.exp(-Math.max(-100, Math.min(100, deltaY)) * .012 * speed), ...localPoint(ev));
-            lastWheel = -Infinity;
-            return;
-        }
-        const y = Math.abs(deltaY);
-        if (ev.deltaX && !horizontal) wheelMode = "pan";
-        else if (horizontal || ev.timeStamp - lastWheel > 150) {
-            const ticks = y > 0 && (y % 100 === 0 || y % 120 === 0 ||
-        ((ev as WheelEvent & { wheelDeltaY?: number }).wheelDeltaY && Math.abs((ev as WheelEvent & { wheelDeltaY: number }).wheelDeltaY) % 120 === 0 && y >= 40));
-            wheelMode = ev.deltaMode || ticks ? "zoom" : "pan";
-        }
-        lastWheel = ev.timeStamp;
-        if (wheelMode === "zoom") {
-            const delta = deltaY * (ev.deltaMode === 1 ? 32 : ev.deltaMode === 2 ? map.height : 1);
-            map.zoomAt(Math.exp(-Math.max(-500, Math.min(500, delta)) * .0015 * speed), ...localPoint(ev));
-        }
-        else {
-            map.panTo([map.center[0] + ev.deltaX / map.scale, map.center[1] - ev.deltaY / map.scale]);
-        }
+        const action = wheel(ev, map.height);
+        if (action.kind === "zoom") map.zoomAt(action.factor, ...localPoint(ev));
+        else map.panTo([map.center[0] + action.dx / map.scale, map.center[1] - action.dy / map.scale]);
+        if (hoverPoint) hoverFrame ||= requestAnimationFrame(updateHover);
     }, { passive: false, signal });
     canvas.addEventListener("gesturestart", ev => {
         ev.preventDefault();
@@ -74,6 +50,7 @@ export function attachController(editor: session.Editor, canvas: HTMLCanvasEleme
 
     function beginPan(ev: PointerEvent, screen: Point, pan: "middle" | "space" | "stationary", click?: () => void) {
         ev.preventDefault();
+        editor.clearSectionReading("map");
         editor.pausedHoverPath = undefined;
         editor.hoverSelection();
         editor.gesture = { pan, screen, center: map.center.slice(), pointer: ev.pointerId, click };
@@ -107,6 +84,9 @@ export function attachController(editor: session.Editor, canvas: HTMLCanvasEleme
     function updateHover() {
         hoverFrame = 0;
         if (!editor.mapView || !editor.mapCurrent || !hoverPoint || editor.tool !== "select" || editor.gesture || editor.busy || spaceHeld) return;
+        const reading = map.sectionLineReading(editor.mapView, hoverPoint, editor.plotSections);
+        if (reading) editor.readSection(reading.section, reading.s, "map");
+        else editor.clearSectionReading("map");
         const hit = pick(hoverPoint, hoverAlternate, true);
         if (!hit || "issues" in hit) return editor.hoverSelection();
         const { part } = selectionLayers(hit.path), role = part && hit.control?.role, selected = editor.selectionPath;
@@ -164,6 +144,7 @@ export function attachController(editor: session.Editor, canvas: HTMLCanvasEleme
     }
     function beginSelectionDrag(down: PointerEvent, screen: Point) {
         editor.pausedHoverPath = undefined;
+        editor.clearSectionReading("map");
         if (!editor.mapCurrent) return;
         const view = editor.mapView!, p = map.world(...screen), pointer = down.pointerId;
         const hit = dragMapHit(map.objectHits(view, screen, "drag"), view.selectionPath);
@@ -383,6 +364,7 @@ export function attachController(editor: session.Editor, canvas: HTMLCanvasEleme
         cancelAnimationFrame(hoverFrame); hoverFrame = 0;
         hoverPoint = undefined;
         editor.readPosition();
+        editor.clearSectionReading("map");
         const pick = editor.geoDraft?.curve?.pick;
         if (pick) pick.hovered = undefined;
         if (editor.geoDraft?.point) editor.geoDraft.point.hovered = undefined;
