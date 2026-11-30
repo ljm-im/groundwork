@@ -60,18 +60,21 @@ export async function checkSectionPlots(url: string) {
     await checkSectionReadings(url);
 }
 
-interface ChartProbe { line: Point[]; bottom: Point[]; samples: number; dot?: Point }
+interface ChartProbe { line: Point[]; bottom: Point[]; samples: number; widthPairs: [number, number][]; dot?: Point }
 declare global {
     interface Window { chartProbe: ChartProbe }
 }
 
 function observeChart({ border, ground }: { border: string; ground: string }) {
-    const ctx = CanvasRenderingContext2D.prototype, { beginPath, moveTo, lineTo, clearRect, stroke, fill, arc } = ctx;
+    const ctx = CanvasRenderingContext2D.prototype, { beginPath, moveTo, lineTo, clearRect, stroke, fill, arc, roundRect, fillText } = ctx;
     const isPlot = (target: CanvasRenderingContext2D) => !!target.canvas.closest("#plots");
-    let points: Point[] = [];
-    window.chartProbe = { line: [], bottom: [], samples: 0 };
+    let points: Point[] = [], readoutWidth: number | undefined;
+    window.chartProbe = { line: [], bottom: [], samples: 0, widthPairs: [] };
     ctx.clearRect = function (...args) {
-        if (isPlot(this)) window.chartProbe = { line: [], bottom: [], samples: 0 };
+        if (isPlot(this)) {
+            window.chartProbe = { line: [], bottom: [], samples: 0, widthPairs: [] };
+            readoutWidth = undefined;
+        }
         clearRect.apply(this, args);
     };
     ctx.beginPath = function () {
@@ -100,6 +103,17 @@ function observeChart({ border, ground }: { border: string; ground: string }) {
     ctx.arc = function (x, y, r, ...angles) {
         if (isPlot(this) && r === 3) window.chartProbe.dot = [x, y];
         arc.call(this, x, y, r, ...angles);
+    };
+    ctx.roundRect = function (...args) {
+        if (isPlot(this)) readoutWidth = args[2];
+        roundRect.apply(this, args);
+    };
+    ctx.fillText = function (text, ...args) {
+        if (isPlot(this) && readoutWidth !== undefined) {
+            window.chartProbe.widthPairs.push([readoutWidth, this.measureText(text).width]);
+            readoutWidth = undefined;
+        }
+        fillText.call(this, text, ...args);
     };
 }
 
@@ -226,6 +240,7 @@ async function checkSectionReadings(url: string) {
         await wheel(6.25, 4.5, { shiftKey: true });
         near(await span(), zoomSpan);
         near((await range())[0], zoomed[0] + 10.75 * .25 * zoomSpan / width);
+        near((await reading())!.s, (await range())[0] + zoomSpan * .68, .15);
         assert.equal(await history(), index);
         assert.deepEqual(await authored(), beforeZoom);
         const afterY = (await ticks()).filter(t => t.align === "right" && t.baseline === "middle").map(t => Number(t.text));
@@ -244,10 +259,25 @@ async function checkSectionReadings(url: string) {
 
         const cursor = () => evaluate(() => getComputedStyle(document.querySelector("#plots canvas")!).cursor);
         assert.equal(await cursor(), "grab");
-        for (let i = 0; i < 4; i++) await drag(target(.08), target(.92), async () => {
+        const beforePan = await range();
+        await drag(target(.08), target(.92), async () => {
             assert.equal(await cursor(), "grabbing");
-            assert.equal(await reading(), undefined);
+            const [start, end] = await range(), readout = await reading();
+            assert(readout?.source === "plot" && readout.section === "Q");
+            near(readout.s, start + (end - start) * .92, .15);
+            assert(Math.abs(readout.s - (beforePan[0] + zoomSpan * .92)) > .1);
+            const { dot, widthPairs } = await evaluate(() => window.chartProbe);
+            assert(dot);
+            assert.equal(widthPairs.length, 2);
+            for (const [box, label] of widthPairs) near(box, label + 16);
+            const marker = (await evaluate(() => window.curveMapProbe.strokes)).find(s =>
+                s.color === colors.derivedGeometry && s.width === 1.5 && !s.dash.length && s.points.length === 4);
+            assert(marker);
+            const point = mixPoint(...points, readout.s / len);
+            assert(distance(mixPoint(marker.points[0], marker.points[1], .5), pixels(await frame(), point, true)) < .02);
+            await screenshot("round46-section-drag-reading");
         });
+        for (let i = 1; i < 4; i++) await drag(target(.08), target(.92));
         near((await range())[0], 0);
         near(await span(), zoomSpan);
         for (let i = 0; i < 4; i++) await drag(target(.92), target(.08));

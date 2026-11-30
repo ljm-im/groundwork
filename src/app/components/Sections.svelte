@@ -83,7 +83,7 @@
             return clamp((event.clientX - left - chart.left) / (chart.right - chart.left));
         }
         function read(event: MouseEvent, range?: SectionRange) {
-            if (layout && !drag && editor.tool === "select" && !editor.gesture && !editor.busy) {
+            if (layout && editor.tool === "select" && !editor.gesture && !editor.busy) {
                 const box = canvas.getBoundingClientRect(), x = event.clientX - box.left, y = event.clientY - box.top;
                 if (x >= layout.left && x <= layout.right && y >= layout.top && y <= layout.bottom) {
                     const [start, end] = range ?? activeRange(layout);
@@ -93,11 +93,11 @@
             }
             editor.clearSectionReading("plot", data.section.id);
         }
-        function changeRange(chart: SectionPlot, start: number, span: number, event?: MouseEvent) {
+        function changeRange(chart: SectionPlot, start: number, span: number, event: MouseEvent) {
             const left = clamp(start, 0, chart.length - span);
             const range: SectionRange = [left, Math.min(chart.length, left + span)];
             editor.setSectionRange(data.section.id, span === chart.length ? undefined : range);
-            if (event) read(event, range);
+            read(event, range);
         }
         function zoom(chart: SectionPlot, event: MouseEvent, factor: number) {
             const [start, end] = activeRange(chart), span = end - start, t = fraction(event, chart);
@@ -137,13 +137,13 @@
             event.preventDefault();
             drag = { pointer: event.pointerId, x: event.clientX, range, scale: span / (layout.right - layout.left) };
             canvas.setPointerCapture(event.pointerId);
-            editor.clearSectionReading("plot", data.section.id);
+            read(event, range);
             cursor();
         }, { signal });
         canvas.addEventListener("pointermove", event => {
             if (drag) {
                 if (layout && event.pointerId === drag.pointer)
-                    changeRange(layout, drag.range[0] - (event.clientX - drag.x) * drag.scale, drag.range[1] - drag.range[0]);
+                    changeRange(layout, drag.range[0] - (event.clientX - drag.x) * drag.scale, drag.range[1] - drag.range[0], event);
             }
             else read(event);
         }, { signal });
@@ -153,6 +153,7 @@
             drag = undefined;
             cursor();
             if (event.type === "pointerup") read(event);
+            else editor.clearSectionReading("plot", data.section.id);
         }
         canvas.addEventListener("pointerup", finish, { signal });
         canvas.addEventListener("lostpointercapture", finish, { signal });

@@ -13,7 +13,7 @@ interface CutCache {
     a: Point; b: Point; terrain: Terrain; field: string; sizing?: Cut; visible?: Cut;
 }
 const sectionCuts = new WeakMap<Section<"resolved">, CutCache>();
-const labelGap = 4, paddingX = 4, paddingY = 2;
+const labelGap = 4, paddingX = 8, paddingY = 3;
 const axisFont = canvasText.xs + "px " + canvasText.font;
 const distanceReading = (value: number) => displayReading(value, displaySteps.section, markParameters.scale.unit);
 
