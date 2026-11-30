@@ -1,8 +1,8 @@
 <div class="panel-inset">
     <Part title="场">
         <PropertySelect label="显示的场" group="场" icon="field" value={editor.displayField} options={fields} choose={field => editor.showField(field)} />
-        {@render toggle("contours", "显示等值线")}
-        {@render toggle("contourLabels", "标注数值", !editor.layers.contours)}
+        {@render toggle("contours", "等值线")}
+        {@render toggle("contourLabels", "等值线数值", !editor.layers.contours)}
     </Part>
     <Part title="平面图">
         {#each mapLayers as key (key)}{@render toggle(key, layerNames[key])}{/each}

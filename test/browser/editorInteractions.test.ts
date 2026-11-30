@@ -423,7 +423,7 @@ async function checkEditor(url: string) {
             return [input.checked, input.disabled];
         }, labelToggle);
         assert.deepEqual(await annotation(), [true, false]);
-        assert.equal(await text(".parameter-row:has(" + labelToggle + ") label"), "标注数值");
+        assert.equal(await text(".parameter-row:has(" + labelToggle + ") label"), "等值线数值");
         await click(contourToggle); assert.deepEqual(await annotation(), [true, true]);
         await click(contourToggle); assert.deepEqual(await annotation(), [true, false]);
         await click(labelToggle); assert.deepEqual(await annotation(), [false, false]);
