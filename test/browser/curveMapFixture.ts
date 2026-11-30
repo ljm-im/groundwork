@@ -251,12 +251,15 @@ function curveMap(browser: Chromium, design: Design, name: string, url: string) 
     return { ...browser, frame, paint, disk, text, authored, owner, curve, boundary, undo, penMode, nodeTitles, pixels, tap, tapLayer, drag, tool, open, translated, assertSectionStroke, moveOverMap, pointer: mouse };
 }
 
-export async function withCurveMap(url: string, scene: string, check: (page: ReturnType<typeof curveMap>) => Promise<void>, design = sample()) {
+export async function withCurveMap(url: string, scene: string, check: (page: ReturnType<typeof curveMap>) => Promise<void>, design = sample(), platform?: string) {
     const browser = await startChromium(), page = curveMap(browser, design, scene + ".json", url);
     const { cdp } = browser;
     try {
         await cdp("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: "light" }] });
         await cdp("Page.addScriptToEvaluateOnNewDocument", { source: "(" + installPickers.toString() + ")()" });
+        if (platform) await cdp("Page.addScriptToEvaluateOnNewDocument", {
+            source: "Object.defineProperty(navigator, \"userAgentData\", { value: { platform: " + JSON.stringify(platform) + " } });"
+        });
         await page.open(true);
         await check(page);
     }

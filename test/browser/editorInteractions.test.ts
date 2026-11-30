@@ -1,3 +1,4 @@
+import { checkNumericDeclarations, checkPlatformHistory } from "./round47.ts";
 import { checkGeometryObjects } from "./round42.ts";
 import { checkHolderMenus } from "./holderReferenceMenus.ts";
 import { checkMarkFollowPlacements, checkPointReferences } from "./round44.ts";
@@ -46,6 +47,8 @@ test("Editor interactions in Chromium", async t => {
         await t.test("Editor workflows in Chromium", () => checkEditor(url));
         await t.test("Appearance changes in Chromium", () => checkAppearance(url));
         await t.test("Menu bar, file shortcuts and Save As in Chromium", () => checkFileMenu(url));
+        await t.test("Platform history shortcuts in Chromium", () => checkPlatformHistory(url));
+        await t.test("Built-in declarations and empty variable choices in Chromium", () => checkNumericDeclarations(url));
         await t.test("An edited design saves as compact JSON in Chromium", () => checkCompactSave(url));
         await t.test("Strip selection in Chromium", () => checkStripSelection(url));
         await t.test("Map selection and dragging in Chromium", () => checkMapSelection(url));
