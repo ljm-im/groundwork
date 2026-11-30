@@ -4,7 +4,7 @@
     <span class="hint-glyphs">
         {#each item.glyphs as glyph, i (i)}
             {#if glyph === "plus" || glyph === "or"}<span>{glyph === "plus" ? "+" : "或"}</span>
-            {:else if "key" in glyph}<kbd>{glyph.key}</kbd>
+            {:else if "key" in glyph}<kbd><span>{glyph.key}</span></kbd>
             {:else}
                 <span class="hint-mouse">
                     <span class="mouse-name">{mouseNames[glyph.mouse]}</span>
@@ -73,12 +73,15 @@
         height: 18px;
         min-width: 18px;
         padding-inline: 4px;
-        border: 1px solid var(--border);
+        border: 1px solid var(--border-strong);
         border-radius: var(--radius);
-        background: var(--bg-sunken);
+        background: var(--bg-panel);
+        box-shadow: inset 0 -1px 0 var(--border-strong);
         font: inherit;
+        line-height: 1;
         color: var(--text);
     }
+    kbd span { text-box: trim-both cap alphabetic; }
     .hint-details {
         width: max-content;
         padding: var(--space-2);

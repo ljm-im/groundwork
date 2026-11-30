@@ -12,6 +12,7 @@ export async function checkMapOverlays(url: string) {
     await checkTextMarks(url);
     await checkTextAvoidance(url);
     await checkDisabledContours(url);
+    await checkKeycaps(url);
     await withLayeredMap(url, "screen-mark-resizing", async ({ authored, d, disk, drag, evaluate, frame, mouse, paint, point, saved, show, tap, undo, wait }) => {
         const screenMark = "[data-mark=R]";
         console.log("shorter canvas, mark bounds and list reveal");
@@ -207,6 +208,47 @@ export async function checkMapOverlays(url: string) {
 interface MarkText { x: number; bottom: number; center: number; align: CanvasTextAlign }
 declare global {
     interface Window { markTextProbe: Record<string, MarkText>; textFadeFrames: Record<string, number>[] }
+}
+
+async function checkKeycaps(url: string) {
+    await withCurveMap(url, "round46-keycaps", async ({ cdp, evaluate, key, pointer, screenshot, tool, wait }) => {
+        await cdp("Emulation.setDeviceMetricsOverride", { width: 1440, height: 960, deviceScaleFactor: 4, mobile: false });
+        const popup = ".hint-details";
+        async function capture(theme: string, name: string, keys: string[]) {
+            const at = await evaluate((): Point => {
+                const box = document.querySelector("#mode-hint .hint-entry")!.getBoundingClientRect();
+                return [box.left + box.width / 2, box.top + box.height / 2];
+            });
+            await pointer("mouseMoved", at, 0, "none");
+            await wait(s => document.querySelector(s)?.matches(":popover-open"), popup);
+            const caps = await evaluate(({ popup, keys }) => [...document.querySelectorAll(popup + " kbd")]
+                .filter(cap => keys.includes(cap.textContent!)).map(cap => {
+                    const box = cap.getBoundingClientRect(), style = getComputedStyle(cap);
+                    return { key: cap.textContent, height: box.height, shadow: style.boxShadow, lineHeight: style.lineHeight,
+                        fontSize: style.fontSize, trim: getComputedStyle(cap.firstElementChild!).getPropertyValue("text-box-trim"),
+                        clip: { x: Math.floor(box.left), y: Math.floor(box.top), width: Math.ceil(box.width) + 1, height: 19 } };
+                }), { popup, keys });
+            assert.deepEqual(caps.map(cap => cap.key).sort(), [...keys].sort());
+            for (const cap of caps) {
+                assert.deepEqual([cap.height, cap.lineHeight, cap.trim], [18, cap.fontSize, "trim-both"]);
+                assert.match(cap.shadow, /0px -1px 0px 0px inset/);
+                await screenshot("keycap-" + theme + "-" + cap.key, cap.clip);
+            }
+            const clip = await evaluate(s => {
+                const box = document.querySelector(s)!.getBoundingClientRect();
+                return { x: Math.floor(box.left), y: Math.floor(box.top), width: Math.ceil(box.width), height: Math.ceil(box.height) };
+            }, popup);
+            await screenshot("keycaps-" + theme + "-" + name, clip);
+        }
+        for (const theme of ["light", "dark"]) {
+            await cdp("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: theme }] });
+            await wait(theme => document.documentElement.dataset.theme === theme, theme);
+            await capture(theme, "selection", ["Alt", "Esc"]);
+            await tool("地件", "pen");
+            await capture(theme, "pen", ["Shift", "S"]);
+            await key("Escape");
+        }
+    }, syntheticDesign("ground"));
 }
 
 async function checkDisabledContours(url: string) {
