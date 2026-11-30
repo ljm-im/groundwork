@@ -203,8 +203,8 @@ export function checkGeometryObjects(url: string) {
             const bounds = map.canvas.getBoundingClientRect(), { dpr } = map;
             const color = document.documentElement.dataset.theme === "dark" ? dark : light;
             const found = [...map.ctx.getImageData(Math.floor(x * dpr), Math.floor(y * dpr), 1, 1).data].slice(0, 3);
-            return { found, color, x: Math.floor(bounds.left + x - 14), y: Math.floor(bounds.top + y - 17), width: 91, height: 34 };
-        }, { position, light: mapColors.light.text, dark: mapColors.dark.text });
+            return { found, color, x: Math.floor(bounds.left + x - 48), y: Math.floor(bounds.top + y - 31), width: 96, height: 52 };
+        }, { position, light: mapColors.light.accent, dark: mapColors.dark.accent });
         const { found, color, ...box } = clip;
         assert.deepEqual(found, color.slice(1).match(/../g)!.map(s => Number.parseInt(s, 16)));
         await screenshot("round42-text-mark", box);

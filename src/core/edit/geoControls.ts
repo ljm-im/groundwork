@@ -86,13 +86,14 @@ export function geoControls(n: CurveOwner, target?: GeometryTarget) {
 function editablePaths(n: CurveOwner, target?: GeometryTarget) {
     return pathEntries(n).filter(([i]) => target ? target.kind !== "parameter" && i === target.index : i >= 0 || "curve" in n);
 }
-const handleRadius = 7, segmentRadius = 5;
-export function hitPointHandle(point: Point, pointer: Point, scale: number, radius = handleRadius) {
+export const pointHandleHitRadius = 7;
+const segmentRadius = 5;
+export function hitPointHandle(point: Point, pointer: Point, scale: number, radius = pointHandleHitRadius) {
     return distance(point, pointer) * scale <= radius;
 }
 
 function hitGeoHandle(controls: GeoControl[], p: Point, scale: number) {
-    let best: GeoControl | undefined, gap = handleRadius;
+    let best: GeoControl | undefined, gap = pointHandleHitRadius;
     for (const control of controls) {
         const distancePx = distance(p, control.point) * scale;
         if (distancePx > gap) continue;

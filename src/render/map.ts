@@ -9,7 +9,8 @@ import { type GridDisplay, type layerDefaults, pixelGridSpacing } from "../core/
 import { type Box } from "../core/math/geometry.ts";
 import { bounds, clamp, distance, nearest } from "../core/math/geometry.ts";
 import { objectIssues } from "../core/checks/issues.ts";
-import { displayCurveTolerance, hitCurveVertex, hitGeoControl, hitPointHandle, parameterPoints, pathEntries, type ControlPreview, type GeoControl } from "../core/edit/geoControls.ts";
+import { displayCurveTolerance, hitCurveVertex, hitGeoControl, hitPointHandle, parameterPoints, pathEntries, pointHandleHitRadius,
+    type ControlPreview, type GeoControl } from "../core/edit/geoControls.ts";
 import { nearestSegment } from "../core/edit/paths.ts";
 import { commonSelectionLength, geometrySelectionPath, holderForTarget, holderLayer, holderTarget, includesSelection, placementSelection, selectionLayers, selectionPlacement, selectionPrefix,
     withCurvePart, type HolderLayer, type SelectionPath } from "../core/edit/selection.ts";
@@ -32,6 +33,8 @@ import { type RegionShape } from "../core/design/regions.ts";
 type Context = CanvasRenderingContext2D;
 export type LabelTarget = { kind: "geoNode" | "section"; id: string };
 type LabelHit = LabelTarget & { point: Point; box: Box };
+type MarkLayout = { text: string; width: number; box: Box } &
+    ({ ruler: number; baseline?: never; textBox?: never } | { ruler?: never; baseline: number; textBox: Box });
 export type LabelPreview = LabelTarget & { offset: Point };
 export type MapHit = { path: SelectionPath; control?: GeoControl; handle?: Handle; pointCurve?: { offset?: Point } };
 type ClickHit = MapHit & { fullPath: SelectionPath; normalPath?: SelectionPath };
@@ -285,7 +288,7 @@ export class ProjectMap {
     private readonly cameraChanged: () => void;
 
     markObstacles: Box[] = [];
-    private markBoxes: { mark: Handle; box: Box }[] = [];
+    private markBoxes: { mark: Handle; box: Box; anchor?: Point }[] = [];
     private labelBoxes: LabelHit[] = [];
     private contourText?: { contours: ReturnType<typeof fieldContours>; camera: [number, number, number, number]; placed: ReturnType<typeof contourLabels> };
 
@@ -794,7 +797,7 @@ export class ProjectMap {
         return follow === "screen" ? screen : this.world(...screen);
     }
 
-    private markLayout(mark: Mark<number, "resolved">, ctx = this.ctx): { text: string; width: number; ruler?: number; box: Box } {
+    private markLayout(mark: Mark<number, "resolved">, ctx = this.ctx): MarkLayout {
         const screen = mark.follow === "screen";
         ctx.save();
         ctx.font = labelFont(mark.kind === "text");
@@ -806,10 +809,19 @@ export class ProjectMap {
             ctx.restore();
             return { text, width, ruler, box: [-5, -12, ruler + 10 + width, 7] };
         }
-        const text = markReading(mark), measured = Math.max(10, ctx.measureText(text).width);
-        const width = screen ? Math.min(measured, Math.max(1, this.width - 18)) : measured;
+        const text = markReading(mark);
+        ctx.textAlign = "center";
+        ctx.textBaseline = "alphabetic";
+        const metrics = ctx.measureText(text), halo = overlay.labelHalo / 2;
+        const width = screen ? Math.min(metrics.width, Math.max(1, this.width - 2 * halo)) : metrics.width;
+        const scale = metrics.width ? width / metrics.width : 1;
+        const baseline = -6 - metrics.actualBoundingBoxDescent;
+        const textBox: Box = [-metrics.actualBoundingBoxLeft * scale - halo, baseline - metrics.actualBoundingBoxAscent - halo,
+            metrics.actualBoundingBoxRight * scale + halo, -6 + halo];
+        const hit = pointHandleHitRadius;
+        const box: Box = [Math.min(textBox[0], -hit), Math.min(textBox[1], -hit), Math.max(textBox[2], hit), hit];
         ctx.restore();
-        return { text, width, box: [-5, -10, 13 + width, 10] };
+        return { text, width, baseline, textBox, box };
     }
     private markHandoffs?: Map<string, Point>;
 
@@ -843,7 +855,7 @@ export class ProjectMap {
             const selectedPoint = selected && view.selectionPath?.[1]?.kind === "geometry";
             const hoveredPoint = hovered && view.hoverPath?.[1]?.kind === "geometry";
             const point = view.dragMark?.id === mark.id ? view.dragMark.point : mark.point;
-            const { text, width, ruler, box } = this.markLayout(mark, ctx);
+            const { text, width, ruler, box, baseline, textBox } = this.markLayout(mark, ctx);
             const screen = mark.follow === "screen";
             const [x, y] = this.visibleMarkPoint(mark, point, box);
             const selectedNode = selected && view.selectionPath?.[1]?.kind === "vertex";
@@ -851,8 +863,8 @@ export class ProjectMap {
             const selectedMark = selected && !selectedPoint && !selectedNode, hoveredMark = hovered && !hoveredPoint && !hoveredNode;
             const handle: Handle = { kind: "mark", id: mark.id, role: "body", point: screen ? [x, y] : point };
             ctx.save();
-            ctx.textAlign = "left";
             if (ruler !== undefined) {
+                ctx.textAlign = "left";
                 const right = x + ruler, color = selectedMark ? colors.accent : hoveredMark ? colors.accentHover : colors.text;
                 stroke(ctx, [[x, y - 4], [x, y], [right, y], [right, y - 4]], colors.bgPanel, 4);
                 stroke(ctx, [[x, y - 4], [x, y], [right, y], [right, y - 4]], color, selectedMark ? overlay.selectedWidth : 1.7);
@@ -860,24 +872,22 @@ export class ProjectMap {
                 if (selectedMark) drawHandle(ctx, colors, x, y, "selected");
             }
             else {
-                if (selectedMark || hoveredMark) {
-                    ctx.fillStyle = colors.bgSelected;
-                    ctx.beginPath();
-                    ctx.roundRect(x + box[0], y - 9, box[2] - box[0], 18, 3);
-                    ctx.fill();
-                }
-                circle(ctx, x, y, 4, colors.text, colors.bgPanel, 2);
-                mapText(ctx, colors, text, x + 8, y, true, width);
+                ctx.textAlign = "center";
+                ctx.textBaseline = "alphabetic";
+                mapText(ctx, colors, text, x, y + baseline, true, width);
+                if (selectedMark || hoveredMark) drawHandle(ctx, colors, x, y, selectedMark ? "selected" : "hovered");
             }
             if (selectedPoint || hoveredPoint) drawHandle(ctx, colors, x, y, selectedPoint ? "selected" : "hovered");
-            const [l, t, r, b] = box;
-            if (view.layers.marks) this.markBoxes.push({ mark: handle, box: [x + l, y + t, x + r, y + b] });
+            const [l, t, r, b] = textBox ?? box;
+            if (view.layers.marks) this.markBoxes.push({
+                mark: handle, box: [x + l, y + t, x + r, y + b], anchor: textBox && [x, y]
+            });
             ctx.restore();
         }
     }
     *markHits(x: number, y: number) {
-        for (const { mark, box: [l, t, r, b] } of this.markBoxes.toReversed())
-            if (x >= l && x <= r && y >= t && y <= b) yield mark;
+        for (const { mark, box: [l, t, r, b], anchor } of this.markBoxes.toReversed())
+            if (x >= l && x <= r && y >= t && y <= b || anchor && hitPointHandle(anchor, [x, y], 1)) yield mark;
     }
     private drawOverlays(view: MapView, colors: MapColors) {
         const ctx = this.ctx, active = selectionLayers(view.selectionPath), hover = selectionLayers(view.hoverPath);
