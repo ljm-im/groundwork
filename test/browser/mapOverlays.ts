@@ -57,10 +57,12 @@ export async function checkMapOverlays(url: string) {
             await paint();
             const boxes = await evaluate(() => {
                 const rect = (s: string) => document.querySelector(s)!.getBoundingClientRect().toJSON() as DOMRect;
-                const reading = document.querySelector("#position")!;
+                const reading = document.querySelector("#position")!, hint = getComputedStyle(document.querySelector("#mode-hint")!);
+                const percent = getComputedStyle(document.querySelector("#zoom-value .number-box")!);
                 return { canvas: rect("#map"), map: rect(".map-wrap"), hint: rect("#mode-hint"),
                     position: rect("#position"), zoom: rect(".zoom-tools"), toast: rect("#toast"),
-                    percent: rect("#zoom-value .number-box"), font: getComputedStyle(document.querySelector("#zoom-value .number-box")!).fontSize,
+                    percent: rect("#zoom-value .number-box"), font: percent.fontSize, percentBorder: percent.borderColor,
+                    hintPadding: [hint.paddingLeft, hint.paddingRight],
                     readingWidth: { content: reading.scrollWidth, available: reading.clientWidth },
                     readingPadding: [getComputedStyle(reading).paddingLeft, getComputedStyle(reading).paddingRight],
                     zoomPadding: getComputedStyle(document.querySelector(".zoom-tools")!).padding,
@@ -81,18 +83,20 @@ export async function checkMapOverlays(url: string) {
             assert.equal(zoom.bottom, position.bottom);
             assert.equal(toast.bottom, zoom.bottom);
             assert(Math.abs((toast.left + toast.right - map.left - map.right) / 2) < 1);
-            for (const box of [hint, position, zoom, toast]) assert.equal(box.height, 28);
+            for (const box of [hint, position, zoom]) assert.equal(box.height, 32);
             assert.equal(boxes.percent.height, 24);
             assert.equal(boxes.font, "13px");
+            assert.equal(boxes.percentBorder, "rgba(0, 0, 0, 0)");
+            assert.deepEqual(boxes.hintPadding, ["12px", "12px"]);
             assert.deepEqual(boxes.readingPadding, ["12px", "12px"]);
-            assert.equal(boxes.zoomPadding, "2px");
+            assert.equal(boxes.zoomPadding, "4px");
             assert(boxes.readingWidth.content <= boxes.readingWidth.available, JSON.stringify({ width, reading: boxes.readingWidth }));
             assert.equal(boxes.buttons.length, 3);
-            assert.equal(boxes.buttons[0].box.left - zoom.left, 2);
-            assert.equal(zoom.right - boxes.buttons[2].box.right, 2);
+            assert.equal(boxes.buttons[0].box.left - zoom.left, 4);
+            assert.equal(zoom.right - boxes.buttons[2].box.right, 4);
             for (const { box, border, radius } of boxes.buttons) {
-                assert.equal(box.top - zoom.top, 2);
-                assert.equal(zoom.bottom - box.bottom, 2);
+                assert.equal(box.top - zoom.top, 4);
+                assert.equal(zoom.bottom - box.bottom, 4);
                 assert.deepEqual([box.width, box.height, border, radius], [24, 24, "0px", "4px"]);
             }
             if (width === 375) {
@@ -114,6 +118,9 @@ export async function checkMapOverlays(url: string) {
                     return button.matches(":hover") && getComputedStyle(button).backgroundColor;
                 });
                 assert(color && color !== background);
+                const { left, top, width, height } = boxes.percent;
+                await mouse("mouseMoved", [left + width / 2, top + height / 2], 0, "none");
+                assert.equal(await evaluate(() => getComputedStyle(document.querySelector("#zoom-value .number-box")!).borderColor), "rgb(217, 223, 215)");
                 await screenshot("round43-fix4-zoom-hover", { x: zoom.left - 7, y: zoom.top - 7, width: zoom.width + 14, height: zoom.height + 14 });
             }
             await mouse("mouseMoved", [map.right - 5, map.top - 4], 0, "none");

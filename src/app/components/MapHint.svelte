@@ -51,7 +51,7 @@
     #mode-hint {
         width: max-content;
         max-width: 100%;
-        padding-inline: var(--space-2);
+        padding-inline: var(--space-3);
     }
     #mode-hint[hidden] { display: none; }
     .stacked #mode-hint { position: absolute; right: 0; bottom: calc(100% + var(--space-2)); }
