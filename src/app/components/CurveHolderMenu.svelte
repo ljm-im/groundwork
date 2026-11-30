@@ -4,7 +4,7 @@
     else opened = true;
 }}><Icon name="collapse" /></button>
 {#if opened}
-    <Menu {label} variant="reference-menu" kind="listbox" anchor={button.closest<HTMLElement>(".subitem-heading")!} trigger={button} singleLine groups={choices} empty={"没有可用的" + category}
+    <ChoiceList {label} variant="reference-menu" anchor={button.closest<HTMLElement>(".subitem-heading")!} trigger={button} singleLine groups={choices} empty={"没有可用的" + category}
         {pointerOpened} close={focus => close(focus)} choose={choose} hover={key => editor.hoverCurveReference(key)} />
 {/if}
 
@@ -13,7 +13,7 @@
     import { curveSlotName, holderLabel, isHolderRef, refKey, type CurveSlot } from "../../core/design/curveReferences.ts";
     import * as session from "../state/session.svelte.ts";
     import Icon from "./Icon.svelte";
-    import Menu from "./Menu.svelte";
+    import ChoiceList from "./ChoiceList.svelte";
     let { editor, slot }: { editor: session.Editor; slot: CurveSlot } = $props();
     let opened = $state(false), pointerOpened = $state(false), button = $state<HTMLButtonElement>(null!);
     let category = $derived(holderLabel(slot.holder!)), label = $derived("引用" + category);

@@ -66,7 +66,7 @@
     {/if}
     {#if opened}
         {#key parent}
-            <Menu label="可用变量" variant="reference-menu" kind="listbox"
+            <ChoiceList label="可用变量" variant="reference-menu" empty="没有可用的变量"
                 groups={groups.map(group => ({ title: group.title, items: group.items.map(item => ({
                     ...item, id: item.key, selected: draft.trim() === "{" + item.key + "}"
                 })) }))} anchor={expandedBox ?? box} viewport={expanded} keyboardTarget={input} pointerOpened={!!menuSelection} searching={!!query}
@@ -137,7 +137,7 @@
     import Icon, { type IconName } from "./Icon.svelte";
     import ReferenceChip from "./ReferenceChip.svelte";
     import FieldRow from "./FieldRow.svelte";
-    import Menu from "./Menu.svelte";
+    import ChoiceList from "./ChoiceList.svelte";
     let { editor, address, setting, label, kind = "number", step = .1, range, unit = "", self, owner, compact = false,
         inputStep = false, fallback = 0, attributes, namedInput = false, faceUnit = false, stepButtons = true, action }: {
         editor: session.Editor; label: string; kind?: "number" | "field" | "literal"; step?: number;

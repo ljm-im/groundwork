@@ -11,6 +11,33 @@ export function menuDirection(event: KeyboardEvent) {
     return !composingKey(event) && ["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key);
 }
 
+export function popupButtons(popup: HTMLElement) {
+    return [...popup.querySelectorAll<HTMLButtonElement>("button:enabled")];
+}
+
+export function movePopupButton(targets: HTMLButtonElement[], focused: HTMLButtonElement | undefined, key: string,
+    fallback: HTMLButtonElement | undefined) {
+    const at = focused ? targets.indexOf(focused) : -1;
+    const index = key === "Home" ? 0 : key === "End" ? targets.length - 1 : at < 0 ?
+        (fallback ? Math.max(0, targets.indexOf(fallback)) : 0) : (at + (key === "ArrowDown" ? 1 : targets.length - 1)) % targets.length;
+    return targets[index];
+}
+
+export function focusPopupOnOpen(popup: HTMLElement, pointerOpened: boolean, openingKey?: string, focusFirst = false) {
+    if (!popup?.isConnected) return;
+    const targets = popupButtons(popup);
+    const selected = targets.find(button => button.getAttribute("aria-checked") === "true" || button.getAttribute("aria-selected") === "true");
+    const initial = openingKey === "End" ? targets.at(-1) : openingKey === "Home" || focusFirst ? targets[0] : selected ?? targets[0];
+    (pointerOpened ? popup : initial ?? popup).focus({ preventScroll: true });
+}
+
+export function focusPopupButton(popup: HTMLElement, button: HTMLButtonElement, reveal: boolean) {
+    button.focus({ preventScroll: true });
+    if (!reveal) return;
+    const viewport = popup.getBoundingClientRect(), item = button.getBoundingClientRect();
+    popup.scrollTop += Math.min(0, item.top - viewport.top) + Math.max(0, item.bottom - viewport.bottom);
+}
+
 export function contextMenuPoint(event: MouseEvent) {
     return { x: event.clientX, y: event.clientY, pointerOpened: event.button === 2 || event instanceof PointerEvent && !!event.pointerType };
 }

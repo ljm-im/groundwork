@@ -217,6 +217,8 @@ input[type="radio"]:disabled::after { background: var(--text-disabled); }
 }
 .menu button:focus-visible { box-shadow: inset 0 0 0 2px var(--focus-ring); }
 .menu button:is([aria-selected="true"], [aria-checked="true"]) { background: var(--bg-selected); }
+.menu-reading { margin-inline-start: auto; color: var(--text-secondary); white-space: nowrap; }
+.menu .sub-arrow { margin-inline-start: auto; display: inline-flex; }
 .menu .group-name { color: var(--text-secondary); }
 .menu .group-name {
     font-size: var(--text-xs);

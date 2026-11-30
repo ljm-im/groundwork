@@ -30,7 +30,7 @@
 {#if open}
     {#key open}
         <Menu label={menuNames[open]} variant="topbar-menu" anchor={buttons[menuIds.indexOf(open)]} trigger={bar} {openingKey}
-            {pointerOpened} {close} groups={menus[open]} {choose} keyboardTarget={retainedInput} preserveFocus={!!retainedInput} focusFirst />
+            {pointerOpened} {close} groups={menus[open]} {choose} preserveFocus={!!retainedInput} focusFirst />
     {/key}
 {/if}
 {#if grayscale}<FieldImageDialog {editor} close={() => grayscale = false} />{/if}

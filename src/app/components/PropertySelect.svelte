@@ -9,7 +9,7 @@
     </button>
 </FieldRow>
 {#if open}
-    <Menu {label} kind="listbox" variant="choices" {anchor} {openingKey} {pointerOpened} {close}
+    <ChoiceList {label} variant="choices" {anchor} {openingKey} {pointerOpened} {close}
         groups={[{ title: group, items: options.map(item => ({ ...item, icon, selected: item.id === value })) }]}
         choose={id => {
             close(true); if (id !== value) choose(id);
@@ -25,7 +25,7 @@
     import { menuDirection } from "../state/popup.ts";
     import FieldRow from "./FieldRow.svelte";
     import Icon, { type IconName } from "./Icon.svelte";
-    import Menu from "./Menu.svelte";
+    import ChoiceList from "./ChoiceList.svelte";
     let { label, group, icon, value, options, choose, attributes }: {
         label: string; group?: string; icon?: IconName; value: string;
         options: { id: string; name: string; builtin?: boolean }[];

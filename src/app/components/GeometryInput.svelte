@@ -15,7 +15,7 @@
                     else opened = true;
                 }}><Icon name="collapse" /></button>
             {#if opened}
-                <Menu label={menuLabel} variant="reference-menu" kind="listbox" anchor={box} groups={choices} empty={"没有可用的" + category}
+                <ChoiceList label={menuLabel} variant="reference-menu" anchor={box} groups={choices} empty={"没有可用的" + category}
                     singleLine={!!pointReference} {pointerOpened} close={focus => close(focus)} {choose} {hover} />
             {/if}
         {/if}
@@ -37,7 +37,7 @@
     import { geometryIcon } from "../state/inspector.ts";
     import * as session from "../state/session.svelte.ts";
     import Icon, { type IconName } from "./Icon.svelte";
-    import Menu from "./Menu.svelte";
+    import ChoiceList from "./ChoiceList.svelte";
     import FieldRow from "./FieldRow.svelte";
     const id = $props.id();
     let { label, icon = "point", summary, active, onclick, redraw, redrawLabel = "重画" + label, redrawing = false, onmouseenter, onmouseleave, reference }: {

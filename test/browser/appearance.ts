@@ -313,7 +313,12 @@ export function checkFileMenu(url: string) {
         }, edit);
         await cdp("Input.dispatchMouseEvent", { type: "mouseMoved", x, y });
         await wait(() => document.querySelector(".topbar-menu[aria-label=编辑]")?.matches(":popover-open"));
-        assert(await evaluate(() => [...document.querySelectorAll<HTMLButtonElement>(".topbar-menu button")].every(item => item.disabled)));
+        assert.deepEqual(await evaluate(() => {
+            const menu = document.querySelector(".topbar-menu")!;
+            return { role: menu.getAttribute("role"), items: [...menu.querySelectorAll<HTMLButtonElement>("button")].map(item => ({
+                id: item.dataset.option, role: item.getAttribute("role"), disabled: item.disabled
+            })), empty: !!menu.querySelector(".list-empty") };
+        }), { role: "menu", items: ["undo", "redo"].map(id => ({ id, role: "menuitem", disabled: true })), empty: false });
         await key("ArrowRight");
         await wait(() => document.activeElement?.getAttribute("data-option") === "system");
         await key("ArrowRight");
