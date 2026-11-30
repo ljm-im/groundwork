@@ -195,7 +195,7 @@
             return [left - x, top - y, right - x, bottom - y] satisfies Box;
         });
         editor.map.draw(view, theme);
-        if (view.issueStart !== undefined && performance.now() - view.issueStart < 1500) requestDraw();
+        if (editor.map.textAnimating || view.issueStart !== undefined && performance.now() - view.issueStart < 1500) requestDraw();
     }
     function requestDraw() {
         frame ||= requestAnimationFrame(draw);

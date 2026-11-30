@@ -2,6 +2,7 @@ import { type FieldSamples } from "../core/design/results.ts";
 import { distance, mixPoint, type Box, type Grid, type Point } from "../core/math/geometry.ts";
 import { shiftDecimal } from "../core/math/interval.ts";
 import { contourStyle } from "./palette.ts";
+import { textFits, textGap } from "./textLayout.ts";
 
 const zeroRank = contourStyle.lines.length;
 const factors = [2, 5] as const;
@@ -76,7 +77,7 @@ function cellSlopes(grid: Grid, { values: v, defined: d }: FieldSamples) {
 
 interface Span { from: Point; to: Point; spacing: number }
 interface Link extends Span { edges: [number, number] }
-export interface ContourLine { value: number; tier: number; spans: Span[] }
+export interface ContourLine { value: number; tier: number; spans: Span[]; id?: number }
 type Segment = (rank: number, value: number, from: Point, to: Point, label: boolean,
     crossing: { edges: Link["edges"]; level: number; tier: number; spacing: number }) => void;
 
@@ -158,7 +159,7 @@ export function connectContourLinks(value: number, tier: number, links: Link[], 
             for (const span of spans) boundaryLine.spans.push(span);
         }
         else {
-            const line = { value, tier, spans };
+            const line = { value, tier, spans, id: onBoundary ? -1 : start };
             lines.push(line);
             if (onBoundary) boundaryLine = line;
         }
@@ -185,14 +186,16 @@ function clip(a: Point, b: Point, box: Box): [number, number] | undefined {
 }
 
 export function contourLabels(lines: readonly ContourLine[], width: number, height: number, screen: (p: Point) => Point,
-    measure: (value: number) => Point) {
+    measure: (value: number) => Box, obstacles: readonly Box[] = []) {
     const { labelInset, labelGap, labelLength } = contourStyle;
     const viewport: Box = [0, 0, width, height], interior: Box = [labelInset, labelInset, width - labelInset, height - labelInset];
     const center: Point = [width / 2, height / 2];
-    const accepted: { value: number; point: Point; box: Box }[] = [];
+    const accepted: { value: number; id?: number; point: Point; box: Box }[] = [];
     if (interior[0] >= interior[2] || interior[1] >= interior[3]) return accepted;
-    for (const { value, spans } of lines.toSorted((a, b) => b.tier - a.tier)) {
-        let length = 0, bestSpacing = 0, bestDistance = Infinity, point: Point | undefined;
+    const occupied = [...obstacles];
+    for (const { value, id, spans } of lines.toSorted((a, b) => b.tier - a.tier)) {
+        let length = 0, bestSpacing = 0, bestDistance = Infinity, point: Point | undefined, box: Box | undefined;
+        let bounds: Box | undefined;
         for (const { from, to, spacing } of spans) {
             const a = screen(from), b = screen(to), visible = clip(a, b, viewport);
             if (!visible) continue;
@@ -203,12 +206,15 @@ export function contourLabels(lines: readonly ContourLine[], width: number, heig
             if (!inset || inset[0] === inset[1]) continue;
             const candidate = mixPoint(a, b, (inset[0] + inset[1]) / 2), gap = distance(center, candidate);
             if (spacing === bestSpacing && gap >= bestDistance) continue;
-            point = candidate; bestSpacing = spacing; bestDistance = gap;
+            // A blocked position cannot rule out a lower-ranked candidate on the same line.
+            const [x, y] = candidate, [l, t, r, btm] = bounds ??= measure(value);
+            const candidateBox: Box = [x + l, y + t, x + r, y + btm];
+            if (!textFits(candidateBox, occupied, textGap)) continue;
+            point = candidate; box = candidateBox; bestSpacing = spacing; bestDistance = gap;
         }
-        if (length < labelLength || !point) continue;
-        const [x, y] = point, [w, h] = measure(value), box: Box = [x - w / 2, y - h / 2, x + w / 2, y + h / 2];
-        if (accepted.some(({ box: other }) => box[0] < other[2] && box[2] > other[0] && box[1] < other[3] && box[3] > other[1])) continue;
-        accepted.push({ value, point, box });
+        if (length < labelLength || !point || !box) continue;
+        accepted.push({ value, id, point, box });
+        occupied.push(box);
     }
     return accepted;
 }

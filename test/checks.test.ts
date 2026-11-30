@@ -29,9 +29,11 @@ test("Text marks read the current field at their map position", () => {
         width: 15, actualBoundingBoxAscent: 8, actualBoundingBoxDescent: 2, actualBoundingBoxLeft: 7, actualBoundingBoxRight: 8
     }),
     fillText: (value: string) => text.push(value) } as unknown as CanvasRenderingContext2D;
-    const map: ProjectMap = Object.assign(Object.create(ProjectMap.prototype), { ctx, width: 300, height: 300, markObstacles: [], markScreen: () => [0, 0] });
+    const map = Object.assign(new ProjectMap({ getContext: () => ctx } as unknown as HTMLCanvasElement, () => {}),
+        { width: 300, height: 300, center: [0, 0] });
     function draw(displayField = "height", point?: Point) {
-        map["drawMarks"](ctx, { ...view(project, { marks: true }), displayField, dragMark: point && { id: "A", point } }, mapColors.light);
+        map["textField"] = undefined;
+        map["drawMapText"](ctx, { ...view(project, { marks: true }), displayField, dragMark: point && { id: "A", point } }, mapColors.light);
         return text.at(-1);
     }
     assert.equal(draw(), "9.0 m");
@@ -55,14 +57,12 @@ test("Groundwork names and section names follow separate map switches", () => {
     d.sections = [fixtureSection(d, { id: "A", label: "A", points: [[0, 0], [0, 5]] }),
         fixtureSection(d, { id: "B", label: "B", points: [[1, 0], [1, 5]], showLabel: false })];
     const project = new Project(d);
-    const names: string[] = [];
-    const ctx = { save() {}, restore() {}, strokeText() {}, measureText: () => ({ width: 8 }),
-        fillText: (value: string) => names.push(value) } as unknown as CanvasRenderingContext2D;
-    const map = Object.assign(Object.create(ProjectMap.prototype) as ProjectMap, { screen: () => [0, 0] });
+    const ctx = { measureText: () => ({ width: 8, actualBoundingBoxLeft: 4, actualBoundingBoxRight: 4,
+        actualBoundingBoxAscent: 4, actualBoundingBoxDescent: 4 }) };
+    const map = Object.assign(new ProjectMap({ getContext: () => ctx } as unknown as HTMLCanvasElement, () => {}),
+        { width: 300, height: 300, center: [0, 0] });
     for (const [labels, sections, expected] of [[true, true, ["G", "A"]], [false, true, ["A"]], [true, false, ["G"]], [false, false, []]] as const) {
-        names.length = 0;
-        map["drawLabels"](ctx, view(project, { labels, sections }), mapColors.light);
-        assert.deepEqual(names, expected);
+        assert.deepEqual(map["collectLabels"](view(project, { labels, sections })).map(entry => entry.text), expected);
     }
 });
 
@@ -150,8 +150,8 @@ test("Selection and hover use the same strokes at each map layer", t => {
                 dash: this.dash, radius: path ? undefined : this.radius, center: path ? undefined : this.center });
         }
     };
-    const map = Object.assign(Object.create(ProjectMap.prototype) as ProjectMap,
-        { ctx, screen: (p: number[]) => p, scale: 1, width: 160, height: 120, center: [0, 0], dpr: 1 });
+    const map = Object.assign(new ProjectMap({ getContext: () => ctx } as unknown as HTMLCanvasElement, () => {}),
+        { screen: (p: number[]) => p, scale: 1, width: 160, height: 120, center: [0, 0], dpr: 1 });
     const draw = (patch: Partial<MapView>) => {
         fills.length = dots.length = strokes.length = 0;
         map.draw({ ...base, displayField: "", ...patch }, "light");

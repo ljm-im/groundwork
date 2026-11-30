@@ -1,6 +1,6 @@
 import { placedPoint } from "../../src/core/design/curveReferences.ts";
 import assert from "node:assert/strict";
-import { addLayer, fixtureMark, rect, syntheticDesign } from "../scenarios.ts";
+import { addLayer, fixtureMark, fixtureSection, rect, syntheticDesign } from "../scenarios.ts";
 import { type Mark, type Point, type Design } from "../../src/core/design/v5.ts";
 import { distance, type Box } from "../../src/core/math/geometry.ts";
 import { mapColors } from "../../src/render/palette.ts";
@@ -10,6 +10,7 @@ import { withCurveMap } from "./curveMapFixture.ts";
 export async function checkMapOverlays(url: string) {
     await checkOverlayPointers(url);
     await checkTextMarks(url);
+    await checkTextAvoidance(url);
     await withLayeredMap(url, "screen-mark-resizing", async ({ authored, d, disk, drag, evaluate, frame, mouse, paint, point, saved, show, tap, undo, wait }) => {
         const screenMark = "[data-mark=R]";
         console.log("shorter canvas, mark bounds and list reveal");
@@ -203,7 +204,58 @@ export async function checkMapOverlays(url: string) {
 
 interface MarkText { x: number; bottom: number; center: number; align: CanvasTextAlign }
 declare global {
-    interface Window { markTextProbe: Record<string, MarkText> }
+    interface Window { markTextProbe: Record<string, MarkText>; textFadeFrames: Record<string, number>[] }
+}
+
+async function checkTextAvoidance(url: string) {
+    const design = syntheticDesign("ground"), location: Point = [12, -10];
+    design.marks = [
+        fixtureMark(design, { kind: "text", id: "A", label: "很长的标记 A", point: location, follow: "map" }),
+        fixtureMark(design, { kind: "text", id: "B", label: "B", point: location, follow: "map" })
+    ];
+    design.sections = ["C", "D"].map(id => fixtureSection(design, { id, label: "剖面线 " + id, points: [[-20, 12], [20, 12]] }));
+    await withCurveMap(url, "round46-text-layout", async ({ click, evaluate, frame, paint, pixels, pointer, wait }) => {
+        const names = () => evaluate(() => window.curveMapProbe.mapText);
+        assert.deepEqual((await names()).filter(name => ["很长的标记 A", "B", "剖面线 C", "剖面线 D"].includes(name)).sort(),
+            ["B", "剖面线 D"]);
+        const [x, y] = pixels(await frame(), location);
+        await pointer("mousePressed", [x - 18, y - 11]);
+        await pointer("mouseReleased", [x - 18, y - 11]);
+        await paint();
+        assert.notEqual((await frame()).selection?.id, "A");
+        await click("[data-tab=marks]");
+        await evaluate(() => {
+            const map = window.curveMapProbe.editor!.map, original = map.draw;
+            const ctx = CanvasRenderingContext2D.prototype, fillText = ctx.fillText;
+            let frame: Record<string, number> = {};
+            window.textFadeFrames = [];
+            map.draw = function (...args) {
+                frame = {};
+                original.apply(this, args);
+                window.textFadeFrames.push(frame);
+            };
+            ctx.fillText = function (text, x, y, width) {
+                if (this.canvas.id === "map") frame[text] = this.globalAlpha;
+                if (width === undefined) fillText.call(this, text, x, y);
+                else fillText.call(this, text, x, y, width);
+            };
+        });
+        await click("[data-mark=A]");
+        await wait(() => !window.curveMapProbe.editor!.map.textAnimating &&
+            window.curveMapProbe.mapText.includes("很长的标记 A") && !window.curveMapProbe.mapText.includes("B"));
+        const samples = await evaluate(() => window.textFadeFrames);
+        assert(samples.filter(sample => sample["很长的标记 A"] > 0 && sample["很长的标记 A"] < 1).length >= 2);
+        assert(samples.some(sample => sample.B > 0 && sample.B < 1));
+        const settled = await evaluate(async () => {
+            const before = window.textFadeFrames.length;
+            await new Promise(resolve => setTimeout(resolve, 70));
+            return before === window.textFadeFrames.length;
+        });
+        assert(settled, "Animation frames stop after the transition");
+        await click("[data-section=C]");
+        await wait(() => !window.curveMapProbe.editor!.map.textAnimating &&
+            window.curveMapProbe.mapText.includes("剖面线 C") && !window.curveMapProbe.mapText.includes("剖面线 D"));
+    }, design);
 }
 
 async function checkTextMarks(url: string) {

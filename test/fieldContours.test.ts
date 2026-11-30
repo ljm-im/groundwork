@@ -67,7 +67,7 @@ test("Contour labels follow the drawn interval at three scales on the same slope
         assert(Math.abs(ordered[1] - ordered[0] - drawn) < 1e-9);
         const lines = [...levels.values()].flatMap(({ value, tier, links }) => connectContourLinks(value, tier, links));
         const xMin = grid.x(0), yMin = grid.y(size - 1);
-        const placed = contourLabels(lines, 500, 500, ([x, y]) => [(x - xMin) * scale, (y - yMin) * scale], () => [32, 14])
+        const placed = contourLabels(lines, 500, 500, ([x, y]) => [(x - xMin) * scale, (y - yMin) * scale], () => [-16, -7, 16, 7])
             .sort((a, b) => a.point[0] - b.point[0]);
         assert(placed.length >= 2, "Expected more than one label for interval " + drawn);
         for (const [i, { value, point }] of placed.entries()) {
@@ -77,7 +77,19 @@ test("Contour labels follow the drawn interval at three scales on the same slope
     }
 });
 
-const labels = (lines: ContourLine[]) => contourLabels(lines, 500, 300, p => p, () => [32, 14]);
+const labels = (lines: ContourLine[], obstacles?: Parameters<typeof contourLabels>[5]) =>
+    contourLabels(lines, 500, 300, p => p, () => [-16, -7, 16, 7], obstacles);
+
+test("Contour labels try the next position by spacing and distance when text blocks the best one", () => {
+    const line: ContourLine = { value: 10, tier: 2, spans: [
+        { from: [80, 100], to: [120, 100], spacing: 56 },
+        { from: [140, 100], to: [180, 100], spacing: 56 },
+        { from: [230, 100], to: [270, 100], spacing: 80 }
+    ] };
+    assert.deepEqual(labels([line]).map(({ point }) => point), [[250, 100]]);
+    assert.deepEqual(labels([line], [[230, 95, 270, 105]]).map(({ point }) => point), [[160, 100]]);
+    assert.deepEqual(labels([line], [[50, 95, 300, 105]]), []);
+});
 
 test("Grid edges connect one long line and keep adjacent equal values separate", () => {
     const links = [65, 85].flatMap((y, row) => Array.from({ length: 20 }, (_, i) => ({
@@ -122,7 +134,7 @@ function sampleContour(width: number, height: number, value: (x: number, y: numb
     }, true);
     return {
         links, domain: { grid, defined },
-        labels: (lines: ContourLine[]) => contourLabels(lines, width * scale, height * scale, ([x, y]) => [x * scale, y * scale], () => [32, 14])
+        labels: (lines: ContourLine[]) => contourLabels(lines, width * scale, height * scale, ([x, y]) => [x * scale, y * scale], () => [-16, -7, 16, 7])
     };
 }
 

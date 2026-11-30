@@ -27,12 +27,17 @@ import { type SnapGuide } from "../core/edit/snapping.ts";
 import { relief } from "./relief.ts";
 import { fieldFill } from "./fieldFill.ts";
 import { regionOutline } from "./regionOutline.ts";
+import { layoutText, textGap } from "./textLayout.ts";
 
 import { type RegionShape } from "../core/design/regions.ts";
 
 type Context = CanvasRenderingContext2D;
 export type LabelTarget = { kind: "geoNode" | "section"; id: string };
 type LabelHit = LabelTarget & { point: Point; box: Box };
+type MarkHit = { mark: Handle; box: Box; anchor?: Point };
+type ScreenText = { key: string; text: string; at: Point; left?: boolean; bold?: boolean; maxWidth?: number };
+type MapTextCandidate = ScreenText & { box: Box; priority: number; label?: LabelHit; mark?: MarkHit };
+type TextFade = { entry: ScreenText; world: Point; from: number; start: number; visible: boolean };
 type MarkLayout = { text: string; width: number; box: Box } &
     ({ ruler: number; baseline?: never; textBox?: never } | { ruler?: never; baseline: number; textBox: Box });
 export type LabelPreview = LabelTarget & { offset: Point };
@@ -42,6 +47,7 @@ export type CurvePlacement = { id: string; curve: Curve; offset?: Point };
 export type CurveChoice = { key: string; placements: readonly CurvePlacement[] };
 
 const sectionHitRadius = 5, endpointHitRadius = 9;
+const textFadeDuration = 150;
 
 function sectionLineHit(points: Section<"resolved">["points"], point: Point, scale: number) {
     const hit = nearest(...point, points);
@@ -243,6 +249,15 @@ function mapText(ctx: Context, colors: MapColors, text: string, x: number, y: nu
     ctx.fillText(text, x, y, maxWidth);
 }
 
+function textOpacity(fade: TextFade, now: number) {
+    const fraction = clamp((now - fade.start) / textFadeDuration);
+    return fade.from + (Number(fade.visible) - fade.from) * fraction;
+}
+
+function offsetBox([left, top, right, bottom]: Box, [x, y]: Point): Box {
+    return [x + left, y + top, x + right, y + bottom];
+}
+
 const sampledTerrains = new WeakMap<Terrain, boolean>();
 export function hasSamples(terrain: Terrain) {
     const known = sampledTerrains.get(terrain);
@@ -296,9 +311,13 @@ export class ProjectMap {
     private readonly cameraChanged: () => void;
 
     markObstacles: Box[] = [];
-    private markBoxes: { mark: Handle; box: Box; anchor?: Point }[] = [];
+    textAnimating = false;
+    private markBoxes: MarkHit[] = [];
     private labelBoxes: LabelHit[] = [];
-    private contourText?: { contours: ReturnType<typeof fieldContours>; camera: [number, number, number, number]; placed: ReturnType<typeof contourLabels> };
+    private contourText?: { contours: ReturnType<typeof fieldContours>; camera: readonly number[]; boxes: Box[]; placed: ReturnType<typeof contourLabels> };
+    private readonly textFades = new Map<string, TextFade>();
+    private readonly labelMetrics = new Map<string, { box: Box; width: number }>();
+    private textField?: string;
 
     constructor(canvas: HTMLCanvasElement, cameraChanged: () => void) {
         this.canvas = canvas;
@@ -306,7 +325,10 @@ export class ProjectMap {
         this.cameraChanged = cameraChanged;
     }
     frame(terrain: Terrain, reset = false) {
-        if (reset) this.markHandoffs?.clear();
+        if (reset) {
+            this.markHandoffs?.clear();
+            this.textField = undefined;
+        }
         if (reset || !this.center) this.fit(terrain);
     }
     resize(width: number, height: number, dpr: number) {
@@ -743,22 +765,87 @@ export class ProjectMap {
         ctx.restore();
         this.drawOverlays(view, colors);
         drawGeoOverlay(this, view, colors);
-        this.drawLabels(ctx, view, colors);
-        this.drawMarks(ctx, view, colors);
-        if (contours && view.layers.contourLabels) this.drawContourLabels(ctx, contours, colors);
+        this.drawMapText(ctx, view, colors, view.layers.contourLabels ? contours : undefined);
         if (view.snapGuides?.length) drawSnapGuides(this, view.snapGuides, colors.accent);
     }
-    private drawContourLabels(ctx: Context, contours: ReturnType<typeof fieldContours>, colors: MapColors) {
+    private contourLabels(contours: ReturnType<typeof fieldContours>, boxes: Box[]): ScreenText[] {
         const { base, lines } = contours, camera = [...this.center, this.width, this.height] as const;
-        if (this.contourText?.contours !== contours || !this.contourText.camera.every((value, i) => value === camera[i])) {
-            ctx.font = labelFont();
-            const placed = contourLabels(lines, this.width, this.height, point => this.screen(point), value => {
-                const text = ctx.measureText(displayReading(value, base));
-                return [text.width + overlay.labelHalo, text.actualBoundingBoxAscent + text.actualBoundingBoxDescent + overlay.labelHalo];
-            });
-            this.contourText = { contours, camera: [...camera], placed };
+        const cached = this.contourText;
+        if (cached?.contours !== contours || !cached.camera.every((value, i) => value === camera[i]) ||
+            cached.boxes.length !== boxes.length || !cached.boxes.every((box, i) => box.every((value, k) => value === boxes[i][k]))) {
+            const placed = contourLabels(lines, this.width, this.height, point => this.screen(point),
+                value => this.measureLabel(displayReading(value, base)).box, boxes);
+            this.contourText = { contours, camera, boxes, placed };
         }
-        for (const { point, value } of this.contourText.placed) mapText(ctx, colors, displayReading(value, base), ...point);
+        return this.contourText!.placed.map(({ id, point, value }) => {
+            const text = displayReading(value, base);
+            return { key: "contour:" + text + ":" + id, text, at: point };
+        });
+    }
+    private drawMapText(ctx: Context, view: MapView, colors: MapColors, contours?: ReturnType<typeof fieldContours>) {
+        const reset = this.textField !== view.displayField;
+        if (this.textField === undefined) this.labelMetrics.clear();
+        this.textField = view.displayField;
+        if (reset) this.textFades.clear();
+        this.textAnimating = false;
+        this.labelBoxes = [];
+        this.markBoxes = [];
+        const candidates = this.collectLabels(view), obstacles: Box[] = [], fixed: ScreenText[] = [];
+        this.drawMarks(ctx, view, colors, candidates, obstacles, fixed);
+        const fixedHits = this.markBoxes;
+        this.markBoxes = [];
+        const placed = layoutText(candidates, obstacles, textGap);
+        for (let i = placed.length - 1; i >= 0; i--) {
+            const { label, mark } = placed[i];
+            if (label) this.labelBoxes.push(label);
+            if (mark) this.markBoxes.push(mark);
+        }
+        this.markBoxes.push(...fixedHits);
+        const visible: ScreenText[] = [...placed];
+        if (contours) visible.push(...this.contourLabels(contours, [...obstacles, ...placed.map(entry => entry.box)]));
+        const visibleKeys = new Set(visible.map(entry => entry.key));
+        const instant = new Set(candidates.filter(entry => entry.priority === 0).map(entry => entry.key));
+        for (const entry of fixed) this.textFades.delete(entry.key);
+        const now = performance.now();
+        const paint = (entry: ScreenText, at: Point, alpha: number) => {
+            ctx.textAlign = entry.left ? "left" : "center";
+            ctx.textBaseline = entry.bold ? "alphabetic" : "middle";
+            ctx.globalAlpha = alpha;
+            mapText(ctx, colors, entry.text, ...at, entry.bold, entry.maxWidth);
+        };
+        ctx.save();
+        for (const [key, fade] of this.textFades) {
+            if (visibleKeys.has(key)) continue;
+            const alpha = textOpacity(fade, now);
+            if (instant.has(key) || alpha <= 0) {
+                this.textFades.delete(key);
+                continue;
+            }
+            if (fade.visible) {
+                fade.visible = false;
+                fade.from = alpha;
+                fade.start = now;
+            }
+            this.textAnimating = true;
+            paint(fade.entry, this.screen(fade.world), alpha);
+        }
+        for (const entry of visible) {
+            let fade = this.textFades.get(entry.key);
+            const world = this.world(...entry.at);
+            if (!fade?.visible || instant.has(entry.key)) {
+                fade = { entry, world, from: reset || instant.has(entry.key) ? 1 : fade ? textOpacity(fade, now) : 0, start: now, visible: true };
+                this.textFades.set(entry.key, fade);
+            }
+            else {
+                fade.entry = entry;
+                fade.world = world;
+            }
+            const alpha = textOpacity(fade, now);
+            this.textAnimating ||= alpha < 1;
+            if (alpha > 0) paint(entry, entry.at, alpha);
+        }
+        for (const entry of fixed) paint(entry, entry.at, 1);
+        ctx.restore();
     }
     private drawGrid(ctx: Context, view: MapView, scale: number, colors: typeof baseMap[Theme]) {
         const { mode, meters, pixels } = view.grid;
@@ -788,37 +875,51 @@ export class ProjectMap {
         if (view.layers.fineGrid) lines(step / 5, colors.fineGrid, true);
         lines(step, colors.mainGrid);
     }
-    private drawLabels(ctx: Context, view: MapView, colors: MapColors) {
+    private measureLabel(text: string) {
+        const known = this.labelMetrics.get(text);
+        if (known) return known;
+        const ctx = this.ctx, halo = overlay.labelHalo / 2;
+        ctx.font = labelFont();
+        ctx.textAlign = "center";
+        const metrics = ctx.measureText(text), box: Box = [
+            -metrics.actualBoundingBoxLeft - halo, -metrics.actualBoundingBoxAscent - halo,
+            metrics.actualBoundingBoxRight + halo, metrics.actualBoundingBoxDescent + halo
+        ];
+        const measure = { box, width: metrics.width };
+        this.labelMetrics.set(text, measure);
+        return measure;
+    }
+    private collectLabels(view: MapView) {
         const { design: d, terrain } = view.project;
-        this.labelBoxes = [];
-        const draw = (target: LabelTarget, name: string, point: Point) => {
+        const entries: MapTextCandidate[] = [], active = view.selectionPath?.[0];
+        const add = (target: LabelTarget, name: string, point: Point, dragging: boolean) => {
             if (!name) return;
             const [x, y] = this.screen(point);
-            const section = target.kind === "section", left = section ? x + 7 : x, middle = section ? y - 8 : y;
-            ctx.save();
-            ctx.textAlign = section ? "left" : "center";
-            mapText(ctx, colors, name, left, middle);
-            const width = ctx.measureText(name).width, start = section ? left : left - width / 2;
-            const half = canvasText.sm / 2;
-            this.labelBoxes.push({ ...target, point, box: [start - 2, middle - half - 2, start + width + 2, middle + half + 2] });
-            ctx.restore();
+            const section = target.kind === "section", at: Point = section ? [x + 7, y - 8] : [x, y];
+            const metrics = this.measureLabel(name), box = offsetBox(metrics.box, section ? [at[0] + metrics.width / 2, at[1]] : at);
+            const selected = active?.kind === target.kind && active.id === target.id;
+            entries.push({ key: (section ? "section:" : "geo:") + target.id, text: name, at, left: section, box,
+                priority: dragging ? 0 : selected ? 1 : section ? 3 : 4, label: { ...target, point, box } });
         };
-        if (view.layers.labels) for (const n of d.geoNodes) if (n.showLabel && !n.disabled) {
+        if (view.layers.labels) for (const n of d.geoNodes.toReversed()) if (n.showLabel && !n.disabled) {
             const target = { kind: "geoNode", id: n.id } as const, region = terrain.regions.get(n.id);
             const origin = region && geoLabelPoint(region, terrain.grid);
             if (origin && region) {
                 const drag = view.dragLabel;
-                const offset = drag?.kind === target.kind && drag.id === n.id ? drag.offset : n.labelOffset;
+                const dragging = drag?.kind === target.kind && drag.id === n.id;
+                const offset = dragging ? drag.offset : n.labelOffset;
                 const point = offset && constrainGeoLabel(region, addOffset(origin, offset), this.scale);
-                draw(target, n.label, point || origin);
+                add(target, n.label, point || origin, dragging || view.dragNode?.id === n.id);
             }
         }
-        if (view.layers.sections) for (const section of d.sections) if (section.showLabel !== false) {
+        if (view.layers.sections) for (const section of d.sections.toReversed()) if (section.showLabel !== false) {
             const target = { kind: "section", id: section.id } as const, drag = view.dragLabel;
-            const offset = drag?.kind === "section" && drag.id === section.id ? drag.offset : section.labelOffset;
+            const dragging = drag?.kind === "section" && drag.id === section.id;
+            const offset = dragging ? drag.offset : section.labelOffset;
             const point = offset ? constrainSectionLabel(section.points, addOffset(section.points[0], offset), this.scale) : section.points[0];
-            draw(target, section.label, point);
+            add(target, section.label, point, dragging || view.dragSection?.id === section.id);
         }
+        return entries;
     }
     hitLabel(x: number, y: number) {
         return this.labelBoxes.findLast(({ box: [left, top, right, bottom] }) => x >= left && x <= right && y >= top && y <= bottom);
@@ -882,8 +983,8 @@ export class ProjectMap {
         this.revealBounds([x, y, right, y], [l, t, r - ruler, b]);
     }
 
-    private drawMarks(ctx: Context, view: MapView, colors: MapColors) {
-        this.markBoxes = [];
+    private drawMarks(ctx: Context, view: MapView, colors: MapColors, candidates: MapTextCandidate[], obstacles: Box[], fixed: ScreenText[]) {
+        const texts: MapTextCandidate[] = [];
         for (const [id, point] of this.markHandoffs ?? []) {
             const mark = view.project.design.marks.find(m => m.id === id);
             if (mark?.follow !== "screen" || distance(mark.point, point) !== 0) this.markHandoffs!.delete(id);
@@ -895,7 +996,8 @@ export class ProjectMap {
             if (!view.layers.marks && !hovered) continue;
             const selectedPoint = selected && view.selectionPath?.[1]?.kind === "geometry";
             const hoveredPoint = hovered && view.hoverPath?.[1]?.kind === "geometry";
-            const point = view.dragMark?.id === mark.id ? view.dragMark.point : mark.point;
+            const dragging = view.dragMark?.id === mark.id;
+            const point = dragging ? view.dragMark!.point : mark.point;
             const { text, width, ruler, box, baseline, textBox } = this.markLayout(mark, view, point);
             const screen = mark.follow === "screen";
             const [x, y] = this.visibleMarkPoint(mark, point, box);
@@ -903,28 +1005,35 @@ export class ProjectMap {
             const hoveredNode = hovered && view.hoverPath?.[1]?.kind === "vertex";
             const selectedMark = selected && !selectedPoint && !selectedNode, hoveredMark = hovered && !hoveredPoint && !hoveredNode;
             const handle: Handle = { kind: "mark", id: mark.id, role: "body", point: screen ? [x, y] : point };
-            ctx.save();
+            const hit: MarkHit = { mark: handle, box: offsetBox(textBox ?? box, [x, y]), anchor: textBox && [x, y] };
             if (ruler !== undefined) {
+                if (!view.layers.marks) continue;
+                ctx.save();
                 ctx.textAlign = "left";
                 const right = x + ruler, color = selectedMark ? colors.accent : hoveredMark ? colors.accentHover : colors.text;
                 stroke(ctx, [[x, y - 4], [x, y], [right, y], [right, y - 4]], colors.bgPanel, 4);
                 stroke(ctx, [[x, y - 4], [x, y], [right, y], [right, y - 4]], color, selectedMark ? overlay.selectedWidth : 1.7);
                 mapText(ctx, colors, text, right + 6, y - 2, false, width);
                 if (selectedMark) drawHandle(ctx, colors, x, y, "selected");
+                this.markBoxes.push(hit);
+                obstacles.push(hit.box);
+                ctx.restore();
             }
             else {
-                ctx.textAlign = "center";
-                ctx.textBaseline = "alphabetic";
-                mapText(ctx, colors, text, x, y + baseline, true, width);
+                if (view.layers.marks) {
+                    const entry: ScreenText = { key: "mark:" + mark.id, text, at: [x, y + baseline], bold: true, maxWidth: width };
+                    if (screen) {
+                        fixed.push(entry);
+                        this.markBoxes.push(hit);
+                        obstacles.push(hit.box);
+                    }
+                    else texts.push({ ...entry, priority: dragging ? 0 : selected ? 1 : 2, box: hit.box, mark: hit });
+                }
                 if (selectedMark || hoveredMark) drawHandle(ctx, colors, x, y, selectedMark ? "selected" : "hovered");
             }
             if (selectedPoint || hoveredPoint) drawHandle(ctx, colors, x, y, selectedPoint ? "selected" : "hovered");
-            const [l, t, r, b] = textBox ?? box;
-            if (view.layers.marks) this.markBoxes.push({
-                mark: handle, box: [x + l, y + t, x + r, y + b], anchor: textBox && [x, y]
-            });
-            ctx.restore();
         }
+        candidates.push(...texts.reverse());
     }
     *markHits(x: number, y: number) {
         for (const { mark, box: [l, t, r, b], anchor } of this.markBoxes.toReversed())
