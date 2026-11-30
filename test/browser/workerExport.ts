@@ -53,7 +53,7 @@ export async function checkWorkerExport(url: string, commit: string, shared: boo
         const writes = await evaluate(() => window.probe.writes);
         await fileAction("export");
         await idle();
-        assert.deepEqual(await evaluate(() => window.probe.suggestions), [scene + "-export.zip"]);
+        assert.deepEqual(await evaluate(() => window.probe.suggestions), [scene + "-建模资料.zip"]);
         assert.equal(await evaluate(() => window.probe.writes), writes);
         assert.deepEqual(await snapshot(), pending);
 
@@ -150,7 +150,7 @@ export async function checkWorkerExport(url: string, commit: string, shared: boo
             });
             await fileAction("export");
             await idle();
-            assert.equal(await evaluate(() => window.probe.suggestions.at(-1)), "project-export.zip");
+            assert.equal(await evaluate(() => window.probe.suggestions.at(-1)), "project-建模资料.zip");
         }
     }, design);
 }

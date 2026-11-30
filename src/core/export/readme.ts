@@ -1,9 +1,9 @@
 export const readme = [
-    "# Groundwork 导出",
+    "# Groundwork 建模资料",
     "",
     "## 这是什么",
     "",
-    "这是一份户外场地设计的导出。Groundwork 已算好几何，描述由作者撰写。",
+    "这是一份户外场地设计的建模资料。Groundwork 已算好几何，描述由作者撰写。",
     "",
     "## 怎么做",
     "",

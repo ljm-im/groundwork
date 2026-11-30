@@ -13,12 +13,12 @@ function crc32(bytes: Uint8Array) {
 }
 
 function zipSize(size: number) {
-    if (size > maxZipSize) throw Error("导出包超过 ZIP32 的大小上限");
+    if (size > maxZipSize) throw Error("建模资料超过 ZIP32 的大小上限");
     return size;
 }
 
 export function zip(entries: [string, Uint8Array][]) {
-    if (entries.length > 0xffff) throw Error("导出包的文件数超过 ZIP32 的上限");
+    if (entries.length > 0xffff) throw Error("建模资料的文件数超过 ZIP32 的上限");
     const files = entries.map(([path, data]) => ({ name: ascii.encode(path), data }));
     const localSize = 30, centralSize = 46, endSize = 22;
     const directoryAt = files.reduce((offset, { name, data }) => offset + localSize + name.length + zipSize(data.length), 0);

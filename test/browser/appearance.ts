@@ -302,6 +302,7 @@ export function checkFileMenu(url: string) {
         const file = "#menu-file", edit = "#menu-edit";
         await click(file);
         assert(await evaluate(() => document.querySelector(".topbar-menu[aria-label=文件]")?.matches(":popover-open")));
+        assert.equal(await evaluate(() => document.querySelector(".topbar-menu [data-option=export]")?.textContent?.trim()), "建模资料（.zip）…");
         const readings = await evaluate(() => [...document.querySelectorAll(".topbar-menu .menu-reading")].map(item => item.textContent));
         assert.deepEqual(readings, ["Ctrl+O", "Ctrl+S", "Ctrl+Shift+S"]);
         await click(file);

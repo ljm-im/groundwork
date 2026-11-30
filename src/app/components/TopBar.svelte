@@ -104,7 +104,7 @@
             { id: "save", name: "保存", reading: shortcut("S"), disabled: noProject, run: () => editor.files.save() },
             { id: "save-as", name: "另存为…", reading: shortcut("S", true), disabled: noProject, run: () => editor.files.save(true) }
         ] }, { title: "导出", items: [
-            { id: "export", name: "导出包（.zip）…", disabled: noProject, run: () => editor.files.export() },
+            { id: "export", name: "建模资料（.zip）…", disabled: noProject, run: () => editor.files.export() },
             { id: "grayscale", name: "灰度图（.png）…", disabled: noProject, run: () => grayscale = true },
             { id: "relief", name: "晕渲图（.png）…", disabled: noProject, run: () => editor.files.export({ kind: "relief" }) }
         ] }],

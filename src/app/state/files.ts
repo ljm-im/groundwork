@@ -10,7 +10,7 @@ import * as session from "./session.svelte.ts";
 
 const draftKey = "terrain-editor/unsaved-v1";
 const types = [{ description: "项目设计 JSON", accept: { "application/json": [".json"] } }];
-const zipTypes = [{ description: "导出 ZIP", accept: { "application/zip": [".zip"] } }];
+const zipTypes = [{ description: "建模资料", accept: { "application/zip": [".zip"] } }];
 const pngTypes = [{ description: "导出 PNG", accept: { "image/png": [".png"] } }];
 const permissionWarning = "未获得写入权限，修改不会写入文件";
 
@@ -224,7 +224,7 @@ export class DesignFiles {
         const report = (error: unknown) => e.message("导出失败：" + errorText(error));
         this.choosingExport = true;
         try {
-            const suffix = !image ? "-export.zip" : image.kind === "relief" ? "-晕渲.png" :
+            const suffix = !image ? "-建模资料.zip" : image.kind === "relief" ? "-晕渲.png" :
                 "-" + e.project.design.fields[image.options.field].label.replace(/[<>:"/\\|?*]/g, "-") + ".png";
             commitFocusedInput();
             const target = await window.showSaveFilePicker!({ types: image ? pngTypes : zipTypes, suggestedName: baseName + suffix });
