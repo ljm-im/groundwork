@@ -48,8 +48,9 @@ export function checkMapParameterOverlays(url: string) {
                 ctx.strokeStyle = css;
                 return { color: String(ctx.strokeStyle), strokes: window.curveMapProbe.arcStrokes };
             }, mapColors[theme].derivedGeometry);
-            const circle = strokes.find(stroke => distance(stroke.point, center) < .01 && Math.abs(stroke.radius - 10 * view.scale) < .01);
-            assert.deepEqual(circle && [circle.color, circle.width, circle.dash, circle.alpha], [color, 1, [1, 3], 1]);
+            const circle = strokes.filter(stroke => distance(stroke.point, center) < .01 && Math.abs(stroke.radius - 10 * view.scale) < .01);
+            assert.deepEqual(circle.map(stroke => [stroke.color, stroke.width, stroke.dash, stroke.alpha]),
+                [[mapColors[theme].bgPanel, 3, [], 1], [color, 1.5, [1.5, 3], 1]]);
             assert(await visibleDash(shore.nodes[0].p, theme), "The editable shoreline is dashed");
         }
         for (const theme of ["light", "dark"] as const) {

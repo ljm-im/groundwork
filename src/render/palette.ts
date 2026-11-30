@@ -7,11 +7,13 @@ export const interfaceColors = {
 
 export type Theme = keyof typeof interfaceColors;
 
+const text = { light: "#233d37", dark: "#dde6e1" } as const;
+
 export const mapColors = {
     light: {
         bgPanel: "#fffefa",
         bgSelected: "#e2ece4",
-        text: "#233d37",
+        text: text.light,
         borderRegion: "#c4ccc1",
         accent: interfaceColors.light.accent,
         accentHover: "rgb(34 102 89 / 50%)",
@@ -20,12 +22,12 @@ export const mapColors = {
         warning: "#ad771c",
         danger: "#a34839",
         parameterGeometry: "#8b4f9a",
-        derivedGeometry: "rgb(139 79 154 / 50%)"
+        derivedGeometry: text.light
     },
     dark: {
         bgPanel: "#1d2422",
         bgSelected: "#2d3c37",
-        text: "#dde6e1",
+        text: text.dark,
         borderRegion: "#404c48",
         accent: interfaceColors.dark.accent,
         accentHover: "rgb(98 179 160 / 50%)",
@@ -34,7 +36,7 @@ export const mapColors = {
         warning: "#cf9c45",
         danger: "#e5816f",
         parameterGeometry: "#c08fd0",
-        derivedGeometry: "rgb(192 143 208 / 50%)"
+        derivedGeometry: text.dark
     }
 } as const;
 
@@ -56,13 +58,13 @@ export const overlay = {
     handleOutline: 1.5,
     controlLine: 1,
     parameterWidth: 2,
-    derivedWidth: 1,
+    derivedWidth: 1.5,
     segmentWidth: 4,
     segmentHoverOpacity: .3,
     geometryFill: .1,
     labelHalo: 3,
     dash: [6, 4],
-    dots: [1, 3]
+    dots: [1.5, 3]
 } as const;
 
 const fieldRamp = { light: [238, 242, 230], dark: [104, 140, 128] } as const;

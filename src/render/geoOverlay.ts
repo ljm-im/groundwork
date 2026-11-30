@@ -12,6 +12,37 @@ import { type SnapGuide } from "../core/edit/snapping.ts";
 export type HighlightState = "hovered" | "selected";
 type HandleState = "normal" | HighlightState;
 
+function strokeDerived(ctx: CanvasRenderingContext2D, colors: MapColors, dashed: boolean) {
+    ctx.save();
+    ctx.lineCap = "round";
+    ctx.globalAlpha = 1;
+    ctx.setLineDash([]);
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = colors.bgPanel;
+    ctx.stroke();
+    if (dashed) ctx.setLineDash([...overlay.dots]);
+    ctx.lineWidth = overlay.derivedWidth;
+    ctx.strokeStyle = colors.derivedGeometry;
+    ctx.stroke();
+    ctx.restore();
+}
+
+export function drawDerivedLine(ctx: CanvasRenderingContext2D, colors: MapColors, path: () => void) {
+    ctx.beginPath();
+    path();
+    strokeDerived(ctx, colors, true);
+}
+
+export function drawDerivedPoint(ctx: CanvasRenderingContext2D, colors: MapColors, x: number, y: number) {
+    const half = 4 * Math.SQRT1_2;
+    ctx.beginPath();
+    ctx.moveTo(x - half, y - half);
+    ctx.lineTo(x + half, y + half);
+    ctx.moveTo(x - half, y + half);
+    ctx.lineTo(x + half, y - half);
+    strokeDerived(ctx, colors, false);
+}
+
 export function drawSnapGuides(map: ProjectMap, guides: readonly SnapGuide[], accent: string) {
     const { ctx } = map;
     ctx.save();
@@ -172,13 +203,7 @@ export function drawParameterGeometry(map: ProjectMap, view: MapView, colors: Ma
         }
         if (n.function.type === "coast" && owner.function.type === "coast" && owner.function.harbor.radius > 0) {
             const { center } = n.function.harbor, { radius } = owner.function.harbor;
-            ctx.beginPath();
-            ctx.arc(...map.screen(center), radius * scale, 0, Math.PI * 2);
-            ctx.strokeStyle = colors.derivedGeometry;
-            ctx.lineWidth = overlay.derivedWidth;
-            ctx.setLineDash([...overlay.dots]);
-            ctx.stroke();
-            ctx.setLineDash([]);
+            drawDerivedLine(ctx, colors, () => ctx.arc(...map.screen(center), radius * scale, 0, Math.PI * 2));
         }
     }
     ctx.restore();
