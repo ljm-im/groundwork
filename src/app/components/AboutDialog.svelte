@@ -13,8 +13,10 @@
         <div class="meta">
             <div data-about-version>{formatVersion(version, __GROUNDWORK_COMMIT__)}</div>
             <div><a href={repository} target="_blank" rel="noopener noreferrer">{repository}</a></div>
-            <div>Copyright © {year} <a href="https://github.com/ljm12914" target="_blank" rel="noopener noreferrer">LJM12914</a></div>
-            <div><LocalizedText text={i18n.t("about.license")} slots={{ license: licenseLink }} /></div>
+            <div class="legal">
+                <span>Copyright © {year} <a href="https://github.com/ljm12914" target="_blank" rel="noopener noreferrer">LJM12914</a></span>
+                <span><LocalizedText text={i18n.t("about.license")} slots={{ license: licenseLink }} /></span>
+            </div>
         </div>
     </div>
     {#snippet licenseLink()}
@@ -35,6 +37,7 @@
 
 <style>
     .about {
+        width: min(440px, 90vw);
         user-select: text;
     }
     .about-body {
@@ -48,15 +51,28 @@
         height: auto;
     }
     #about-name {
+        margin-top: var(--space-2);
         font-size: var(--text-3xl);
         line-height: var(--leading-lg);
         font-weight: var(--weight-semibold);
     }
     .meta {
+        display: grid;
+        gap: var(--space-1);
+        margin-top: var(--space-4);
         font-size: var(--text-sm);
         line-height: var(--leading-sm);
         color: var(--text-secondary);
         overflow-wrap: anywhere;
+    }
+    .legal {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: center;
+        column-gap: var(--space-3);
+    }
+    .about form {
+        margin-top: var(--space-6);
     }
     a, .license-link {
         color: var(--accent);

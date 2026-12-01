@@ -1,3 +1,5 @@
+<svelte:document onfocuscapture={clearDialogFocus} />
+
 <dialog bind:this={remove} id="remove-dialog" class="dialog" aria-labelledby="remove-heading" onclose={() => {
     const pending = editor.removal;
     editor.removal = null;
@@ -55,6 +57,7 @@
             margin: var(--space-2) 0 0;
         }
         dialog.dialog {
+            outline: none;
             margin: auto;
             max-height: 80vh;
             overflow: auto;
@@ -84,6 +87,12 @@
     import * as session from "../state/session.svelte.ts";
     let { editor }: { editor: session.Editor } = $props();
     let remove: HTMLDialogElement, discard: HTMLDialogElement;
+
+    function clearDialogFocus(event: FocusEvent): void {
+        const target = event.target;
+        if (target instanceof HTMLDialogElement && target.classList.contains("dialog")) target.blur();
+    }
+
     $effect(() => {
         if (editor.fileRequest && !discard.open) discard.showModal();
     });

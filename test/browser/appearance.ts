@@ -408,16 +408,45 @@ export async function checkAbout(url: string, commit: string): Promise<void> {
     const metadata = JSON.parse(await readFile(new URL("../../package.json", import.meta.url), "utf8")) as { version: string; license: string };
     const license = await readFile(new URL("../../LICENSE", import.meta.url), "utf8");
     const browser = await startChromium();
-    const { cdp, click, evaluate, key, mouse, wait } = browser;
+    const { cdp, click, evaluate, key, mouse, screenshot, wait } = browser;
     const help = "#menu-help", item = ".topbar-menu [data-option=about]";
     const dialog = "#about-dialog", toggle = dialog + " [aria-controls=about-license]";
+    const resize = (width: number): Promise<unknown> =>
+        cdp("Emulation.setDeviceMetricsOverride", { width, height: 800, deviceScaleFactor: 1, mobile: false });
     const open = async (): Promise<void> => {
         await click(help);
         await click(item);
         await wait(() => !!document.querySelector("#about-dialog:modal"));
     };
     const closed = (): Promise<void> => wait(() => !document.querySelector("#about-dialog") && document.activeElement?.id === "menu-help");
+    async function checkShellFocus(selector: string): Promise<void> {
+        assert.deepEqual(await evaluate(selector => {
+            const shell = document.querySelector(selector)!;
+            return [document.activeElement === shell, getComputedStyle(shell).outlineStyle];
+        }, selector), [false, "none"]);
+    }
+    async function clickPadding(selector: string): Promise<void> {
+        const [x, y, hitsShell] = await evaluate(selector => {
+            const shell = document.querySelector(selector)!;
+            const { left, top } = shell.getBoundingClientRect();
+            return [left + 8, top + 8, document.elementFromPoint(left + 8, top + 8) === shell] as const;
+        }, selector);
+        assert(hitsShell);
+        await mouse("mousePressed", x, y);
+        await mouse("mouseReleased", x, y);
+    }
+    const legalLayout = (): Promise<{ rows: number; centered: boolean; overflow: boolean }> => evaluate(() => {
+        const shell = document.querySelector("#about-dialog")!, legal = shell.querySelector(".legal")!;
+        const { left, width } = legal.getBoundingClientRect();
+        const spans = [...legal.children].map(span => span.getBoundingClientRect());
+        return {
+            rows: new Set(spans.map(span => span.top)).size,
+            centered: spans.every(span => Math.abs(span.left + span.width / 2 - left - width / 2) < 1),
+            overflow: shell.scrollWidth > shell.clientWidth || document.documentElement.scrollWidth > innerWidth
+        };
+    });
     try {
+        await resize(1280);
         await cdp("Page.navigate", { url });
         await wait(() => !!document.querySelector("#menu-help") && !!document.querySelector(".empty-state"));
         await click(help);
@@ -441,7 +470,7 @@ export async function checkAbout(url: string, commit: string): Promise<void> {
                 image: [image.getAttribute("src"), image.alt],
                 headings: dialog.querySelectorAll("h2").length,
                 links: [...dialog.querySelectorAll("a")].map(a => [a.href, a.target, a.rel, a.textContent]),
-                copyright: dialog.querySelector(".meta")?.children[2].textContent,
+                copyright: dialog.querySelector(".legal > span")?.textContent,
                 selectable: getComputedStyle(name).userSelect
             };
         });
@@ -457,6 +486,19 @@ export async function checkAbout(url: string, commit: string): Promise<void> {
         assert.equal(info.copyright, "Copyright © " + new Date().getFullYear() + " LJM12914");
         assert.equal(info.selectable, "text");
         assert.equal(await evaluate(() => document.querySelector(".license-link")?.parentElement?.textContent), "以 " + metadata.license + " 协议开源");
+        await checkShellFocus(dialog);
+        assert.equal(await evaluate(() => document.activeElement?.textContent), info.links[0][3]);
+        await clickPadding(dialog);
+        await checkShellFocus(dialog);
+        assert.equal((await legalLayout()).rows, 1);
+        await screenshot("about-zh-CN-1280");
+        for (const label of [info.links[0][3], "LJM12914", metadata.license, "关闭"]) {
+            await key("Tab");
+            assert.deepEqual(await evaluate(() => {
+                const active = document.activeElement!;
+                return [active.textContent, active.matches(":focus-visible") && getComputedStyle(active).boxShadow !== "none"];
+            }), [label, true]);
+        }
         const licenseState = (): Promise<{
             expanded: string | null;
             hidden: boolean | "until-found";
@@ -481,9 +523,21 @@ export async function checkAbout(url: string, commit: string): Promise<void> {
         await mouse("mouseReleased", 12, 120);
         await closed();
 
+        await resize(360);
         await open();
+        assert.deepEqual(await legalLayout(), { rows: 2, centered: true, overflow: false });
+        await screenshot("about-zh-CN-360");
         await click(dialog + " form button");
         await closed();
+
+        await resize(1280);
+        const discard = "#discard-changes";
+        await evaluate(selector => document.querySelector<HTMLDialogElement>(selector)!.showModal(), discard);
+        assert.equal(await evaluate(selector => document.querySelector(selector)!.getBoundingClientRect().width, discard), 350);
+        await clickPadding(discard);
+        await checkShellFocus(discard);
+        await key("Escape");
+        await wait(() => !document.querySelector("#discard-changes:modal"));
     }
     finally {
         await browser.close();
