@@ -185,10 +185,14 @@
             -webkit-app-region: drag;
             app-region: drag;
         }
+        .brand {
+            width: min(var(--icon-button), calc(var(--overlay-topbar-h) - 1px - 2 * var(--space-1)));
+            height: auto;
+        }
         .menu-bar button {
             height: var(--control-h);
         }
-        .brand, .menu-bar button, .header-actions button {
+        .menu-bar button, .header-actions button {
             min-height: 0;
             max-height: calc(var(--overlay-topbar-h) - 1px);
         }
