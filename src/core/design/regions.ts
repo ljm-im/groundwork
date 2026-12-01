@@ -134,11 +134,13 @@ function traceColumns(entry: IndexedSegment<Segment>, reach: number, y: number, 
     const ra = radius ** 2 - (y - a[1]) ** 2, rb = radius ** 2 - (y - b[1]) ** 2;
     if (ra >= 0) {
         const span = Math.sqrt(ra);
-        left = a[0] - span; right = a[0] + span;
+        left = a[0] - span;
+        right = a[0] + span;
     }
     if (rb >= 0) {
         const span = Math.sqrt(rb);
-        left = Math.min(left, b[0] - span); right = Math.max(right, b[0] + span);
+        left = Math.min(left, b[0] - span);
+        right = Math.max(right, b[0] + span);
     }
     if (dy) {
         const offsetX = -dy / length * radius, offsetY = dx / length * radius;
@@ -146,7 +148,8 @@ function traceColumns(entry: IndexedSegment<Segment>, reach: number, y: number, 
             const ay = a[1] + sign * offsetY, by = b[1] + sign * offsetY;
             if (y < Math.min(ay, by) || y > Math.max(ay, by)) continue;
             const x = a[0] + sign * offsetX + dx * ((y - ay) / dy);
-            left = Math.min(left, x); right = Math.max(right, x);
+            left = Math.min(left, x);
+            right = Math.max(right, x);
         }
     }
     const start = Math.max(0, Math.floor((left - xMin) / step)), end = Math.min(nx, Math.ceil((right - xMin) / step));
@@ -240,8 +243,10 @@ export function trace(shape: RegionShape, tolerance: number, clip?: Box, pool?: 
         const step = tolerance / Math.SQRT2, box = expand(shape.box, step), segments: Segment[] = [];
         if (clip) {
             if (!intersects(box, clip)) return [];
-            box[0] = Math.max(box[0], clip[0]); box[1] = Math.max(box[1], clip[1]);
-            box[2] = Math.min(box[2], clip[2]); box[3] = Math.min(box[3], clip[3]);
+            box[0] = Math.max(box[0], clip[0]);
+            box[1] = Math.max(box[1], clip[1]);
+            box[2] = Math.min(box[2], clip[2]);
+            box[3] = Math.min(box[3], clip[3]);
         }
         const nx = Math.ceil((box[2] - box[0]) / step), ny = Math.ceil((box[3] - box[1]) / step), stride = nx + 1;
         const { spine, reach } = shape, index = spine && reach !== undefined ? shape.spineIndex ?? indexSegments(spine, reach) : undefined;
@@ -281,8 +286,10 @@ export function trace(shape: RegionShape, tolerance: number, clip?: Box, pool?: 
                 if (top + j) traceSegments(box, step, nx, box[1] + (top + j) * step, row, previous,
                     ranges[j], previousRanges, hits, segments);
                 const next = previous;
-                previous = row; row = next;
-                recycledRanges = previousRanges; previousRanges = ranges[j];
+                previous = row;
+                row = next;
+                recycledRanges = previousRanges;
+                previousRanges = ranges[j];
             }
             top += ranges.length;
         }
@@ -536,7 +543,8 @@ export function signedBoundaryDistance(shape: RegionShape, reach?: number, edges
             const t = projection(x, y, a, b);
             best = Math.min(best, (x - a[0] - t * (b[0] - a[0])) ** 2 + (y - a[1] - t * (b[1] - a[1])) ** 2);
         }
-        point[0] = x; point[1] = y;
+        point[0] = x;
+        point[1] = y;
         return (shape.contains(point) ? 1 : -1) * Math.sqrt(best);
     };
 }
@@ -546,7 +554,9 @@ function pathCenter(path: ClosedCurve, tolerance: number): Point {
     let area = 0, x = 0, y = 0;
     for (const { a, b } of edges) {
         const cross = a[0] * b[1] - b[0] * a[1];
-        area += cross; x += (a[0] + b[0]) * cross; y += (a[1] + b[1]) * cross;
+        area += cross;
+        x += (a[0] + b[0]) * cross;
+        y += (a[1] + b[1]) * cross;
     }
     if (Math.abs(area) > 1e-8) return [x / (3 * area), y / (3 * area)];
     const box = bounds(path.nodes.map(v => v.p));
@@ -559,7 +569,8 @@ export function constructionCenter(c: Construction<number, "resolved">, step: nu
         const sum: Point = [0, 0];
         for (const k of region.cells) {
             const [x, y] = grid.point(k);
-            sum[0] += x; sum[1] += y;
+            sum[0] += x;
+            sum[1] += y;
         }
         return [sum[0] / region.cells.length, sum[1] / region.cells.length];
     }

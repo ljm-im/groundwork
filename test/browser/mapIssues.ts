@@ -18,7 +18,8 @@ export async function checkMapIssues(url: string) {
         assert.equal(errors.length, 2);
         assert.deepEqual(errors[0].point, errors[1].point);
         await openDesign("off-center-issues.json", design);
-        await panel("layers"); await click("input[data-layer=issues]");
+        await panel("layers");
+        await click("input[data-layer=issues]");
         const camera = async () => {
             const { center, scale } = await frame();
             return { center, scale };
@@ -34,11 +35,14 @@ export async function checkMapIssues(url: string) {
         }
         async function unchanged(action: () => Promise<void>, center?: Point) {
             const before = await camera();
-            await action(); await paint();
+            await action();
+            await paint();
             assert.deepEqual(await camera(), { ...before, ...(center && { center }) });
         }
         for (const issue of [warning, errors[0]]) {
-            await fit(); await click("#plus"); await paint();
+            await fit();
+            await click("#plus");
+            await paint();
             const index = issues.indexOf(issue), group = issue.severity === "error" ? errors : [issue];
             assert.notDeepEqual((await camera()).center, issue.point);
             await unchanged(async () => {

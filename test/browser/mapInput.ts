@@ -14,7 +14,8 @@ export async function checkLayeredHits(url: string) {
         const hoverColor = mapColors.light.accent;
         for (const point of coveredLandformPoints) {
             await tap(blank);
-            await pointer("mouseMoved", pixels(await frame(), point), 0, "none"); await paint();
+            await pointer("mouseMoved", pixels(await frame(), point), 0, "none");
+            await paint();
             const hover = await frame();
             assert.equal(hover.hovered?.id, "B");
             assert.equal(hover.hoverPart, undefined);
@@ -65,7 +66,8 @@ export async function checkSpacePan(url: string) {
             await pointer("mousePressed", [x, y]);
             await pointer("mouseMoved", to);
             assert.equal(await cursor(), "grabbing");
-            await pointer("mouseReleased", to); await paint();
+            await pointer("mouseReleased", to);
+            await paint();
             const after = await camera();
             assert.equal(after.scale, before.scale);
             assert(distance(after.center, [before.center[0] - dx / before.scale, before.center[1] + dy / before.scale]) < .02);
@@ -115,7 +117,8 @@ export async function checkSpacePan(url: string) {
 
         await tool("地件", "pen");
         const first: Point = [-33, 18], second: Point = [-24, 28], third: Point = [-14, 18];
-        await tap(first); await tap(second);
+        await tap(first);
+        await tap(second);
         assert.equal(await draftNodes(), 2);
         await space("keyDown");
         await tap(third, 0, "left", 2);
@@ -133,7 +136,9 @@ export async function checkSpacePan(url: string) {
         assert.equal(await draftNodes(), 2);
         await tap(third, 0, "left", 2);
         assert.equal(await draftNodes(), 3);
-        await key("Enter"); await saved(); await paint();
+        await key("Enter");
+        await saved();
+        await paint();
         assert.equal(await draftNodes(), undefined);
         assert.notEqual(await disk(), original);
     }, overlappingLandforms());

@@ -37,7 +37,8 @@ export async function checkCoarsePreview(url: string) {
             await stream.write(bytes);
             await stream.close();
         }, { bytes: serializeDesign(design), url });
-        await fileAction("open"); await idle();
+        await fileAction("open");
+        await idle();
         await wait(() => document.querySelector<HTMLCanvasElement>("#map")?.dataset.terrainCells === "360000");
         await click("[data-tab=inputs]");
         const [x, y] = await evaluate(() => {

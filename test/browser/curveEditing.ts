@@ -75,7 +75,9 @@ async function checkDrawnCurves(url: string) {
     const disk = () => evaluate(name => window.disk(name), filename);
     const authored = async () => parseDesign(await disk(), true);
     const undo = async () => {
-        await click("#undo"); await saved(); await paint();
+        await click("#undo");
+        await saved();
+        await paint();
     };
     async function screen([x, y]: Point): Promise<Point> {
         const { origin, scale } = await frame();
@@ -89,7 +91,8 @@ async function checkDrawnCurves(url: string) {
     async function tapVertex(p: Point, index: number) {
         const visited = [];
         for (let i = 0; i < 4; i++) {
-            await tap(p); await paint();
+            await tap(p);
+            await paint();
             const { vertex, selectionPath } = await frame();
             if (vertex?.role === "vertex" && vertex.index === index) return;
             visited.push(selectionPath);
@@ -146,18 +149,22 @@ async function checkDrawnCurves(url: string) {
             const root = await navigator.storage.getDirectory();
             const file = await root.getFileHandle(filename, { create: true });
             const stream = await file.createWritable();
-            await stream.write(bytes); await stream.close();
+            await stream.write(bytes);
+            await stream.close();
         }, { filename, bytes: serializeDesign(design) });
         await fileAction("open");
         await wait(name => document.querySelector("#filename")?.textContent === name && !!window.curveEditingProbe.frame, filename);
         await saved();
-        await click("#fit"); await paint();
+        await click("#fit");
+        await paint();
 
         console.log("boundaries derive their segment types from handles");
         await click("button[aria-label=新建地件]");
         await click(".creation-menu [data-option=pen]");
         for (const p of [[15, 28], [28, 37], [42, 26]] as Point[]) await tap(p);
-        await key("Enter"); await saved(); await paint();
+        await key("Enter");
+        await saved();
+        await paint();
         const id = (await frame()).selected!;
         assert(!["G", "M", "S"].includes(id));
         const boundary = async () => geometryPath(resolveDesign(await authored()).geoNodes.find(n => n.id === id)!, 0)!;
@@ -194,7 +201,9 @@ async function checkDrawnCurves(url: string) {
         await tap([-36, -12]);
         await drag(await screen([-23, 5]), await screen([-18, 8]));
         await tap([-7, -6]);
-        await key("Enter"); await saved(); await paint();
+        await key("Enter");
+        await saved();
+        await paint();
         let line = await ridge();
         assert.equal(line.closed, false);
         assert.deepEqual(line.nodes.map(v => v.mode), ["auto", "manual", "auto"]);
@@ -222,25 +231,31 @@ async function checkDrawnCurves(url: string) {
         await click(second + " button.numeric-face[aria-label=高度]");
         await evaluate(() => document.getSelection()!.selectAllChildren(document.querySelector(".numeric-edit")!));
         await cdp("Input.insertText", { text: "14" });
-        await key("Enter"); await saved(); await paint();
+        await key("Enter");
+        await saved();
+        await paint();
         line = await ridge();
         assert.equal((line as ProfileCurve).nodes[1].h, 14);
         assert((await frame()).height! > priorHeight + 2);
 
         console.log("insertion keeps ridge endpoint modes and deletion stops at two nodes");
         const insert = splitBezier(pathBezier(line, 0), .5)[0][3];
-        await tap(insert, "right"); await click(".context-menu [data-option=insert-node]");
-        await saved(); await paint();
+        await tap(insert, "right");
+        await click(".context-menu [data-option=insert-node]");
+        await saved();
+        await paint();
         line = await ridge();
         assert.equal(line.nodes.length, 4);
         assert.deepEqual(line.nodes.map(n => n.mode), ["auto", "auto", "manual", "auto"]);
         assert(distance(line.nodes[1].p, insert) < .25);
         assert.equal((await frame()).vertex?.index, 1);
         await tap(line.nodes[1].p);
-        await click(nodeRow(line.nodes[1].id) + " [aria-label=删除节点]"); await saved();
+        await click(nodeRow(line.nodes[1].id) + " [aria-label=删除节点]");
+        await saved();
         line = await ridge();
         await tapVertex(line.nodes[2].p, 2);
-        await click(nodeRow(line.nodes[2].id) + " [aria-label=删除节点]"); await saved();
+        await click(nodeRow(line.nodes[2].id) + " [aria-label=删除节点]");
+        await saved();
         line = await ridge();
         assert.equal(line.nodes.length, 2);
         assert.equal(await evaluate(() => document.querySelectorAll("#properties [aria-label=删除节点]").length), 0);
@@ -256,15 +271,19 @@ async function checkDrawnCurves(url: string) {
         await click("button[aria-label=添加山脊]");
         const closedPoints: Point[] = [[-29, 19], [-13, 22], [-8, 14]];
         await drag(await screen(closedPoints[0]), await screen([-28, 23]));
-        await tap(closedPoints[1]); await tap(closedPoints[2]);
-        await tap(closedPoints[0]); await saved(); await paint();
+        await tap(closedPoints[1]);
+        await tap(closedPoints[2]);
+        await tap(closedPoints[0]);
+        await saved();
+        await paint();
         const closed = await ridge(1), checkbox = await closedCheckbox(1);
         assert.equal(closed.closed, true);
         assert.equal(checkbox.checked, true);
         const summary = await evaluate(s => [...document.querySelectorAll(s)].map(el => el.textContent?.trim()), ridgeInput);
         assert(summary.some(label => /^曲线 \d+$/.test(label ?? "")));
         await screenshot("closed-ridge", ".subitem:has(input[id=" + JSON.stringify(checkbox.id) + "]) > .subitem-heading");
-        await click("input[id=" + JSON.stringify(checkbox.id) + "]"); await saved();
+        await click("input[id=" + JSON.stringify(checkbox.id) + "]");
+        await saved();
         const reopened = await ridge(1);
         assert.equal(reopened.closed, false);
         assert.equal(reopened.nodes[0].in, undefined);
@@ -285,7 +304,10 @@ export async function checkCurveEditing(url: string) {
     await withLayeredMap(url, "boundary-controls", async ({ at, authored, cdp, click, drag, evaluate, fit, key, panel, point, property, saved, screenshot, tap, text, undo, wait }) => {
         const region = "[data-geo-node=A]", status = ".drawing-status";
         console.log("boundary controls, confirmation and clipped menu");
-        await panel("terrain"); await click(region); await property("region"); await fit();
+        await panel("terrain");
+        await click(region);
+        await property("region");
+        await fit();
         assert.doesNotMatch(await text("#properties"), /构造方式/);
         assert.match(await text("button[aria-label=曲线]"), /^曲线 \d+$/);
         const deleteBoundary = "button[aria-label=\"删除轮廓\"]";
@@ -295,7 +317,8 @@ export async function checkCurveEditing(url: string) {
         assert.equal(await evaluate(() => document.querySelector("button[aria-label=添加轮廓]")?.getAttribute("aria-pressed")), "true");
         assert.equal(await text(status + " strong"), "给“台地 A”添加轮廓");
         for (const p of [[-32, 4], [-28, 4], [-30, 9]] as Point[]) await tap(await at(p));
-        await key("Enter"); await saved();
+        await key("Enter");
+        await saved();
         assert.equal(await evaluate(s => document.querySelectorAll(s).length, deleteBoundary), 2);
         const boundaries = await evaluate(() => [...document.querySelectorAll(".subitem-toggle")].map(el => el.textContent?.trim()));
         assert.deepEqual(boundaries, ["轮廓 1", "轮廓 2"]);
@@ -343,7 +366,8 @@ export async function checkCurveEditing(url: string) {
         const ridge: Point = [3, 31], vertex: Point = [-7, 31];
         await tap(await at(ridge));
         assert.equal(await evaluate(() => document.querySelector("[data-geo-node=D]")?.getAttribute("aria-pressed")), "true");
-        await panel("layers"); await click("input[data-layer=geoNodes]");
+        await panel("layers");
+        await click("input[data-layer=geoNodes]");
         await tap(await at(ridge));
         assert.equal(await evaluate(() => document.querySelector("[data-geo-node=D]")?.getAttribute("aria-pressed")), "true");
         await tap(await at(ridge), 1);
@@ -363,34 +387,47 @@ export async function checkCurveEditing(url: string) {
         await tap(await at(vertex));
         await tap(await at(vertex), 1);
         await tap(await at(vertex));
-        await drag(await at(vertex), await at([-4, 32.3])); await saved();
+        await drag(await at(vertex), await at([-4, 32.3]));
+        await saved();
         const mountain = resolveDesign(await authored()).geoNodes.find(n => n.id === "C")!.function;
         assert(mountain.type === "mountain" && distance(mountain.ridges[2].curve.nodes[1].p, [-4, 32.3]) < .3);
         await undo();
     });
     await withCurveMap(url, "curve-controls", async ({ authored, boundary, click, curve, disk, drag, evaluate, frame, key, nodeTitles, paint, pixels, saved, screenshot, tap, tapLayer, text, undo }) => {
-        await click("[data-tab=layers]"); await click("input[data-layer=geoNodes]"); await paint();
+        await click("[data-tab=layers]");
+        await click("input[data-layer=geoNodes]");
+        await paint();
         const original = await authored(), originalLine = await curve(), alt = 1;
-        await click("[data-tab=terrain]"); await click("[data-geo-node=B]"); await paint();
+        await click("[data-tab=terrain]");
+        await click("[data-geo-node=B]");
+        await paint();
         const b = boundary(original, "B"), edge = mixPoint(b.nodes[2].p, b.nodes[3].p, .5), beforeInsert = await disk();
         await tap(edge, alt);
         assert.equal(await disk(), beforeInsert);
         await click("[data-geo-node=B]");
-        await tapLayer(edge, "segment", "B"); await tap(edge, 0, "left", 2); await saved();
+        await tapLayer(edge, "segment", "B");
+        await tap(edge, 0, "left", 2);
+        await saved();
         assert.equal(boundary(await authored(), "B").nodes.length, b.nodes.length + 1);
-        await undo(); assert.equal(await disk(), beforeInsert);
+        await undo();
+        assert.equal(await disk(), beforeInsert);
 
-        await tap([-35, 25]); assert.deepEqual(await nodeTitles(), []);
-        await tapLayer(originalLine.nodes[2].p, "vertex", "M"); assert.deepEqual(await nodeTitles(), ["节点 3"]);
-        await click("[aria-label=下一个节点]"); await paint();
+        await tap([-35, 25]);
+        assert.deepEqual(await nodeTitles(), []);
+        await tapLayer(originalLine.nodes[2].p, "vertex", "M");
+        assert.deepEqual(await nodeTitles(), ["节点 3"]);
+        await click("[aria-label=下一个节点]");
+        await paint();
         assert.deepEqual(await nodeTitles(), ["节点 4"]);
         assert.equal((await frame()).vertex?.index, 3);
         await tapLayer(originalLine.nodes.at(-1)!.p, "vertex", "M");
         assert(await evaluate(() => document.querySelector<HTMLButtonElement>("[aria-label=下一个节点]")?.disabled));
-        await key("Escape"); await paint();
+        await key("Escape");
+        await paint();
         assert.equal((await frame()).vertex, undefined);
         assert.equal((await frame()).selectionPath?.at(-1)?.kind, "geometry");
-        await click("[data-property-tab=region]"); await paint();
+        await click("[data-property-tab=region]");
+        await paint();
         const boundaryTwo = ".subitem:has(> .subitem-heading .subitem-toggle span)";
         assert.deepEqual(await evaluate(s => [...document.querySelectorAll(s + " > .subitem-heading .subitem-toggle")]
             .map(el => [el.textContent?.trim(), el.getAttribute("aria-expanded")]), boundaryTwo), [["轮廓 1", "false"], ["轮廓 2", "false"]]);
@@ -401,8 +438,12 @@ export async function checkCurveEditing(url: string) {
             const nested = document.querySelector("[data-curve-node]")?.parentElement?.closest(".subitem");
             return !nested && ![...document.querySelectorAll("#property-content h3")].some(h => h.textContent === "节点");
         }));
-        await click("[aria-label=上一个节点]"); await paint(); assert.deepEqual(await nodeTitles(), ["节点 4"]);
-        await key("Escape"); await key("Escape"); await paint();
+        await click("[aria-label=上一个节点]");
+        await paint();
+        assert.deepEqual(await nodeTitles(), ["节点 4"]);
+        await key("Escape");
+        await key("Escape");
+        await paint();
         assert.deepEqual(await nodeTitles(), []);
         assert(await evaluate(() => [...document.querySelectorAll(".subitem-toggle")].some(el =>
             el.textContent?.trim() === "轮廓 2" && el.getAttribute("aria-expanded") === "true")));
@@ -446,11 +487,15 @@ export async function checkCurveEditing(url: string) {
         await evaluate(() => window.curveMapProbe.editor!.toast = null);
         await screenshot("whole-curve-menu");
         const beforeBatch = await disk(), straight = ".context-menu [data-option=curve-line]";
-        await click(straight); await saved();
+        await click(straight);
+        await saved();
         assert((await curve()).nodes.every(n => n.mode === "corner" && !("in" in n || "out" in n || "bulge" in n)));
         const writes = await evaluate(() => window.probe.writes);
-        await tap([-35, 25], 0, "right"); await click(straight); await saved();
+        await tap([-35, 25], 0, "right");
+        await click(straight);
+        await saved();
         assert.equal(await evaluate(() => window.probe.writes), writes);
-        await undo(); assert.equal(await disk(), beforeBatch);
+        await undo();
+        assert.equal(await disk(), beforeBatch);
     });
 }

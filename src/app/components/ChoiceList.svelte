@@ -133,15 +133,21 @@
     function keyboard(e: KeyboardEvent) {
         if (composingKey(e)) return;
         if (e.key === "Escape") {
-            e.preventDefault(); close(true, e); return;
+            e.preventDefault();
+            close(true, e);
+            return;
         }
         if (e.target !== anchor && e.target !== trigger && e.target !== keyboardTarget && !(e.target instanceof Node && list?.contains(e.target))) return;
         const targets = popupButtons(list), currentButton = itemButton(targets, current);
         if (inputNavigation && e.key === "Enter") {
-            e.preventDefault(); e.stopPropagation(); currentButton?.click(); return;
+            e.preventDefault();
+            e.stopPropagation();
+            currentButton?.click();
+            return;
         }
         if (!menuDirection(e) || !targets.length) return;
-        e.preventDefault(); e.stopPropagation();
+        e.preventDefault();
+        e.stopPropagation();
         const focused = inputNavigation ? currentButton : targets.find(button => button === document.activeElement);
         const button = pointerOpened && !focused && (e.key === "ArrowDown" || e.key === "ArrowUp") ?
             itemButton(targets, selected) ?? (e.key === "ArrowDown" ? targets[0] : targets.at(-1)) :

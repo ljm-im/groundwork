@@ -212,7 +212,8 @@ export function finishDraft(d: Design, terrain: Terrain, draft: GeoDraft) {
         const h = tenth(sampleField(terrain, heightId, p));
         if (tool === "peak" && n?.function.type === "mountain") {
             const path = ["peaks", n.function.peaks.length];
-            writeAt(n.function, path, { at: holdPoint(d, p, newGeometryName), height: h }); fillFunctionParameters(n.function, path);
+            writeAt(n.function, path, { at: holdPoint(d, p, newGeometryName), height: h });
+            fillFunctionParameters(n.function, path);
         }
         if (tool === "center" && n) {
             if (n.function.type === "slope") movePointGeometry(d, n.function.center, p);
@@ -234,7 +235,8 @@ export function finishDraft(d: Design, terrain: Terrain, draft: GeoDraft) {
         return n;
     }
     if (tool === "addOutline" && n?.construction.type === "outline") {
-        n.construction.outlines.push({ curve: addGeometry(d, { curve: path }, newGeometryName) }); return n;
+        n.construction.outlines.push({ curve: addGeometry(d, { curve: path }, newGeometryName) });
+        return n;
     }
     return createOutline(d, path, newTerrainName, newGeometryName, draft.ids[0]);
 }
@@ -295,7 +297,8 @@ export function draftPointer(e: Editor, phase: "down" | "move" | "up", raw: Poin
     }
     draft.cursor = at;
     if (phase !== "up") {
-        updatePreview(e, draft); return true;
+        updatePreview(e, draft);
+        return true;
     }
     const down = draft.down;
     draft.down = draft.downRaw = draft.handle = undefined;

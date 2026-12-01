@@ -27,7 +27,8 @@ export function checkClosedCurveMenus(url: string) {
         assert.equal((await frame()).selectionPath?.at(-1)?.kind, "geometry");
         assert.deepEqual(await groups(), [["闭合曲线"], ["轮廓 1", "区域", "地件"]]);
         assert.equal(await type(held), "arc");
-        await click(allLines); await saved();
+        await click(allLines);
+        await saved();
         assert.equal(await type(held), "line");
         await undo();
         assert.equal(await type(held), "arc");
@@ -39,7 +40,8 @@ export function checkClosedCurveMenus(url: string) {
         assert.deepEqual((await frame()).selectionPath, [{ kind: "geometry", id: "B" }]);
         assert.deepEqual(await groups(), [["闭合曲线"], ["曲线"]]);
         assert.equal(await type("B"), "arc");
-        await click(allLines); await saved();
+        await click(allLines);
+        await saved();
         assert.equal(await type("B"), "line");
         await undo();
         assert.equal(await type("B"), "arc");
@@ -55,7 +57,8 @@ export function checkSelectionChangesRefreshHover(url: string) {
             return path?.length === depth && path[0].id === id;
         }, { id, depth });
         await hover("A", 1);
-        await tap(p); await tap(p);
+        await tap(p);
+        await tap(p);
         assert.equal((await frame()).selectionPath?.at(-1)?.kind, "holder");
         await key("Escape");
         await hover("A", 2);
@@ -64,9 +67,11 @@ export function checkSelectionChangesRefreshHover(url: string) {
         await hover("A", 1);
         assert.equal((await frame()).selectionPath, null);
         await tap(p);
-        await key("Delete"); await saved();
+        await key("Delete");
+        await saved();
         await hover("G", 1);
-        await key("z", 2); await saved();
+        await key("z", 2);
+        await saved();
         await hover("A", 2);
         assert.deepEqual((await frame()).selectionPath, [{ kind: "geoNode", id: "A" }]);
     });
@@ -146,7 +151,8 @@ export function checkSelectionHierarchy(url: string) {
             return (await evaluate(() => window.curveMapProbe.dots)).filter(dot => distance(dot.point, at) < .02).map(dot => dot.color);
         };
         const resetLandform = async () => {
-            await click("[data-geo-node=T]"); await paint();
+            await click("[data-geo-node=T]");
+            await paint();
             assert.equal(await depth(), 1);
         };
         const accentStroke = async () => {
@@ -198,13 +204,15 @@ export function checkSelectionHierarchy(url: string) {
         await tap(vertex);
         assert.equal(await depth(), 4);
         await tap(vertex, 0, "left", 2);
-        await saved(); await paint();
+        await saved();
+        await paint();
         assert.equal(literalCurve(await authored(), outlineId).nodes[0].mode, "auto");
         await undo();
         await resetLandform();
 
         await tap([-14, -14], 0, "left", 2);
-        await saved(); await paint();
+        await saved();
+        await paint();
         assert.equal(literalCurve(await authored(), outlineId).nodes.length, outline.nodes.length + 1);
         assert.equal(await depth(), 4);
         await undo();
@@ -261,15 +269,18 @@ export function checkSelectionHierarchy(url: string) {
         await tap(p);
         assert.equal(await depth(), 3);
 
-        await click("[data-property-tab=function]"); await paint();
+        await click("[data-property-tab=function]");
+        await paint();
         assert.equal(await depth(), 1);
         assert.equal(await title(), "T");
         assert.equal(await active("[data-property-tab=function]"), "true");
         assert.equal(await accentStroke(), undefined);
-        await tap(p); await tap(p);
+        await tap(p);
+        await tap(p);
         assert.equal(await depth(), 3);
 
-        await click("[data-property-tab=region]"); await paint();
+        await click("[data-property-tab=region]");
+        await paint();
         assert.equal(await depth(), 2);
         assert.equal(await active(curveInput), "false");
         assert(await evaluate(s => !!document.querySelector(s)?.parentElement?.classList.contains("selected"), row));
@@ -278,7 +289,8 @@ export function checkSelectionHierarchy(url: string) {
         await hoverStroke(4);
         await click(curveInput);
         const pick = ".property-title button[aria-label=选取或重画轮廓]";
-        await click(pick); await paint();
+        await click(pick);
+        await paint();
         assert.deepEqual(await fills(), [.1]);
         await move([18, 16]);
         assert.deepEqual(await fills(), [.1]);
@@ -287,7 +299,8 @@ export function checkSelectionHierarchy(url: string) {
         assert.deepEqual(await fills(), [.1]);
         await hoverStroke(4);
         await tap([21, 19]);
-        await saved(); await paint();
+        await saved();
+        await paint();
         const d = await authored();
         assert.equal(curveId(d, "T"), curveId(d, "B"));
         assert.equal(await title(), d.geometry[curveId(d, "B")].label);
@@ -317,16 +330,19 @@ export function checkSelectionHierarchy(url: string) {
         }, ridgeNode);
         const before = await height();
         await click("[data-curve-node] .parameter-row:has(.numeric-face[aria-label=高度]) button.step[aria-label^=增大]");
-        await saved(); await paint();
+        await saved();
+        await paint();
         assert(await height() > before);
         await evaluate(() => document.querySelector<HTMLCanvasElement>("#map")!.focus());
         for (const after of [3, 2, 1, 0]) {
-            await key("Escape"); await paint();
+            await key("Escape");
+            await paint();
             assert.equal(await depth(), after);
         }
 
         const mark: Point = [32, -12];
-        await tap(mark); await tap(mark);
+        await tap(mark);
+        await tap(mark);
         assert.equal((await frame()).selectionPath?.[1]?.kind, "geometry");
         const at = pixels(await frame(), mark, true);
         const handles = (await evaluate(() => window.curveMapProbe.arcStrokes))
@@ -515,7 +531,8 @@ export function checkVisibleCurvePicker(url: string) {
         await openOutline();
         const before = await canvasImage();
         await screenshot("round43-fix6-before-picking");
-        await click(pick); await paint();
+        await click(pick);
+        await paint();
         assert.match(await text(".drawing-status strong"), /^选取或重画/);
         assert.equal(await hovered(), undefined);
         assert((await canvasImage()) === before, "Entering the picker preserves the canvas pixel for pixel");
@@ -530,7 +547,8 @@ export function checkVisibleCurvePicker(url: string) {
         assert.equal(await hovered(), "curve:freeClosed");
         await verifyHighlight();
         await tap(freePoint);
-        await saved(); await paint();
+        await saved();
+        await paint();
         const selected = (await authored()).geoNodes.find(n => n.id === "T")!.construction;
         assert(selected.type === "outline" && "curve" in selected.outlines[0]);
         assert.equal(selected.outlines[0].curve, "freeClosed");
@@ -553,7 +571,8 @@ export function checkBranchHoverPause(url: string) {
             await pointer("mouseMoved", pixels(await frame(), p), 0, "none");
             await paint();
         };
-        await move(face); await tap(face);
+        await move(face);
+        await tap(face);
         assert.deepEqual((await frame()).selectionPath, [root]);
         assert.equal((await frame()).hoverPath, undefined);
         await move([-18, 1]);
@@ -568,7 +587,8 @@ export function checkBranchHoverPause(url: string) {
                 [4, mapColors.light.accent, overlay.segmentHoverOpacity, [...overlay.dash]]]);
         await screenshot("round43-fix6-ridge-hover");
 
-        await move(edge); await tap(edge);
+        await move(edge);
+        await tap(edge);
         assert.deepEqual((await frame()).selectionPath, outline);
         await move(face);
         assert.equal((await frame()).hoverPath, undefined);
@@ -581,14 +601,17 @@ export function checkBranchHoverPause(url: string) {
         assert.equal((await frame()).selectionPath, null);
         await click("[data-tab=layers]");
         await click("input[data-layer=geoNodes]");
-        await move(line); await tap(line);
+        await move(line);
+        await tap(line);
         assert.deepEqual((await frame()).selectionPath, [root]);
         assert.deepEqual((await frame()).hoverPath, ridgePath);
         await move([-18, 6]);
         assert.deepEqual((await frame()).hoverPath, ridgePath);
         await move(face);
         assert.deepEqual((await frame()).hoverPath, outline);
-        await move(line); await tap(line); await paint();
+        await move(line);
+        await tap(line);
+        await paint();
         assert.deepEqual((await frame()).selectionPath, ridgePath);
         assert(!(await evaluate(() => window.curveMapProbe.strokes))
             .some(stroke => distance(stroke.points[0], start) < .02 && stroke.color === mapColors.light.parameterGeometry));
@@ -656,7 +679,8 @@ export function checkMapHints(url: string) {
         let truncated = false;
         for (const width of [960, 375]) {
             await cdp("Emulation.setDeviceMetricsOverride", { width, height: 960, deviceScaleFactor: 1, mobile: false });
-            await moveOverMap(); await paint();
+            await moveOverMap();
+            await paint();
             const visible = await texts(bar);
             assert(visible.length > 0 && visible.length <= primaries.length);
             truncated ||= visible.length < primaries.length;

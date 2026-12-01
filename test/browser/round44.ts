@@ -47,7 +47,8 @@ export function checkPointReferences(url: string) {
             return f.peaks[0].at;
         };
         const move = async (p: Point) => {
-            await pointer("mouseMoved", pixels(await frame(), p), 0, "none"); await paint();
+            await pointer("mouseMoved", pixels(await frame(), p), 0, "none");
+            await paint();
         };
         const dotColors = async (p: Point) => {
             const at = pixels(await frame(), p, true);
@@ -78,7 +79,8 @@ export function checkPointReferences(url: string) {
         const names = await menuNames();
         assert(names.includes("共用点") && names.includes("自由点") && names.includes("屏幕标记用点"));
         assert(!names.includes("解除引用") && !names.includes("备选轮廓"));
-        await click(menu + " [data-option=\"point:" + screenId + "\"]"); await saved();
+        await click(menu + " [data-option=\"point:" + screenId + "\"]");
+        await saved();
         assert.deepEqual(peak(await authored()), { point: screenId });
         await undo();
         await peakRow();
@@ -90,7 +92,8 @@ export function checkPointReferences(url: string) {
         await move(nodeAt);
         assert((await dotColors(nodeAt)).includes(mapColors.light.accent));
         await screenshot("round44-node-candidate");
-        await tap(nodeAt); await saved();
+        await tap(nodeAt);
+        await saved();
         assert.equal(await text(position), "备选轮廓.节点 3");
         assert.deepEqual(peak(await authored()), { curve: curveId, node: node.id, offset: [5, 0] });
         assert.deepEqual(placedPoint(await authored(), peak(await authored())), nodeAt);
@@ -105,7 +108,8 @@ export function checkPointReferences(url: string) {
         await screenshot("round44-fix-curve-properties");
         await click(".property-title " + "[aria-label=选取或移动位置]");
         const beforeEscape = await disk();
-        await key("Escape"); await paint();
+        await key("Escape");
+        await paint();
         assert.equal(await disk(), beforeEscape);
         assert.equal(await text(status), "");
 
@@ -126,7 +130,8 @@ export function checkPointReferences(url: string) {
         assert.equal(await text("#remove-heading"), "无法删除“节点 3”");
         assert.match(await text("#remove-dialog"), /山\.山峰 1\.位置/);
         await click("#remove-dialog [value=cancel]");
-        await click("[data-property-tab=function]"); await paint();
+        await click("[data-property-tab=function]");
+        await paint();
         assert.equal((await frame()).selectionPath?.at(-1)?.kind, "holder");
         await drag(nodeAt, 2);
         const placed = await authored();
@@ -147,7 +152,8 @@ export function checkPointReferences(url: string) {
         await peakRow();
 
         await click(pen);
-        await tap(free, 2); await saved();
+        await tap(free, 2);
+        await saved();
         const ctrl = await authored();
         assert.deepEqual(peak(ctrl), { curve: curveId, node: node.id, offset: [5, 0] });
         assert(distance(placedPoint(ctrl, peak(ctrl)), free) < .02);
@@ -156,7 +162,8 @@ export function checkPointReferences(url: string) {
 
         await click(ref);
         assert((await menuNames()).includes("解除引用"));
-        await click(menu + " [data-option=unlink]"); await saved();
+        await click(menu + " [data-option=unlink]");
+        await saved();
         const unlinked = await authored(), ownPoint = peak(unlinked);
         assert("point" in ownPoint && !unlinked.geometry[ownPoint.point].independent);
         assert.deepEqual(placedPoint(unlinked, ownPoint), nodeAt);
@@ -167,14 +174,17 @@ export function checkPointReferences(url: string) {
             const { left, top, width, height } = document.querySelector(sel)!.getBoundingClientRect();
             return [left + width / 2, top + height / 2] as [number, number];
         }, option);
-        await pointer("mouseMoved", optionCenter, 0, "none"); await paint();
+        await pointer("mouseMoved", optionCenter, 0, "none");
+        await paint();
         for (const p of [[22, 15], [21, 20]] as Point[]) assert((await dotColors(p)).includes(mapColors.light.accent));
-        await click(option); await saved();
+        await click(option);
+        await saved();
         assert.equal(await text(position), "共用点");
         assert.deepEqual(peak(await authored()), { point: point.point, offset: [-4, 1] });
 
         await click(pen);
-        await tap([10, 26]); await saved();
+        await tap([10, 26]);
+        await saved();
         const movedPoint = await authored();
         assert(distance(placedPoint(movedPoint, peak(movedPoint)), [10, 26]) < .02);
         assert(distance(placedPoint(movedPoint, movedPoint.marks[0].point), [9, 31]) < .02);
@@ -183,10 +193,12 @@ export function checkPointReferences(url: string) {
         if (!(await evaluate(() => document.querySelector<HTMLInputElement>("input[data-layer=geometry]")!.checked)))
             await click("input[data-layer=geometry]");
         await click(pen);
-        await tap([0, 0]); await saved();
+        await tap([0, 0]);
+        await saved();
         assert.deepEqual(peak(await authored()), { point: screenId });
         await click(pen);
-        await tap(free); await saved();
+        await tap(free);
+        await saved();
         assert.deepEqual(peak(await authored()), { point: "free" });
 
         await click("[data-tab=marks]");
@@ -195,14 +207,16 @@ export function checkPointReferences(url: string) {
         assert(await evaluate(() => document.querySelector("[aria-label=\"为“起点”引用点\"]") && document.querySelector("[aria-label=\"为“终点”引用点\"]")));
         await click(root("选取或移动起点"));
         assert.equal(await text(status + " strong"), "选取或移动“剖面 1”的起点");
-        await tap(otherAt); await saved();
+        await tap(otherAt);
+        await saved();
         assert.deepEqual((await authored()).sections[0].points[0], { curve: curveId, node: otherNode.id, offset: [5, 0] });
 
         await click("[data-mark=L]");
         assert(await evaluate(() => document.querySelector("[aria-label=\"为“位置”引用点\"]")));
         await click(pen);
         assert.equal(await text(status + " strong"), "选取或移动“说明”的位置");
-        await tap(nodeAt); await saved();
+        await tap(nodeAt);
+        await saved();
         assert.deepEqual((await authored()).marks[0].point, { curve: curveId, node: node.id, offset: [5, 0] });
         await click("[data-mark=S]");
         assert.equal(await text(position), "");
@@ -211,7 +225,8 @@ export function checkPointReferences(url: string) {
         await click("[data-select-geometry=free]");
         await click(".property-title [aria-label=移动点]");
         assert.equal(await text(status + " strong"), "移动点");
-        await tap(nodeAt); await saved();
+        await tap(nodeAt);
+        await saved();
         const movedFree = await authored(), independent = movedFree.geometry.free;
         assert("point" in independent && distance(independent.point, nodeAt) < .02);
         assert.deepEqual(peak(movedFree), { point: "free" });
@@ -239,7 +254,8 @@ export function checkMarkFollowPlacements(url: string) {
         const choose = async (mode: "screen" | "map") => {
             await click("#properties .choice-face[aria-label=跟随]");
             await click(".choices[aria-label=跟随] [data-option=" + mode + "]");
-            await saved(); await paint();
+            await saved();
+            await paint();
             assert(!await evaluate(() => document.querySelector<HTMLDialogElement>("#remove-dialog")?.open));
         };
         const peakPosition = (design: Design) => {

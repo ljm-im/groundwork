@@ -169,9 +169,11 @@ export async function checkAppearance(url: string) {
             window.probe.openName = "appearance.json";
             const root = await navigator.storage.getDirectory(), file = await root.getFileHandle(window.probe.openName, { create: true });
             const stream = await file.createWritable();
-            await stream.write(text); await stream.close();
+            await stream.write(text);
+            await stream.close();
         }, bytes);
-        await fileAction("open"); await saved();
+        await fileAction("open");
+        await saved();
         await wait(() => !!document.querySelector("#plots canvas"));
         await wait(() => window.appearanceDraws.terrain > 0 && window.appearanceDraws.map > 0 && window.appearanceDraws.section > 0);
         await paint();

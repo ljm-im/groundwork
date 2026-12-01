@@ -428,14 +428,18 @@
     }
     function validate() {
         try {
-            candidate(parseDraft()); error = "";
+            candidate(parseDraft());
+            error = "";
         }
         catch (e) {
             error = designErrorText(e, base, "message");
         }
     }
     function closeMenu() {
-        opened = false; menuSelection = undefined; parent = query = ""; queryStart = queryEnd = 0;
+        opened = false;
+        menuSelection = undefined;
+        parent = query = "";
+        queryStart = queryEnd = 0;
     }
     function inReferenceMenu(target: EventTarget | null) {
         return target instanceof Element && target.closest(".reference-menu")?.parentElement === row;
@@ -461,7 +465,10 @@
     async function startEdit(at?: number) {
         if (editing) return;
         expanded = face?.hasAttribute("data-overflow") ?? false;
-        editing = true; editedValue = value; draft = String(value); error = "";
+        editing = true;
+        editedValue = value;
+        draft = String(value);
+        error = "";
         await paint(at ?? draft.length);
     }
     function syncEdit(next: Expression) {
@@ -494,7 +501,8 @@
             return;
         }
         const pointerOpened = e.detail > 0;
-        await startEdit(); closeMenu();
+        await startEdit();
+        closeMenu();
         if (pointerOpened) menuSelection = selectionOffsets(input);
         opened = true;
     }
@@ -510,7 +518,9 @@
                 editor.message(i18n.t("variables.editFailed", { reason: designErrorText(e, base, "message") }));
             }
         }
-        editing = expanded = false; closeMenu(); error = "";
+        editing = expanded = false;
+        closeMenu();
+        error = "";
         if (address && committed !== undefined) editor.commitNumber(address, committed);
         if (setting && typeof committed === "number" && committed !== value) setting.change(committed);
     }
@@ -522,11 +532,15 @@
         const empty = replaceLiteral && (typeof numericText(withoutQuery, false) === "number" || !withoutQuery.trim());
         const from = empty ? 0 : fromQuery;
         draft = draft.slice(0, from) + text + (empty ? "" : draft.slice(toQuery));
-        closeMenu(); validate(); void paint(from + text.length);
+        closeMenu();
+        validate();
+        void paint(from + text.length);
     }
     function choose(item: Option) {
         if (item.branch) {
-            parent = item.key; query = ""; return;
+            parent = item.key;
+            query = "";
+            return;
         }
         insertText("{" + item.key + "}", true);
     }
@@ -536,7 +550,10 @@
         const word = prefix.match(/([a-zA-Z\u3400-\u9fff][\w\u3400-\u9fff-]*)$/)?.[1];
         const exponent = word && /^[eE]\d*$/.test(word) && /\d/.test(prefix.at(-word.length - 1) ?? "");
         if (kind !== "literal" && word && !exponent && prefix.lastIndexOf("{") <= prefix.lastIndexOf("}")) {
-            queryStart = at - word.length; queryEnd = at; query = word; opened = true;
+            queryStart = at - word.length;
+            queryEnd = at;
+            query = word;
+            opened = true;
         }
         else if (query) closeMenu();
         validate();
@@ -550,7 +567,8 @@
     function key(e: KeyboardEvent) {
         if (e.defaultPrevented || composing || composingKey(e)) return;
         if (e.key === "Enter" || e.key === "Escape") {
-            e.preventDefault(); e.stopPropagation();
+            e.preventDefault();
+            e.stopPropagation();
             if (e.key === "Escape" || !error) finish(e.key === "Enter");
             return;
         }
@@ -581,7 +599,9 @@
             e.preventDefault();
             const start = chip?.start ?? a, end = chip?.end ?? b;
             draft = draft.slice(0, start) + draft.slice(end);
-            closeMenu(); validate(); void paint(start);
+            closeMenu();
+            validate();
+            void paint(start);
         }
     }
     function adjusted(v: Expression, steps: number) {
@@ -600,7 +620,8 @@
         if (next === live) return;
         try {
             const change = candidate(next);
-            live = next; error = "";
+            live = next;
+            error = "";
             if (change) editor.previewNumber(change);
         }
         catch (e) {
@@ -624,11 +645,13 @@
         if (e.button !== 0 || cleanup) return;
         e.preventDefault();
         if (editing && expanded) {
-            finish(true); return;
+            finish(true);
+            return;
         }
         if (editing) finish(false);
         const initial = value;
-        live = initial; gesturing = true;
+        live = initial;
+        gesturing = true;
         const button = e.currentTarget as HTMLButtonElement, drag = new NumberDrag(), id = e.pointerId;
         const label = direction ? undefined : button.querySelector<HTMLElement>(".numeric-label");
         const at = label && authoredCaret(String(initial), editorText(label), caretOffsetAt(label, e.clientX, e.clientY));
@@ -643,7 +666,8 @@
         function move(ev: PointerEvent) {
             if (ev.pointerId !== id || direction) return;
             const steps = drag.move(locked ? ev.movementX : ev.clientX - x, locked ? ev.movementY : ev.clientY - y, ev.shiftKey, ev.ctrlKey);
-            x = ev.clientX; y = ev.clientY;
+            x = ev.clientX;
+            y = ev.clientY;
             if (drag.moved && !requested) {
                 requested = true;
                 try {
@@ -657,11 +681,13 @@
         }
         function end(cancel: boolean) {
             if (!cleanup) return;
-            cleanup(); cleanup = undefined;
+            cleanup();
+            cleanup = undefined;
             if (document.pointerLockElement === button) document.exitPointerLock();
             if (button.hasPointerCapture(id)) button.releasePointerCapture(id);
             const changed = live !== initial;
-            gesturing = false; error = "";
+            gesturing = false;
+            error = "";
             if (address && (cancel || !changed)) editor.clearNumberPreview();
             if (!cancel && changed) {
                 if (address) editor.commitNumber(address, live);
@@ -674,10 +700,17 @@
         };
         const cancel = () => end(true);
         document.addEventListener("pointerlockchange", lockChanged);
-        window.addEventListener("pointermove", move); window.addEventListener("pointerup", up); window.addEventListener("pointercancel", cancel); window.addEventListener("blur", cancel);
+        window.addEventListener("pointermove", move);
+        window.addEventListener("pointerup", up);
+        window.addEventListener("pointercancel", cancel);
+        window.addEventListener("blur", cancel);
         cleanup = () => {
             document.removeEventListener("pointerlockchange", lockChanged);
-            stop?.(); window.removeEventListener("pointermove", move); window.removeEventListener("pointerup", up); window.removeEventListener("pointercancel", cancel); window.removeEventListener("blur", cancel);
+            stop?.();
+            window.removeEventListener("pointermove", move);
+            window.removeEventListener("pointerup", up);
+            window.removeEventListener("pointercancel", cancel);
+            window.removeEventListener("blur", cancel);
         };
     }
     onDestroy(() => {

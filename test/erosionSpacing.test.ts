@@ -39,12 +39,14 @@ test("Coarse erosion averages partial blocks and interpolates changes only onto 
                 for (let x = i * spacing; x < Math.min((i + 1) * spacing, grid.width); x++) {
                     const k = y * grid.width + x;
                     if (eligible[k]) {
-                        sum += heights[k]; count++;
+                        sum += heights[k];
+                        count++;
                     }
                 }
             if (count) {
                 const k = j * width + i;
-                mask[k] = 1; mean[k] = sum / count;
+                mask[k] = 1;
+                mean[k] = sum / count;
             }
         }
         const raw = erode(coarse, mask, mean, config, seed);

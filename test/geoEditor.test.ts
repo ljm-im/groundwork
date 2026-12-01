@@ -48,17 +48,20 @@ test("Closed tools add one unit to height and insert above the selection with on
         historyEdit(d, () => {
             const n = finishDraft(d, t, make), path = (n.construction.type === "outline" ? literalCurve(d, n.construction.outlines[0]) : undefined)!;
             assert.deepEqual(d.geoNodes, [ground, n, terrace]);
-            assert.equal(n.field, "height"); assert.deepEqual(n.function, { type: "flat", amount: 1, feather: 0 });
+            assert.equal(n.field, "height");
+            assert.deepEqual(n.function, { type: "flat", amount: 1, feather: 0 });
             assert(path.closed);
             assert.deepEqual(path.nodes.map((_, i) => segmentType(path, i)), { rect: ["line", "line", "line", "line"], circle: ["arc", "arc", "arc", "arc"], sector: ["line", "arc", "line"], pen: ["curve", "curve", "line"] }[tool]);
             if (tool === "circle") assert.deepEqual(path.nodes.map(v => v.bulge), Array(4).fill(Math.tan(Math.PI / 8)));
             if (tool === "pen") {
-                assert.equal(path.nodes[1].mode, "manual"); assert.deepEqual(path.nodes[1].in, [-1, -1]);
+                assert.equal(path.nodes[1].mode, "manual");
+                assert.deepEqual(path.nodes[1].in, [-1, -1]);
             }
             assert.equal(new Set(path.nodes.map(v => v.id)).size, path.nodes.length);
         });
         const off = finishDraft(d, t, draft("rect", { start: [100, 100], cursor: [110, 111] }));
-        assert.equal(d.geoNodes.at(-1), off); assert.deepEqual(off.function, { type: "flat", amount: 1, feather: 0 });
+        assert.equal(d.geoNodes.at(-1), off);
+        assert.deepEqual(off.function, { type: "flat", amount: 1, feather: 0 });
     }
 });
 
@@ -91,24 +94,30 @@ test("Strip direction, whole outlines, shared edges, ordering and referenced del
     for (const [anchors, reverse, expected] of [[[], false, undefined], [["0", "2"], false, { from: "0", to: "2" }], [["0", "2"], true, { from: "2", to: "0" }]] as const) {
         historyEdit(d, () => {
             const n = finishDraft(d, t, draft("strip", { ...options, anchors: [...anchors], reverse }));
-            assert(n.construction.type === "strip"); assert.deepEqual(n.construction.range, expected);
-            assert.deepEqual(n.construction.widths, [0, 6]); assert.equal(n.function.type, "blend");
+            assert(n.construction.type === "strip");
+            assert.deepEqual(n.construction.range, expected);
+            assert.deepEqual(n.construction.widths, [0, 6]);
+            assert.equal(n.function.type, "blend");
         });
     }
     assert.throws(() => stripRange(["0"]), hasMessage("errors.sameEndpoint"));
     historyEdit(d, () => {
         const n = createStrip(d, [lower.id, upper.id], newTerrainName, stripRange(options.anchors));
-        assert.equal(d.geoNodes[2], n); assert.equal(n.function.type, "split");
-        assert(n.construction.type === "strip"); assert.deepEqual(n.construction.widths, [1, 1]);
+        assert.equal(d.geoNodes[2], n);
+        assert.equal(n.function.type, "split");
+        assert(n.construction.type === "strip");
+        assert.deepEqual(n.construction.widths, [1, 1]);
     });
     const saved = serializeDesign(d), dependent = stripUsers(d, upper.id);
     assert.equal(dependent.length, 4);
     assert.throws(() => reorderGeo(d, dependent[0].id, 0), hasMessage("errors.stripOrder"));
-    assert.throws(() => deleteGeo(d, upper.id), hasMessage("errors.referenced")); assert.equal(serializeDesign(d), saved);
+    assert.throws(() => deleteGeo(d, upper.id), hasMessage("errors.referenced"));
+    assert.equal(serializeDesign(d), saved);
     historyEdit(d, () => reorderGeo(d, dependent[0].id, d.geoNodes.length - 1));
     historyEdit(d, () => {
         for (const ref of dependent) assert(deleteGeo(d, ref.id));
-        assert(deleteGeo(d, upper.id)); assert.deepEqual(d.geoNodes, [lower]);
+        assert(deleteGeo(d, upper.id));
+        assert.deepEqual(d.geoNodes, [lower]);
     });
 });
 
@@ -132,28 +141,35 @@ test("Declarations report all writers, nested inputs and marks, and bindings ret
     const fieldInput = (field: string) => new Project(d).inputAt(n.id, field, [0, 0]);
     historyEdit(d, () => {
         assert(n.function.type === "flat");
-        n.function.amount = resolved(n.function.amount, d, fieldInput); assert.equal(n.function.amount, 6);
+        n.function.amount = resolved(n.function.amount, d, fieldInput);
+        assert.equal(n.function.amount, 6);
     });
     historyEdit(d, () => {
         n.function = { type: "noise", amplitude: bindField(field), scale: 4 };
     });
     historyEdit(d, () => {
-        assert(n.function.type === "noise"); n.function.amplitude = bindField(field, .5, 2);
+        assert(n.function.type === "noise");
+        n.function.amplitude = bindField(field, .5, 2);
     });
-    const cover = addLayer(d, "Q", rect(-5, -5, 5, 5), { type: "flat", amount: 17 }); cover.field = field;
+    const cover = addLayer(d, "Q", rect(-5, -5, 5, 5), { type: "flat", amount: 17 });
+    cover.field = field;
     d.geoNodes.push(cover);
     assert.equal(new Project(d).terrain.fields[field].values.includes(20), true);
     historyEdit(d, () => {
-        assert(n.function.type === "noise"); n.function.amplitude = resolved(n.function.amplitude, d, fieldInput); assert.equal(n.function.amplitude, 3.5);
+        assert(n.function.type === "noise");
+        n.function.amplitude = resolved(n.function.amplitude, d, fieldInput);
+        assert.equal(n.function.amplitude, 3.5);
     });
     d.geoNodes.pop();
     d.geoNodes.shift();
     d.geoNodes.push(addLayer(d, "B", rect(1, 1, 8, 8), { type: "mountain", valleys: [], ridges: [], peaks: [{ at: [2, 2], height: bindHeight(variable), radius: 3, scale: 1, noise: 0 }], floor: bindHeight(variable) }));
     d.marks.push(fixtureMark(d, { id: "C", label: "C", kind: "scale", point: [2, 2], follow: "map", length: bindHeight(variable) }));
-    n.function = { type: "noise", amplitude: bindField(field), scale: 3 }; n.field = field;
+    n.function = { type: "noise", amplitude: bindField(field), scale: 3 };
+    n.field = field;
     for (const [kind, id, count] of [["input", variable, 3], ["field", field, 2]] as const) {
         const uses = removalUses(d, kind, id).map(use => renderMessage(removalUseName(use))), before = serializeDesign(d);
-        assert.equal(uses.length, count); assert.equal(new Set(uses).size, count);
+        assert.equal(uses.length, count);
+        assert.equal(new Set(uses).size, count);
         assert.throws(() => removeDeclaration(d, kind, id), e => hasMessage("errors.referenced")(e) && uses.every(v => errorText(e).includes(v)));
         assert.equal(serializeDesign(d), before);
     }
@@ -168,14 +184,18 @@ test("Copies preserve node IDs and references, geometry moves together and range
     historyEdit(d, () => {
         const copy = copyGeo(d, n, copyName, newGeometryName);
         assert(copy.construction.type === "outline" && n.construction.type === "outline");
-        assert.notEqual(copy.id, n.id); assert.deepEqual(copy.function, n.function); assert.equal(copy.label, n.label + " 副本");
+        assert.notEqual(copy.id, n.id);
+        assert.deepEqual(copy.function, n.function);
+        assert.equal(copy.label, n.label + " 副本");
         assert.notDeepEqual(copy.construction, n.construction);
         assert.deepEqual(literalCurve(d, copy.construction.outlines[0]), path);
         assert.equal(d.geoNodes[d.geoNodes.indexOf(n) + 1], copy);
-        assert.deepEqual(stripUsers(d, n.id), [strip]); assert.deepEqual(stripUsers(d, copy.id), []);
+        assert.deepEqual(stripUsers(d, n.id), [strip]);
+        assert.deepEqual(stripUsers(d, copy.id), []);
     });
     historyEdit(d, () => {
-        const copy = copyGeo(d, strip, copyName, newGeometryName); assert.deepEqual(copy.construction, strip.construction);
+        const copy = copyGeo(d, strip, copyName, newGeometryName);
+        assert.deepEqual(copy.construction, strip.construction);
     });
     const id = path.nodes[0].id;
     assert.equal(rangeUsers(d, n.id, [id]).length, 2);
@@ -187,7 +207,9 @@ test("Copies preserve node IDs and references, geometry moves together and range
     assert.equal(m.issues.filter(i => i.kind === "geo-reference").length, 2);
     n.function = { type: "slope", kind: "radial", lines: [], center: holdPoint(d, [1, 2], newGeometryName), radius: 2, rate: .1, value: 3 };
     historyEdit(d, () => {
-        commitControl(d, { kind: "geoNode", id: n.id }, { role: "body", path: 0, index: 0, point: [0, 0] }, [4, 5], false); assert(n.function.type === "slope" && n.function.kind === "radial"); assert.deepEqual(placedPoint(d, n.function.center), [5, 7]);
+        commitControl(d, { kind: "geoNode", id: n.id }, { role: "body", path: 0, index: 0, point: [0, 0] }, [4, 5], false);
+        assert(n.function.type === "slope" && n.function.kind === "radial");
+        assert.deepEqual(placedPoint(d, n.function.center), [5, 7]);
         assert.deepEqual(n.function.center.offset, [4, 5]);
     });
 });
@@ -199,15 +221,19 @@ test("Function defaults preserve construction and drawn geometry retains its aut
         { type: "islets", density: .5, reach: 12, threshold: .45, seaLevel: 0 }, { type: "flat", amount: 1, feather: 0 },
         { type: "noise", amplitude: 1, scale: 24, octaves: 5, feather: 0, warp: 0, warpScale: 60, carve: 0 }];
     for (const f of defaults) historyEdit(d, () => {
-        n.function = defaultFunction(d, f.type, newGeometryName)!; assert.deepEqual(n.function, ["mountain", "cliff", "islets", "noise"].includes(f.type) ? { ...f, seed: "{input:seed}" } : f); assert.deepEqual(n.construction, construction);
+        n.function = defaultFunction(d, f.type, newGeometryName)!;
+        assert.deepEqual(n.function, ["mountain", "cliff", "islets", "noise"].includes(f.type) ? { ...f, seed: "{input:seed}" } : f);
+        assert.deepEqual(n.construction, construction);
     });
     for (const f of [{ type: "blend" }, { type: "split" }, { type: "batter", grade: .5 } ] as const) assert.deepEqual(defaultFunction(d, f.type, newGeometryName), f);
-    const erosion = defaultFunction(d, "erosion", newGeometryName, { id: n.id }); assert(erosion?.type === "erosion" && erosion.strength === 1 && Number(erosion.droplets) > 0 && erosion.floor === -1000);
+    const erosion = defaultFunction(d, "erosion", newGeometryName, { id: n.id });
+    assert(erosion?.type === "erosion" && erosion.strength === 1 && Number(erosion.droplets) > 0 && erosion.floor === -1000);
     const before = serializeDesign(d), pending = draft("shore", { owner: n.id });
     assert.equal(serializeDesign(d), before);
     pending.nodes = (n.construction.type === "outline" ? literalCurve(d, n.construction.outlines[0]) : undefined)!.nodes.map(v => penNode("", [...v.p]));
     historyEdit(d, () => {
-        finishDraft(d, t, pending); assert(n.function.type === "coast" && n.function.roughness === 6);
+        finishDraft(d, t, pending);
+        assert(n.function.type === "coast" && n.function.roughness === 6);
     });
     historyEdit(d, () => {
         n.function = defaultFunction(d, "slope", newGeometryName, { center: [-14, -8] });
@@ -271,7 +297,9 @@ test("Erosion defaults match the example parameters with unit strength", fixture
 
 test("Disabled layers match deletion byte for byte and active strips can still use disabled outlines", async () => {
     const d = syntheticDesign(), n = d.geoNodes[1], cache = new TerrainCache();
-    const extra = addLayer(d, "X", rect(1, 3, 6, 8), { type: "ground", value: 9 }); d.geoNodes.push(extra); d.fields.f = { label: "F" };
+    const extra = addLayer(d, "X", rect(1, 3, 6, 8), { type: "ground", value: 9 });
+    d.geoNodes.push(extra);
+    d.fields.f = { label: "F" };
     function same(a: ReturnType<typeof generateTerrain>, b: ReturnType<typeof generateTerrain>) {
         assert.deepEqual(a.fields.height.defined, b.fields.height.defined);
         for (const field of Object.keys(a.fields)) {
@@ -285,8 +313,10 @@ test("Disabled layers match deletion byte for byte and active strips can still u
         historyEdit(d, () => enableGeo(target, false));
         same(cache.generate(d), generateTerrain(without));
         historyEdit(d, () => enableGeo(target, true));
-        assert(!Object.hasOwn(target, "disabled")); same(cache.generate(d), generateTerrain(d));
-        historyEdit(d, () => enableGeo(target, false)); same(cache.generate(d), generateTerrain(d));
+        assert(!Object.hasOwn(target, "disabled"));
+        same(cache.generate(d), generateTerrain(d));
+        historyEdit(d, () => enableGeo(target, false));
+        same(cache.generate(d), generateTerrain(d));
         enableGeo(target, true);
     }
     const band = createStrip(d, [n.id], newTerrainName);
@@ -303,7 +333,8 @@ test("Disabled layers match deletion byte for byte and active strips can still u
 test("Curves, handles, tangency and insertion use the editable geometry", () => {
     const d = syntheticDesign(), n = d.geoNodes[1], path = (n.construction.type === "outline" ? literalCurve(d, n.construction.outlines[0]) : undefined)!;
     historyEdit(d, () => setSegment(path, 1, "tangent"));
-    assert.equal(segmentType(path, 1), "arc"); assert(Math.abs(path.nodes[1].bulge! - 1) < 1e-6);
+    assert.equal(segmentType(path, 1), "arc");
+    assert(Math.abs(path.nodes[1].bulge! - 1) < 1e-6);
     historyEdit(d, () => {
         insertPathNode(path, 1, arcHandle(path.nodes[1].p, path.nodes[2].p, 1), nodeIds(d)());
     });
@@ -316,10 +347,12 @@ test("Curves, handles, tangency and insertion use the editable geometry", () => 
         setNodeMode(path, 2, "manual");
         moveHandle(path, 2, "out", [-10, -8], false);
     });
-    assert.equal(path.nodes[2].mode, "manual"); assert.equal(path.nodes.length, before);
+    assert.equal(path.nodes[2].mode, "manual");
+    assert.equal(path.nodes.length, before);
     historyEdit(d, () => {
         moveHandle(path, 2, "in", [-11, -8], true);
-    }); assert.equal(path.nodes[2].mode, "corner");
+    });
+    assert.equal(path.nodes[2].mode, "corner");
 });
 
 test("Removing a mountain member keeps references to siblings and reports references to the removed member", () => {

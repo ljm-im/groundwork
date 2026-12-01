@@ -238,7 +238,8 @@ export function evaluateLayerCells(context: LayerCells, grid: Grid, shape: Regio
     function stripInput(x: number, y: number): { cross: CrossSection; a: number; b: number } | undefined {
         const c = n.construction;
         if (c.type !== "strip") return;
-        stripPoint[0] = x; stripPoint[1] = y;
+        stripPoint[0] = x;
+        stripPoint[1] = y;
         const cross = shape.cross?.(stripPoint);
         if (!cross) return;
         const { first, normal: [nx, ny], at: [ax, ay] } = cross;

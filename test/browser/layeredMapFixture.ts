@@ -127,10 +127,13 @@ function layeredMap(browser: Chromium, d: Design, filename: string) {
     const authored = async () => parseDesign(await disk(), true);
     const frame = () => evaluate(() => window.layeredMapProbe.frame!);
     const fit = async () => {
-        await click("#fit"); await paint();
+        await click("#fit");
+        await paint();
     };
     const undo = async () => {
-        await click("#undo"); await saved(); await paint();
+        await click("#undo");
+        await saved();
+        await paint();
     };
     const point = (selector: string, fraction = .5) => evaluate(({ selector, fraction }): Point => {
         const element = document.querySelector(selector)!;
@@ -162,7 +165,8 @@ function layeredMap(browser: Chromium, d: Design, filename: string) {
         await menuFor(selector);
         assert.equal(await text(".context-menu [data-option=show-in-view]"), "在视野中显示");
         await click(".context-menu [data-option=show-in-view]");
-        await saved(); await paint();
+        await saved();
+        await paint();
     }
     async function panAway() {
         const [x, y] = await point("#map");
@@ -187,7 +191,8 @@ function layeredMap(browser: Chromium, d: Design, filename: string) {
             window.probe.openName = name;
             const file = await (await navigator.storage.getDirectory()).getFileHandle(name, { create: true });
             const stream = await file.createWritable();
-            await stream.write(bytes); await stream.close();
+            await stream.write(bytes);
+            await stream.close();
         }, { name, bytes: serializeDesign(design) });
         await fileAction("open");
         await wait(name => document.querySelector("#filename")?.textContent === name && !!window.layeredMapProbe.frame, name);
@@ -211,7 +216,8 @@ export async function withLayeredMap(url: string, scene: string, check: (page: R
         await click("input[data-layer=issues]");
         await click("input[data-layer=contours]");
         await click("input[data-layer=grid]");
-        await panel("terrain"); await fit();
+        await panel("terrain");
+        await fit();
         await check(page);
     }
     finally {

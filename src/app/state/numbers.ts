@@ -53,7 +53,8 @@ export function adjustNumber(value: Expression, steps: number, step: number, ran
     const binary = operator && i > 1 && !["(", "+", "-", "*", "/"].includes(parts[i - 2].text);
     let before = i - (signed ? 2 : 1), closing = i + 1;
     while (parts[before]?.text === "(" && parts[closing]?.text === ")") {
-        before--; closing++;
+        before--;
+        closing++;
     }
     const initial = Number(literal.text) * (signed ? -1 : 1);
     let next = sumSteps(initial, sumSteps(0, steps * step));
@@ -87,7 +88,8 @@ export class NumberDrag {
             return 0;
         }
         if (Math.abs(dx) > 64 || Math.abs(dy) > 64) return 0;
-        this.x += dx; this.y += dy;
+        this.x += dx;
+        this.y += dy;
         this.pixels += dx * (shift ? .1 : 1) * (ctrl ? 10 : 1);
         this.moved ||= Math.hypot(this.x, this.y) > 3;
         const steps = this.moved ? Math.trunc(this.pixels / 4) : 0;
@@ -103,7 +105,8 @@ export function repeatButton(change: () => void) {
         interval = setInterval(change, 80);
     }, 400);
     return () => {
-        clearTimeout(delay); clearInterval(interval);
+        clearTimeout(delay);
+        clearInterval(interval);
     };
 }
 
@@ -127,7 +130,8 @@ export function selectionOffsets(el: HTMLElement): [number, number] {
     if (!el.contains(range.commonAncestorContainer)) return [end, end];
     function offset(node: Node, at: number) {
         const before = document.createRange();
-        before.selectNodeContents(el); before.setEnd(node, at);
+        before.selectNodeContents(el);
+        before.setEnd(node, at);
         return editorText(before.cloneContents()).length;
     }
     return [offset(range.startContainer, range.startOffset), offset(range.endContainer, range.endOffset)];
@@ -142,7 +146,8 @@ export function flagOverflow(el: HTMLElement) {
     else content?.observe(el, { childList: true, subtree: true, characterData: true });
     measure();
     return { destroy() {
-        resize.disconnect(); content?.disconnect();
+        resize.disconnect();
+        content?.disconnect();
     } };
 }
 
@@ -162,7 +167,8 @@ export function caretOffsetAt(input: HTMLElement, x: number, y: number) {
     function consider(at: number, left: number, top: number, bottom: number) {
         const dy = Math.max(top - y, y - bottom, 0), distance = Math.hypot(left - x, dy);
         if (distance < best) {
-            nearest = at; best = distance;
+            nearest = at;
+            best = distance;
         }
     }
     for (const node of input.childNodes) {
@@ -175,7 +181,8 @@ export function caretOffsetAt(input: HTMLElement, x: number, y: number) {
         }
         else if (node.nodeType === Node.TEXT_NODE && length) {
             for (let i = 0; i <= length; i++) {
-                range.setStart(node, i); range.collapse(true);
+                range.setStart(node, i);
+                range.collapse(true);
                 const { left, top, bottom, height } = range.getBoundingClientRect();
                 if (height) consider(start + i, left, top, bottom);
             }
@@ -224,7 +231,8 @@ export function numericCaret(input: HTMLElement) {
         if (selection?.isCollapsed && selection.rangeCount && document.activeElement === input && input.contains(selection.anchorNode)) {
             const range = selection.getRangeAt(0).cloneRange(), rect = range.getBoundingClientRect();
             if (rect.height) {
-                x = rect.left; y = rect.top + (rect.height - lineHeight) / 2;
+                x = rect.left;
+                y = rect.top + (rect.height - lineHeight) / 2;
             }
             else {
                 // Chromium returns an empty rectangle at element boundaries beside noneditable chips.
@@ -249,12 +257,14 @@ export function numericCaret(input: HTMLElement) {
             wrapper.style.setProperty("--caret-y", y - box.top + "px");
         }
     }
-    const resize = new ResizeObserver(update); resize.observe(input);
+    const resize = new ResizeObserver(update);
+    resize.observe(input);
     const controller = new AbortController(), options = { signal: controller.signal };
     document.addEventListener("selectionchange", update, options);
     for (const event of ["focus", "blur", "input", "scroll"]) input.addEventListener(event, update, options);
     return { destroy() {
-        resize.disconnect(); controller.abort();
+        resize.disconnect();
+        controller.abort();
     } };
 }
 

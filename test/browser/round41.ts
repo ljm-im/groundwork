@@ -98,8 +98,11 @@ export function checkProfilesAndLabels(url: string) {
         for (const [a, b] of lines) {
             await click("[aria-label=添加坡线]");
             assert.equal(await text(".drawing-status strong"), "给“坡道 A”添加坡线");
-            await tap(a, 2); await tap(b, 2); await key("Enter");
-            await saved(); await paint();
+            await tap(a, 2);
+            await tap(b, 2);
+            await key("Enter");
+            await saved();
+            await paint();
         }
         const camera = await frame(), endpoints = lines.map(line => line.map(p => pixels(camera, p, true)));
         const strokes = await evaluate(() => window.curveMapProbe.strokes);
@@ -109,7 +112,9 @@ export function checkProfilesAndLabels(url: string) {
         await click("[data-property-tab=function]");
         assert.equal((await frame()).geometry?.kind, "curve");
         assert.equal((await frame()).vertex, undefined);
-        await key("Delete"); await saved(); await paint();
+        await key("Delete");
+        await saved();
+        await paint();
         const remaining = (await authored()).geoNodes.find(n => n.id === "S")!.function;
         assert(remaining.type === "slope" && remaining.lines.length === 1);
         assert(literalCurve(await authored(), remaining.lines[0]).nodes[0].p[1] > -14);
@@ -124,8 +129,11 @@ export function checkProfilesAndLabels(url: string) {
         const before = await height();
         await click("[aria-label=添加山谷]");
         assert.equal(await text(".drawing-status strong"), "给“山体 A”添加山谷");
-        await tap([10.5, 1.5], 2); await tap([10.5, 18.5], 2); await key("Enter");
-        await saved(); await paint();
+        await tap([10.5, 1.5], 2);
+        await tap([10.5, 18.5], 2);
+        await key("Enter");
+        await saved();
+        await paint();
         await wait(() => window.curveMapProbe.editor?.project.design.geoNodes.some(n => n.id === "M" && n.function.type === "mountain" && n.function.valleys.length === 1));
         assert((await height())! < before!);
         await click("[aria-label=选取或重画山谷线]");

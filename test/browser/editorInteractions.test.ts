@@ -103,7 +103,9 @@ test("Terrain export without shared memory in Chromium", checkUnsharedExport);
 
 async function checkEditor(url: string) {
     const d = syntheticDesign();
-    d.geoNodes[0].label = "基底"; d.geoNodes[1].label = "甲台"; d.inputs.A.label = "台地增量";
+    d.geoNodes[0].label = "基底";
+    d.geoNodes[1].label = "甲台";
+    d.inputs.A.label = "台地增量";
     d.geoNodes[0].function = { type: "ground", value: 4.5364 };
     d.fields.F = { label: "系数", unit: "%" };
     d.geoNodes.splice(1, 0,
@@ -120,7 +122,8 @@ async function checkEditor(url: string) {
     const terrainTab = () => click("[data-property-tab=function]");
     const clearTerrainSearch = () => evaluate(() => {
         const search = document.querySelector<HTMLInputElement>("#terrain-search")!;
-        search.value = ""; search.dispatchEvent(new InputEvent("input", { bubbles: true }));
+        search.value = "";
+        search.dispatchEvent(new InputEvent("input", { bubbles: true }));
     });
     const forbidden = /geoNodes\[|inputs\.|fields\.|marks\[/;
     async function choose(label: string, name: string) {
@@ -138,7 +141,9 @@ async function checkEditor(url: string) {
     const disk = () => evaluate(() => window.disk("editor-interactions.json"));
     async function keyboardStep(selector: string) {
         await evaluate(s => document.querySelector<HTMLButtonElement>(s)!.focus(), selector);
-        await key("Enter"); await idle(); await saved();
+        await key("Enter");
+        await idle();
+        await saved();
         assert(await evaluate(s => document.activeElement === document.querySelector(s), selector), "The numeric step keeps focus after committing");
     }
     async function compose(text: string, pinyin: string, during?: () => Promise<void>) {
@@ -164,7 +169,8 @@ async function checkEditor(url: string) {
             const root = await navigator.storage.getDirectory();
             const file = await root.getFileHandle(window.probe.openName, { create: true });
             const stream = await file.createWritable();
-            await stream.write(bytes); await stream.close();
+            await stream.write(bytes);
+            await stream.close();
             document.addEventListener("compositionstart", () => document.body.dataset.imeStarted = "true");
             document.addEventListener("compositionend", () => document.body.dataset.imeEnded = "true");
         }, serializeDesign(d));
@@ -187,9 +193,12 @@ async function checkEditor(url: string) {
         assert(await evaluate(() => !document.querySelector("#properties .property-title :is(input, [data-action=delete])")));
         assert.equal(await text("#properties h3"), "取值范围");
         assert.equal(await text("#properties [data-parameter=\"inputs.seed.value\"] .numeric-face"), "31");
-        await click("#properties button[aria-label=增大当前值]"); await saved();
+        await click("#properties button[aria-label=增大当前值]");
+        await saved();
         assert.equal(parseDesign(await disk(), true).inputs.seed.value, 32);
-        await click("#undo"); await idle(); await saved();
+        await click("#undo");
+        await idle();
+        await saved();
         assert.equal(await text("#properties .property-title h2"), "种子");
         assert.equal(parseDesign(await disk(), true).inputs.seed.value, 31);
         await keyboardStep("#properties button[aria-label=增大当前值]");
@@ -200,15 +209,19 @@ async function checkEditor(url: string) {
         await click("#properties button[aria-label=当前值]");
         await evaluate(() => document.getSelection()!.selectAllChildren(document.querySelector(".numeric-edit")!));
         await cdp("Input.insertText", { text: "{input:A}" });
-        await key("Enter"); await saved();
+        await key("Enter");
+        await saved();
         assert.equal(parseDesign(await disk(), true).inputs.seed.value, "{input:A}");
-        await click("[data-select-input=A]"); await click("#properties [data-action=delete]");
+        await click("[data-select-input=A]");
+        await click("#properties [data-action=delete]");
         const references = await evaluate(() => [...document.querySelectorAll("#affected-items button")].map(button => button.textContent?.trim()));
         const seed = references.indexOf("“种子”");
         assert(seed >= 0);
         await click("#affected-items button:nth-of-type(" + (seed + 1) + ")");
         assert.equal(await text("#properties .property-title h2"), "种子");
-        await click("#undo"); await idle(); await saved();
+        await click("#undo");
+        await idle();
+        await saved();
         assert.equal(parseDesign(await disk(), true).inputs.seed.value, 31);
 
         console.log("Issue groups show only present severities");
@@ -219,17 +232,24 @@ async function checkEditor(url: string) {
             assert.deepEqual(await groupNames(), expected);
         }
         async function toggleNode(id: string) {
-            await panel("terrain"); await click("[data-geo-node=" + id + "]");
-            await click("#properties .property-title button[aria-pressed]"); await idle();
+            await panel("terrain");
+            await click("[data-geo-node=" + id + "]");
+            await click("#properties .property-title button[aria-pressed]");
+            await idle();
         }
         await issueGroups(["错误", "警告"]);
-        await toggleNode("T"); await issueGroups(["错误"]);
-        await toggleNode("X"); await issueGroups([]);
+        await toggleNode("T");
+        await issueGroups(["错误"]);
+        await toggleNode("X");
+        await issueGroups([]);
         assert.equal(await text("#panel .list-empty"), "没有问题");
-        await toggleNode("T"); await issueGroups(["警告"]);
-        await toggleNode("X"); await issueGroups(["错误", "警告"]);
+        await toggleNode("T");
+        await issueGroups(["警告"]);
+        await toggleNode("X");
+        await issueGroups(["错误", "警告"]);
         await panel("terrain");
-        await click("[data-geo-node=G]"); await click("[data-property-tab=issues]");
+        await click("[data-geo-node=G]");
+        await click("[data-property-tab=issues]");
         assert.equal(await text("#properties .list-empty"), "没有问题");
         await click("[data-property-tab=label]");
 
@@ -250,7 +270,8 @@ async function checkEditor(url: string) {
         await evaluate(() => (document.activeElement as HTMLInputElement).select());
         await compose("新台", "xintai");
         assert(await evaluate(() => document.activeElement?.matches(".property-title input")));
-        await key("Tab"); await idle();
+        await key("Tab");
+        await idle();
         await wait(() => (document.querySelector(".property-title input") as HTMLInputElement)?.value === "新台");
         const prompt = "#properties textarea[aria-label=描述]";
         await click(prompt);
@@ -288,15 +309,20 @@ async function checkEditor(url: string) {
         await evaluate(s => document.querySelector<HTMLTextAreaElement>(s)!.setSelectionRange(2, 2), prompt);
         await compose("描述", "miaoshu");
         assert(await evaluate(s => document.activeElement?.matches(s), prompt));
-        await key("s", 2); await saved();
+        await key("s", 2);
+        await saved();
         assert(await evaluate(s => document.activeElement?.matches(s), prompt));
         assert.equal(parseDesign(await disk(), true).geoNodes.find(n => n.id === "T")?.prompt, "场地描述");
-        await key("Tab"); await saved();
+        await key("Tab");
+        await saved();
         const renamed = parseDesign(await disk(), true).geoNodes.find(n => n.id === "T");
-        assert.equal(renamed?.label, "新台"); assert.equal(renamed?.prompt, "场地描述");
-        await click("#undo"); await saved();
+        assert.equal(renamed?.label, "新台");
+        assert.equal(renamed?.prompt, "场地描述");
+        await click("#undo");
+        await saved();
         assert.equal(parseDesign(await disk(), true).geoNodes.find(n => n.id === "T")?.prompt, undefined);
-        await click("#redo"); await saved();
+        await click("#redo");
+        await saved();
         assert.equal(parseDesign(await disk(), true).geoNodes.find(n => n.id === "T")?.prompt, "场地描述");
 
         console.log("A pending name survives another edit");
@@ -306,7 +332,8 @@ async function checkEditor(url: string) {
         await evaluate(s => document.querySelector<HTMLInputElement>(s)!.select(), title);
         await cdp("Input.insertText", { text: "未提交名称" });
         await evaluate(() => document.querySelector<HTMLButtonElement>("[data-input=seed] button[aria-label='增大“种子”']")?.click());
-        await idle(); await saved();
+        await idle();
+        await saved();
         assert.equal(parseDesign(await disk(), true).inputs.seed.value, 32);
         assert.equal(parseDesign(await disk(), true).geoNodes.find(n => n.id === "T")?.label, "新台");
         assert.deepEqual(await evaluate(s => {
@@ -316,7 +343,9 @@ async function checkEditor(url: string) {
         await evaluate(s => document.querySelector<HTMLInputElement>(s)!.select(), title);
         await cdp("Input.insertText", { text: "新台" });
         await panel("terrain");
-        await click("#undo"); await idle(); await saved();
+        await click("#undo");
+        await idle();
+        await saved();
         assert.equal(parseDesign(await disk(), true).inputs.seed.value, 31);
 
         await terrainTab();
@@ -340,7 +369,9 @@ async function checkEditor(url: string) {
         assert(await evaluate(() => document.activeElement?.matches(".numeric-edit")));
         await click(".reference-menu [data-option=\"input:A\"]");
         await wait(() => !!document.querySelector(".numeric-edit [data-ref=\"input:A\"]"));
-        await key("Enter"); await idle(); await saved();
+        await key("Enter");
+        await idle();
+        await saved();
         const bound = parseDesign(await disk(), true).geoNodes.find(n => n.id === "T")?.function;
         assert(bound?.type === "flat" && bound.amount === "{input:A}", JSON.stringify(bound) + " " + await text("#properties [role=alert]"));
         await click("#properties .numeric-face [data-ref=\"input:A\"]");
@@ -365,12 +396,15 @@ async function checkEditor(url: string) {
         assert.equal(await text("#panel [data-issue] .row-text > span"), "X");
         assert.equal(await text("#panel [data-issue] small"), brokenReference);
         assert.doesNotMatch(await text("#panel"), forbidden);
-        await panel("terrain"); await clearTerrainSearch(); await click("[data-geo-node=X]");
+        await panel("terrain");
+        await clearTerrainSearch();
+        await click("[data-geo-node=X]");
         await click("[data-property-tab=issues]");
         assert.equal(await text("#properties [data-issue] .row-text > span"), "X");
         assert.equal(await text("#properties [data-issue] small"), brokenReference);
         assert(await evaluate(() => !!document.querySelector("[data-property-tab=issues] [aria-label=有错误]")));
-        await panel("inputs"); await click("[data-select-input=A]");
+        await panel("inputs");
+        await click("[data-select-input=A]");
         await click("#properties [data-action=delete]");
         await wait(() => !!document.querySelector("#remove-dialog[open]"));
         assert.match(await text("#remove-dialog h2"), /无法删除“台地增量”/);
@@ -383,7 +417,8 @@ async function checkEditor(url: string) {
         await choose("函数", "海岸");
         assert.equal(await evaluate(() => document.querySelector("[aria-label=海岸线]")?.getAttribute("aria-pressed")), "true");
         assert.equal(await text("#mode-hint .hint-text"), "逐层选中");
-        await click("#undo"); await idle();
+        await click("#undo");
+        await idle();
         await wait(() => document.querySelector("button.choice-face[aria-label=函数] span")?.textContent === "升降");
         await choose("函数", "坡面");
         assert(await evaluate(() => !!document.querySelector("[aria-label=添加坡线]") && !document.querySelector("[aria-label=坡线]")));
@@ -396,14 +431,16 @@ async function checkEditor(url: string) {
             probe.style.display = "inline-block";
             unit.append(probe);
             const widths = ["m", "m/m", "/m", "%", "px"].map(text => {
-                probe.textContent = text; return probe.getBoundingClientRect().width;
+                probe.textContent = text;
+                return probe.getBoundingClientRect().width;
             });
             probe.remove();
             return { minimum: Math.ceil(Math.max(...widths)), actual: unit.getBoundingClientRect().width };
         });
         assert(maxWidth.actual >= maxWidth.minimum, JSON.stringify(maxWidth));
         console.log("Unit width", JSON.stringify(maxWidth));
-        await click("[data-parameter$=\".function.rate\"] button[aria-label=增大径向变化率]"); await idle();
+        await click("[data-parameter$=\".function.rate\"] button[aria-label=增大径向变化率]");
+        await idle();
         assert.equal(await text("[data-parameter$=\".function.rate\"] .numeric-face"), "-0.19");
         await choose("坡面形式", "沿路径");
         await saved();
@@ -424,8 +461,10 @@ async function checkEditor(url: string) {
             const selector = "input[data-layer=" + layer + "]";
             const checked = () => evaluate(s => document.querySelector<HTMLInputElement>(s)!.checked, selector);
             const initial = await checked();
-            await click(selector); assert.equal(await checked(), !initial);
-            await click(selector); assert.equal(await checked(), initial);
+            await click(selector);
+            assert.equal(await checked(), !initial);
+            await click(selector);
+            assert.equal(await checked(), initial);
         }
         const contourToggle = "input[data-layer=contours]", labelToggle = "input[data-layer=contourLabels]";
         const annotation = () => evaluate(s => {
@@ -434,9 +473,12 @@ async function checkEditor(url: string) {
         }, labelToggle);
         assert.deepEqual(await annotation(), [true, false]);
         assert.equal(await text(".parameter-row:has(" + labelToggle + ") label"), "等值线数值");
-        await click(contourToggle); assert.deepEqual(await annotation(), [true, true]);
-        await click(contourToggle); assert.deepEqual(await annotation(), [true, false]);
-        await click(labelToggle); assert.deepEqual(await annotation(), [false, false]);
+        await click(contourToggle);
+        assert.deepEqual(await annotation(), [true, true]);
+        await click(contourToggle);
+        assert.deepEqual(await annotation(), [true, false]);
+        await click(labelToggle);
+        assert.deepEqual(await annotation(), [false, false]);
         assert.equal(await evaluate(() => JSON.parse(localStorage.getItem("groundwork/map-display-v1")!).layers.contourLabels), false);
         await click(labelToggle);
         const grid = "[data-grid-setting=pixels]";
@@ -451,7 +493,8 @@ async function checkEditor(url: string) {
         assert.match(await text("#position"), /系数 0\.5%$/);
         await moveMap(.01, .01);
         assert.match(await text("#position"), /系数 –$/);
-        await panel("marks"); await click("[data-mark=M]");
+        await panel("marks");
+        await click("[data-mark=M]");
         assert.equal(await text("button[aria-label=跟随] span"), "屏幕");
         await choose("跟随", "地图");
         assert(await evaluate(() => !!document.querySelector("#properties button[aria-label=长度]")));
@@ -459,7 +502,8 @@ async function checkEditor(url: string) {
         assert(await evaluate(() => !document.querySelector("#properties button[aria-label=长度]")));
 
         console.log("Read-only built-ins, positive input steps, and byte-stable reopening");
-        await panel("inputs"); await click("[data-select-field=height]");
+        await panel("inputs");
+        await click("[data-select-field=height]");
         for (const [label, value] of [["单位", "m"], ["精度", "0.1"]]) {
             const selector = "#properties [aria-readonly=true][aria-label=" + label + "]";
             await click(selector);
@@ -486,30 +530,39 @@ async function checkEditor(url: string) {
         await click(".property-title input[aria-label=场名称]");
         await evaluate(() => (document.activeElement as HTMLInputElement).select());
         await cdp("Input.insertText", { text: "岩性" });
-        await key("Tab"); await idle();
+        await key("Tab");
+        await idle();
         await click("#properties input[aria-label=单位]");
         assert(await evaluate(() => document.activeElement?.matches("input[aria-label=单位]")));
         await evaluate(() => (document.activeElement as HTMLInputElement).select());
         await cdp("Input.insertText", { text: "‰" });
-        await key("Tab"); await idle();
+        await key("Tab");
+        await idle();
         assert.equal(await text("#properties [data-parameter$=\".precision\"] .unit"), "‰");
         for (const step of [.05, .02, .01]) {
-            await click("#properties button[aria-label=减小精度]"); await idle();
+            await click("#properties button[aria-label=减小精度]");
+            await idle();
             assert.equal(Number(await text("#properties button[aria-label=精度]")), step);
         }
         await moveMap(.5, .5);
         assert.match(await text("#position"), /岩性 0\.50 ‰$/);
-        await panel("terrain"); await click("[data-geo-node=R]"); await terrainTab();
-        await click("#properties button[aria-label=增大增量]"); await idle();
+        await panel("terrain");
+        await click("[data-geo-node=R]");
+        await terrainTab();
+        await click("#properties button[aria-label=增大增量]");
+        await idle();
         assert.equal(await text("#properties button[aria-label=增量]"), "0.05");
         await moveMap(.5, .5);
         assert.match(await text("#position"), /岩性 0\.51 ‰$/);
-        await panel("inputs"); await click("[data-select-input=A]");
+        await panel("inputs");
+        await click("[data-select-input=A]");
         for (const step of [.5, .2, .1, .05]) {
-            await click("#properties button[aria-label=减小步长]"); await idle();
+            await click("#properties button[aria-label=减小步长]");
+            await idle();
             assert.equal(Number(await text("#properties button[aria-label=步长]")), step);
         }
-        await click("#properties button[aria-label=增大步长]"); await idle();
+        await click("#properties button[aria-label=增大步长]");
+        await idle();
         assert.equal(Number(await text("#properties button[aria-label=步长]")), .1);
         await saved();
         const before = await disk();
@@ -558,18 +611,28 @@ async function checkEditor(url: string) {
             if (closed) await tap(c);
         }
         async function undo() {
-            await click("#undo"); await idle(); await saved();
+            await click("#undo");
+            await idle();
+            await saved();
         }
         async function compareFinish(start: () => Promise<void>, closed: boolean, firstModifiers = 0) {
             await saved();
             const original = await disk();
-            await start(); await vertices(closed, firstModifiers); await key("Enter"); await idle(); await saved();
+            await start();
+            await vertices(closed, firstModifiers);
+            await key("Enter");
+            await idle();
+            await saved();
             const byEnter = await disk();
             assert(byEnter !== original, "Enter must commit the drawing");
             await undo();
             assert(await disk() === original, "One undo must restore the previous design");
-            await start(); await vertices(closed, firstModifiers);
-            await tap(end); await tap([end[0] + 1, end[1]], 2); await idle(); await saved();
+            await start();
+            await vertices(closed, firstModifiers);
+            await tap(end);
+            await tap([end[0] + 1, end[1]], 2);
+            await idle();
+            await saved();
             assert.equal(await text("#mode-hint .hint-text"), "逐层选中");
             assert(await disk() === byEnter, "Double-click and Enter must save identical geometry");
         }
@@ -582,25 +645,42 @@ async function checkEditor(url: string) {
         assert.deepEqual(await evaluate(() => [...document.querySelectorAll<HTMLButtonElement>(".drawing-actions button")]
             .map(button => [button.textContent, button.disabled])), [["完成", true], ["取消", false]]);
         const beforeEscape = await disk();
-        await key("Escape"); await selected();
+        await key("Escape");
+        await selected();
         assert.equal(await disk(), beforeEscape);
         assert.equal(await evaluate(() => document.querySelector("[aria-label=新建地件]")?.getAttribute("aria-pressed")), "false");
-        await pen(); await tap(a); await tap(b); await tap(c);
+        await pen();
+        await tap(a);
+        await tap(b);
+        await tap(c);
         assert.equal(await evaluate(() => document.querySelector<HTMLButtonElement>(".drawing-actions button")?.disabled), false);
-        await click(status + " .drawing-actions button:last-child"); await selected();
+        await click(status + " .drawing-actions button:last-child");
+        await selected();
         await click("[data-geo-node=G]");
-        await pen(); await tap(a);
-        await click("[data-geo-node=G]"); await selected();
+        await pen();
+        await tap(a);
+        await click("[data-geo-node=G]");
+        await selected();
         await click(".property-title input");
         await evaluate(() => (document.activeElement as HTMLInputElement).select());
         await cdp("Input.insertText", { text: "基底 A" });
-        await key("Tab"); await idle(); await saved();
+        await key("Tab");
+        await idle();
+        await saved();
         const beforeCancel = await disk();
-        await pen(); await tap(a);
-        await key("z", 2); await selected(); await idle(); await saved();
+        await pen();
+        await tap(a);
+        await key("z", 2);
+        await selected();
+        await idle();
+        await saved();
         assert.equal(await disk(), beforeEscape);
-        await pen(); await tap(a);
-        await key("z", 10); await selected(); await idle(); await saved();
+        await pen();
+        await tap(a);
+        await key("z", 10);
+        await selected();
+        await idle();
+        await saved();
         assert.equal(await disk(), beforeCancel);
         await pen();
         await cdp("Emulation.setTouchEmulationEnabled", { enabled: true });
@@ -608,17 +688,27 @@ async function checkEditor(url: string) {
         await cdp("Input.dispatchTouchEvent", { type: "touchCancel", touchPoints: [] });
         await cdp("Emulation.setTouchEmulationEnabled", { enabled: false });
         await selected();
-        await panel("marks"); await chooseTool("标记", "textMark");
+        await panel("marks");
+        await chooseTool("标记", "textMark");
         assert.equal(await text(status + " strong"), "新建文字标记");
         assert.equal(await text(status + " button"), "取消");
         assert.equal(await evaluate(() => document.querySelectorAll(".drawing-status button").length), 1);
-        await click("[data-mark=M]"); await selected();
-        await tap(a); assert.equal(await disk(), beforeCancel);
-        await panel("marks"); await chooseTool("标记", "textMark");
-        await panel("terrain"); await selected(); await click("[data-geo-node=G]");
-        await tap(a); assert.equal(await disk(), beforeCancel);
-        await panel("marks"); await chooseTool("标记", "textMark");
-        await panel("layers"); await selected(); await tap(a);
+        await click("[data-mark=M]");
+        await selected();
+        await tap(a);
+        assert.equal(await disk(), beforeCancel);
+        await panel("marks");
+        await chooseTool("标记", "textMark");
+        await panel("terrain");
+        await selected();
+        await click("[data-geo-node=G]");
+        await tap(a);
+        assert.equal(await disk(), beforeCancel);
+        await panel("marks");
+        await chooseTool("标记", "textMark");
+        await panel("layers");
+        await selected();
+        await tap(a);
         assert.equal(await disk(), beforeCancel);
         await panel("terrain");
         await click("[data-geo-node=G]");
@@ -630,38 +720,52 @@ async function checkEditor(url: string) {
         await compareFinish(pen, true);
         const triangle = await disk();
         await undo();
-        await pen(); await vertices(false);
-        await tap(a); await tap(a, 2); await idle();
+        await pen();
+        await vertices(false);
+        await tap(a);
+        await tap(a, 2);
+        await idle();
         assert.match(await text("#toast"), /至少需要三个节点/);
         assert.equal(await text("#mode-hint .hint-text"), "放置节点");
-        await tap(c); await key("Enter"); await idle(); await saved();
+        await tap(c);
+        await key("Enter");
+        await idle();
+        await saved();
         assert(await disk() === triangle, "An incomplete double-click must leave the original vertices and IDs intact");
 
         for (const shift of [true, false]) {
             await undo();
-            await pen(); await vertices(true);
-            await tap(a, 1, "left", shift ? 8 : 0); await idle();
+            await pen();
+            await vertices(true);
+            await tap(a, 1, "left", shift ? 8 : 0);
+            await idle();
             const second = { x: a[0], y: a[1], button: "left", clickCount: 2, modifiers: shift ? 8 : 0 };
             await cdp("Input.dispatchMouseEvent", { ...second, type: "mousePressed" });
             await cdp("Input.dispatchMouseEvent", { ...second, type: "mouseMoved", x: a[0] + 4, buttons: 1 });
             await cdp("Input.dispatchMouseEvent", { ...second, type: "mouseReleased" });
-            await idle(); await saved();
+            await idle();
+            await saved();
             assert(await disk() === triangle, "Double-clicking the first node must close exactly once");
             assert.equal(await text("#mode-hint .hint-text"), "逐层选中");
             assert.equal(await evaluate(() => !!document.querySelector("[aria-label=节点类型]")), false);
         }
         await undo();
-        await pen(); await vertices(true);
+        await pen();
+        await vertices(true);
         await cdp("Emulation.setTouchEmulationEnabled", { enabled: true });
         for (let i = 0; i < 2; i++) {
             await cdp("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: end[0], y: end[1] }] });
             await cdp("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
         }
         await cdp("Emulation.setTouchEmulationEnabled", { enabled: false });
-        await idle(); await saved();
+        await idle();
+        await saved();
         assert.equal(await text("#mode-hint .hint-text"), "逐层选中");
         assert(await disk() === triangle, "A native double-tap must finish the same drawing");
-        await tap(a); await tap(a, 2); await idle(); await saved();
+        await tap(a);
+        await tap(a, 2);
+        await idle();
+        await saved();
         assert(await disk() !== triangle, "A separate double-click in selection mode must still change the node type");
         await undo();
         assert(await disk() === triangle);
@@ -700,7 +804,9 @@ async function checkEditor(url: string) {
         }
         assert.equal(await evaluate(() => document.querySelector("[aria-label=添加山脊]")?.getAttribute("aria-pressed")), "false");
         await actionTip("删除山脊");
-        await click(await actionTip("复制山脊")); await idle(); await saved();
+        await click(await actionTip("复制山脊"));
+        await idle();
+        await saved();
         const savedDesign = parseDesign(await disk(), true), mountain = ridgeOf(serializeDesign(savedDesign));
         assert(mountain.type === "mountain" && mountain.ridges.length === 2);
         const [originalMember, copy] = mountain.ridges;
@@ -715,11 +821,15 @@ async function checkEditor(url: string) {
         await undo();
         assert.equal(await disk(), originalRidge);
         for (const p of [a, b]) {
-            await click("button[aria-label=添加山峰]"); await tap(p); await idle(); await saved();
+            await click("button[aria-label=添加山峰]");
+            await tap(p);
+            await idle();
+            await saved();
         }
         await actionTip("删除山峰", 2);
         await actionTip("复制山峰", 2);
-        await undo(); await undo();
+        await undo();
+        await undo();
         assert.equal(await disk(), originalRidge);
 
         console.log("Only the original outline fades while dragging");
@@ -734,9 +844,14 @@ async function checkEditor(url: string) {
         }
         await click("button[aria-label=新建地件]");
         await click(".creation-menu [role=menuitem]:nth-child(2)");
-        await tap([left, top]); await tap([left + 76, top + 80]); await idle(); await saved();
-        await panel("inputs"); await click("[data-select-field=height]");
-        await panel("layers"); await click("input[data-layer=contours]");
+        await tap([left, top]);
+        await tap([left + 76, top + 80]);
+        await idle();
+        await saved();
+        await panel("inputs");
+        await click("[data-select-field=height]");
+        await panel("layers");
+        await click("input[data-layer=contours]");
         const terrain = await pixel(left, mid);
         await click("input[data-layer=geoNodes]");
         await tap([left + 38, mid]);
@@ -748,7 +863,9 @@ async function checkEditor(url: string) {
         for (const [i, channel] of origin.entries())
             assert(Math.abs(channel - (.7 * terrain[i] + .3 * solid[i])) <= 2, "Original outline pixel " + origin);
         assert((await pixel(left + dx, mid + dy)).every((channel, i) => Math.abs(channel - solid[i]) <= 1));
-        await browser.mouse("mouseReleased", left + 38 + dx, mid + dy); await idle(); await saved();
+        await browser.mouse("mouseReleased", left + 38 + dx, mid + dy);
+        await idle();
+        await saved();
         assert((await pixel(left + dx, mid + dy)).every((channel, i) => Math.abs(channel - solid[i]) <= 1));
         await undo();
         const restored = await disk();
@@ -775,11 +892,15 @@ async function checkEditor(url: string) {
             const root = await navigator.storage.getDirectory();
             const file = await root.getFileHandle(window.probe.openName, { create: true });
             const stream = await file.createWritable();
-            await stream.write(bytes); await stream.close();
+            await stream.write(bytes);
+            await stream.close();
         }, serializeDesign(adjacent));
         const opens = await evaluate(() => window.probe.opens);
-        await fileAction("open"); await wait(n => window.probe.opens === n + 1, opens); await idle();
-        await panel("terrain"); await click("#fit");
+        await fileAction("open");
+        await wait(n => window.probe.opens === n + 1, opens);
+        await idle();
+        await panel("terrain");
+        await click("#fit");
         const mapBox = await evaluate(() => document.querySelector("#map")!.getBoundingClientRect().toJSON() as { left: number; top: number; width: number; height: number });
         const project = new Project(parseDesign(adjacent));
         const camera: ProjectMap = Object.assign(Object.create(ProjectMap.prototype), { width: mapBox.width, height: mapBox.height });
@@ -794,7 +915,9 @@ async function checkEditor(url: string) {
         await browser.mouse("mousePressed", centerX, centerY);
         await browser.mouse("mouseMoved", rimX, rimY);
         await browser.mouse("mouseReleased", rimX, rimY);
-        await selected(); await idle(); await saved();
+        await selected();
+        await idle();
+        await saved();
         const circleDesign = parseDesign(await disk());
         const circle = circleDesign.geoNodes.find(n => !project.design.geoNodes.some(original => original.id === n.id));
         assert(circle?.construction.type === "outline");
@@ -821,7 +944,10 @@ async function checkEditor(url: string) {
         assert.equal(await evaluate(() => document.querySelector<HTMLButtonElement>(".drawing-status button")?.disabled), true);
         await tap(at([0, 12]));
         assert.equal(await evaluate(() => document.querySelector<HTMLButtonElement>(".drawing-status button")?.disabled), false);
-        await click(status + " button:first-child"); await idle(); await saved(); await selected();
+        await click(status + " button:first-child");
+        await idle();
+        await saved();
+        await selected();
         const strip = parseDesign(await disk()).geoNodes.find(n => n.construction.type === "strip")!.construction;
         assert(strip.type === "strip");
         assert.deepEqual(strip.of, ["B", "A"]);
@@ -832,14 +958,17 @@ async function checkEditor(url: string) {
         assert.equal(await text("#properties [data-parameter$='.construction.widths.1'] .param-name"), "“西台”一侧");
         await undo();
 
-        await tap(at([-21, 5])); await tap(at([13, 3]), 1, "left", 8);
+        await tap(at([-21, 5]));
+        await tap(at([13, 3]), 1, "left", 8);
         assert.deepEqual(await evaluate(() => [...document.querySelectorAll<HTMLElement>("[data-geo-node][aria-pressed=true]")]
             .map(item => item.dataset.geoNode)), ["B"]);
         await click("[data-geo-node=A]");
         await click("[data-property-tab=region]");
         await click("#property-content .geometry-box[aria-label=曲线]");
         await tap(at([-17, -12]), 1, "right");
-        await click(".context-menu [data-option=insert-node]"); await idle(); await saved();
+        await click(".context-menu [data-option=insert-node]");
+        await idle();
+        await saved();
         const nextDesign = parseDesign(await disk()), changed = nextDesign.geoNodes.find(n => n.id === "A")!.construction;
         assert(changed.type === "outline" && literalCurve(nextDesign, changed.outlines[0]).nodes.length === 5);
         const inserted = literalCurve(nextDesign, changed.outlines[0]).nodes[1].p;
@@ -847,8 +976,18 @@ async function checkEditor(url: string) {
         assert.equal(inserted[1], -12);
         await undo();
 
-        await panel("marks"); await chooseTool("标记", "textMark"); await tap(at([-8, 25])); await idle(); await saved(); await selected();
-        await chooseTool("标记", "section"); await tap(at([-34, -26])); await tap(at([25, -26])); await idle(); await saved(); await selected();
+        await panel("marks");
+        await chooseTool("标记", "textMark");
+        await tap(at([-8, 25]));
+        await idle();
+        await saved();
+        await selected();
+        await chooseTool("标记", "section");
+        await tap(at([-34, -26]));
+        await tap(at([25, -26]));
+        await idle();
+        await saved();
+        await selected();
         const section = resolveDesign(parseDesign(await disk())).sections[0];
         assert.equal(section.label, "剖面线 1");
         assert.equal(await evaluate(() => document.querySelector("[data-section]")?.getAttribute("aria-pressed")), "true");
@@ -857,36 +996,50 @@ async function checkEditor(url: string) {
         await browser.mouse("mousePressed", sx + 15, sy - 8);
         await browser.mouse("mouseMoved", sx + 15 + 12 * camera.scale, sy - 8 - 7 * camera.scale);
         await browser.mouse("mouseReleased", sx + 15 + 12 * camera.scale, sy - 8 - 7 * camera.scale);
-        await idle(); await saved();
+        await idle();
+        await saved();
         const sectionOffset = parseDesign(await disk()).sections[0].labelOffset;
         assert(sectionOffset && Math.hypot(sectionOffset[0] - 12, sectionOffset[1] - 7) < .2, JSON.stringify(sectionOffset));
         await undo();
         assert.equal(await disk(), beforeSectionLabel);
-        await click("#mark-search"); await cdp("Input.insertText", { text: "剖面线" });
+        await click("#mark-search");
+        await cdp("Input.insertText", { text: "剖面线" });
         assert.equal(await evaluate(() => document.querySelectorAll("#panel :is([data-mark],[data-section])").length), 1);
         await tap(await buttonCenter("[data-section]"), 1, "right");
-        await click(".context-menu [data-option=delete]"); await idle(); await saved();
+        await click(".context-menu [data-option=delete]");
+        await idle();
+        await saved();
         assert.equal(parseDesign(await disk()).sections.length, 0);
         assert.equal(await text("#panel .list-empty"), "没有匹配的结果");
 
-        await panel("terrain"); await click("[data-geo-node=B]");
+        await panel("terrain");
+        await click("[data-geo-node=B]");
         const defaultLabel = geoLabelPoint(project.terrain.regions.get("A")!, project.terrain.grid)!;
         const from = at(defaultLabel), to = at([defaultLabel[0] + 9, defaultLabel[1] + 4]);
         const beforeLabel = await disk();
-        await browser.mouse("mousePressed", ...from); await browser.mouse("mouseMoved", ...to);
+        await browser.mouse("mousePressed", ...from);
+        await browser.mouse("mouseMoved", ...to);
         assert.equal(await evaluate(() => document.querySelector("[data-geo-node=B]")?.getAttribute("aria-pressed")), "true");
-        await browser.mouse("mouseReleased", ...to); await idle(); await saved();
+        await browser.mouse("mouseReleased", ...to);
+        await idle();
+        await saved();
         const afterLabel = await disk(), original = parseDesign(beforeLabel).geoNodes.find(n => n.id === "A")!, moved = parseDesign(afterLabel).geoNodes.find(n => n.id === "A")!;
         assert.deepEqual(moved.construction, original.construction);
         assert(moved.labelOffset && Math.hypot(moved.labelOffset[0] - 9, moved.labelOffset[1] - 4) < .2, JSON.stringify(moved.labelOffset));
         assert.equal(await evaluate(() => document.querySelector("[data-geo-node=A]")?.getAttribute("aria-pressed")), "true");
         await undo();
         assert.equal(await disk(), beforeLabel);
-        await click("#redo"); await idle(); await saved();
+        await click("#redo");
+        await idle();
+        await saved();
         assert.equal(await disk(), afterLabel);
-        await fileAction("open"); await wait(n => window.probe.opens === n + 2, opens); await idle();
+        await fileAction("open");
+        await wait(n => window.probe.opens === n + 2, opens);
+        await idle();
         const labelWrites = await evaluate(() => window.probe.writes);
-        await fileAction("save"); await wait(n => window.probe.writes === n + 1, labelWrites); await saved();
+        await fileAction("save");
+        await wait(n => window.probe.writes === n + 1, labelWrites);
+        await saved();
         assert.equal(await disk(), afterLabel);
 
         console.log("Parameter edits preserve terrain list scroll");
@@ -897,10 +1050,15 @@ async function checkEditor(url: string) {
             const root = await navigator.storage.getDirectory();
             const file = await root.getFileHandle("editor-interactions.json");
             const stream = await file.createWritable();
-            await stream.write(bytes); await stream.close();
+            await stream.write(bytes);
+            await stream.close();
         }, serializeDesign(long));
-        await fileAction("open"); await wait(n => window.probe.opens === n + 3, opens); await idle();
-        await panel("terrain"); await click("[data-geo-node=G]"); await terrainTab();
+        await fileAction("open");
+        await wait(n => window.probe.opens === n + 3, opens);
+        await idle();
+        await panel("terrain");
+        await click("[data-geo-node=G]");
+        await terrainTab();
         const scroll = () => evaluate(() => document.querySelector("#panel")!.scrollTop);
         const beforeScroll = await scroll();
         assert(beforeScroll > 0);

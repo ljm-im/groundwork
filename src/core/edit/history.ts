@@ -46,7 +46,9 @@ export class History {
         const previous = this.edits[this.index - 1];
         if (edit.group !== undefined && previous?.group === edit.group && !this.canRedo) {
             if (state === this.states[this.index - 1]) {
-                this.states.pop(); this.edits.pop(); this.index--;
+                this.states.pop();
+                this.edits.pop();
+                this.index--;
             }
             else {
                 this.states[this.index] = state;

@@ -8,7 +8,8 @@ function closedContours(edges: Segment[], tolerance: number) {
     const ends = new Map<string, number[]>();
     for (const [i, { a, b }] of edges.entries()) for (const p of [a, b]) {
         const id = key(p), at = ends.get(id) ?? [];
-        at.push(i); ends.set(id, at);
+        at.push(i);
+        ends.set(id, at);
     }
     const visited = new Set<number>(), rings: Point[][] = [];
     for (const [i, { a, b }] of edges.entries()) {
@@ -38,7 +39,9 @@ function measure(ring: Point[]) {
     for (const [i, a] of ring.entries()) {
         const b = ring[(i + 1) % ring.length];
         const cross = (a[0] - ox) * (b[1] - oy) - (a[1] - oy) * (b[0] - ox);
-        area += cross; x += (a[0] + b[0] - 2 * ox) * cross; y += (a[1] + b[1] - 2 * oy) * cross;
+        area += cross;
+        x += (a[0] + b[0] - 2 * ox) * cross;
+        y += (a[1] + b[1] - 2 * oy) * cross;
     }
     return { area: Math.abs(area), center: [ox + x / (3 * area), oy + y / (3 * area)] as Point };
 }

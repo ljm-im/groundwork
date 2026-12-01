@@ -41,7 +41,8 @@ export async function checkMapOverlays(url: string) {
         }, clipped.point);
         await tap(markClient);
         assert.equal(await evaluate(() => document.querySelector("[data-mark=R]")?.getAttribute("aria-pressed")), "true");
-        await drag(markClient, [markClient[0] + 10, markClient[1] - 28]); await saved();
+        await drag(markClient, [markClient[0] + 10, markClient[1] - 28]);
+        await saved();
         assert(distance((await authored()).marks[0].screen, [clipped.point[0] + 10, clipped.point[1] - 28]) < .01);
         await undo();
         await show(screenMark);
@@ -54,7 +55,8 @@ export async function checkMapOverlays(url: string) {
     await withCurveMap(url, "bottom-map-overlays", async ({ cdp, evaluate, idle, moveOverMap, paint, pointer: mouse, saved, screenshot, wait }) => {
         for (const width of [1440, 375]) {
             await cdp("Emulation.setDeviceMetricsOverride", { width, height: 960, deviceScaleFactor: 1, mobile: false });
-            await wait(width => innerWidth === width, width); await paint();
+            await wait(width => innerWidth === width, width);
+            await paint();
             await moveOverMap();
             await evaluate(() => window.curveMapProbe.editor!.message("已恢复未保存的草稿"));
             await paint();
@@ -200,7 +202,8 @@ export async function checkMapOverlays(url: string) {
         await wait(() => document.querySelector("#toast")?.textContent === "计算中");
         assert.equal(await visible(), "计算中");
         await evaluate(() => window.curveMapProbe.release!());
-        await idle(); await saved();
+        await idle();
+        await saved();
         assert.equal(await visible(), "");
     });
 }
@@ -363,7 +366,8 @@ async function checkTextMarks(url: string) {
                 else fillText.call(this, text, x, y, width);
             };
         });
-        await click("#fit"); await paint();
+        await click("#fit");
+        await paint();
         const local = pixels(await frame(), mark, true);
         const colors = mapColors.light;
         const dot = async (p: Point) => (await evaluate(() => window.curveMapProbe.dots))
@@ -378,17 +382,20 @@ async function checkTextMarks(url: string) {
         }
         await screenshot("round45-mark-normal");
         const at = pixels(await frame(), mark), reading = () => evaluate(() => window.curveMapProbe.mapText);
-        await pointer("mouseMoved", at, 0, "none"); await paint();
+        await pointer("mouseMoved", at, 0, "none");
+        await paint();
         assert.deepEqual(await dot(local), [colors.bgPanel, colors.accent]);
         await screenshot("round45-mark-hover");
 
         await pointer("mousePressed", [at[0], at[1] - 11]);
         await pointer("mouseReleased", [at[0], at[1] - 11]);
-        await pointer("mouseMoved", [at[0] + 30, at[1] - 40], 0, "none"); await paint();
+        await pointer("mouseMoved", [at[0] + 30, at[1] - 40], 0, "none");
+        await paint();
         assert.deepEqual((await frame()).selection, { kind: "mark", id: "A" });
         assert.deepEqual(await dot(local), [colors.accent]);
         await screenshot("round45-mark-selected");
-        await key("Escape"); await tap(mark);
+        await key("Escape");
+        await tap(mark);
         assert.deepEqual((await frame()).selection, { kind: "mark", id: "A" });
         const checkbox = "#properties input[type=checkbox]";
         const selectedMark = async () => (await authored()).marks.find(mark => mark.id === "A")!;
@@ -398,30 +405,44 @@ async function checkTextMarks(url: string) {
             return mark.showValue;
         };
         assert(await evaluate(() => [...document.querySelectorAll("#properties label")].some(label => label.textContent === "显示场数值")));
-        await click(checkbox); await saved(); await paint();
+        await click(checkbox);
+        await saved();
+        await paint();
         assert.equal(await showValue(), true);
         assert((await reading()).includes("4.0 m"));
-        await click(checkbox); await saved();
+        await click(checkbox);
+        await saved();
         assert.equal(await showValue(), undefined);
-        await undo(); assert.equal(await showValue(), true);
-        await undo(); assert.equal(await showValue(), undefined);
-        await click(checkbox); await saved();
+        await undo();
+        assert.equal(await showValue(), true);
+        await undo();
+        assert.equal(await showValue(), undefined);
+        await click(checkbox);
+        await saved();
 
-        await click("[data-tab=layers]"); await click("button[aria-label=显示的场]");
+        await click("[data-tab=layers]");
+        await click("button[aria-label=显示的场]");
         await click(".choices[aria-label=显示的场] [data-option=F]");
-        await pointer("mouseMoved", at, 0, "none"); await paint();
+        await pointer("mouseMoved", at, 0, "none");
+        await paint();
         const value = await evaluate(() => document.querySelector("#position .reading:last-child")?.textContent);
         assert.equal(value, "0.42%");
         assert((await reading()).includes(value));
         const to = pixels(await frame(), [-38, -9]);
-        await pointer("mousePressed", at, 2); await pointer("mouseMoved", to, 2); await paint();
+        await pointer("mousePressed", at, 2);
+        await pointer("mouseMoved", to, 2);
+        await paint();
         assert((await reading()).includes("–"));
-        await pointer("mouseReleased", to, 2); await saved();
+        await pointer("mouseReleased", to, 2);
+        await saved();
         assert((await reading()).includes("–"));
 
-        await click("[data-tab=marks]"); await click("[data-mark=A]");
+        await click("[data-tab=marks]");
+        await click("[data-mark=A]");
         await click("button[aria-label=跟随]");
-        await click(".choices[aria-label=跟随] [data-option=screen]"); await saved(); await paint();
+        await click(".choices[aria-label=跟随] [data-option=screen]");
+        await saved();
+        await paint();
         assert.equal(await evaluate(selector => !!document.querySelector(selector), checkbox), false);
         assert.equal(await showValue(), true);
         assert((await reading()).includes("中文"));
@@ -431,9 +452,12 @@ async function checkTextMarks(url: string) {
             return [x + box.left, y + box.top];
         }, screen);
         await pointer("mousePressed", [screenAt[0], screenAt[1] - 10]);
-        await pointer("mouseReleased", [screenAt[0], screenAt[1] - 10]); await paint();
+        await pointer("mouseReleased", [screenAt[0], screenAt[1] - 10]);
+        await paint();
         assert.deepEqual((await frame()).selection, { kind: "mark", id: "B" });
-        await tool("标记", "textMark"); await tap([20, 17]); await saved();
+        await tool("标记", "textMark");
+        await tap([20, 17]);
+        await saved();
         const added = (await authored()).marks.at(-1)!;
         assert(added.kind === "text" && !Object.hasOwn(added, "showValue") && !Object.hasOwn(added, "display"));
     }, design);
@@ -485,7 +509,8 @@ async function checkOverlayPointers(url: string) {
         for (const width of [1440, 375]) {
             const name = (width === 1440 ? "map-overlay-wide" : "map-overlay-narrow") + ".json";
             await cdp("Emulation.setDeviceMetricsOverride", { width, height: 960, deviceScaleFactor: 1, mobile: false });
-            await park(); await fit();
+            await park();
+            await fit();
             const { origin: [a, b], height, boxes } = await layout();
             const camera = await frame(), toWorld = ([x, y]: Point): Point => [
                 camera.center[0] + (x - a - camera.width / 2) / camera.scale,
@@ -502,7 +527,8 @@ async function checkOverlayPointers(url: string) {
                 kind: "text", id: "map-" + i, label: String.fromCharCode(65 + i), point: toWorld(at), follow: "map"
             })));
             const design = { ...d, marks: [...screenMarks, ...mapMarks] };
-            await openDesign(name, design); await park();
+            await openDesign(name, design);
+            await park();
             assert.deepEqual((await authored(name)).marks.map(m => m.point), design.marks.map(m => m.point));
             for (const m of screenMarks) await uncovered(m.id);
             const settled = await mark("screen-text");
@@ -512,11 +538,13 @@ async function checkOverlayPointers(url: string) {
             await pointer("mouseMoved", [a + 10, b - 3], "none");
             await wait(() => document.querySelector<HTMLElement>("#position")?.hidden);
             assert.deepEqual(await mark("screen-text"), settled);
-            await drag([a + settled.point[0], b + settled.point[1]], [a + camera.width / 2, home[1] + 65]); await saved();
+            await drag([a + settled.point[0], b + settled.point[1]], [a + camera.width / 2, home[1] + 65]);
+            await saved();
 
             for (const [i, m] of screenMarks.slice(0, 2).entries()) {
                 const { point: [x, y] } = await mark(m.id), from: Point = [a + x + 12, b + y];
-                await drag(from, [home[0] + i * 125, home[1] + 25]); await saved();
+                await drag(from, [home[0] + i * 125, home[1] + 25]);
+                await saved();
                 assert.equal(await selected(), m.id, "Screen mark drag at " + width + "px from " + from.join(", "));
                 assert(distance((await authored(name)).marks[i].screen, m.screen) > 25);
             }
@@ -540,13 +568,16 @@ async function checkOverlayPointers(url: string) {
                 await fit();
             }
 
-            await panel("marks"); await click("[aria-label=新建标记]");
+            await panel("marks");
+            await click("[aria-label=新建标记]");
             await click(".creation-menu [data-option=scaleMark]");
             await park();
             await tap(await evaluate(() => {
                 const { left, top } = document.querySelector(".zoom-tools")!.getBoundingClientRect();
                 return [left + 1, top + 2];
-            })); await saved(); await paint();
+            }));
+            await saved();
+            await paint();
             const added = (await authored(name)).marks.at(-1)!;
             assert.equal(added.kind, "scale");
             await uncovered(added.id);
@@ -562,13 +593,16 @@ async function checkOverlayPointers(url: string) {
             assert(preview && distance(placed, preview) < .02 && distance(placed, beforeDrag) > 3);
             assert.equal((await frame()).scale, before.scale, "Release over the zoom button finishes the canvas drag");
             assert.equal(await selected(), dragged);
-            await click("#minus"); await paint();
+            await click("#minus");
+            await paint();
             const smaller = (await frame()).scale;
             assert(smaller < before.scale);
-            await click("#plus"); await paint();
+            await click("#plus");
+            await paint();
             assert.equal((await frame()).scale, before.scale);
             await evaluate(() => document.querySelector<HTMLButtonElement>("#minus")!.focus());
-            await key("Enter"); await paint();
+            await key("Enter");
+            await paint();
             assert.equal((await frame()).scale, smaller);
             await fit();
             assert.equal((await frame()).scale, before.scale);
@@ -584,7 +618,8 @@ async function checkOverlayPointers(url: string) {
             assert.deepEqual((await authored(name)).marks.find(m => m.id === covered.id)!.point, covered.point);
         }
         await cdp("Emulation.setDeviceMetricsOverride", { width: 1440, height: 960, deviceScaleFactor: 1, mobile: false });
-        await park(); await fit();
+        await park();
+        await fit();
         await panel("layers");
         if (!await evaluate(() => document.querySelector<HTMLInputElement>("[data-layer=grid]")!.checked)) await click("[data-layer=grid]");
         const [x, y] = await point("#map"), box = await layout();

@@ -202,7 +202,8 @@ export function checkParameterSources(url: string) {
         assert(await evaluate(s => document.activeElement?.matches(s + ":focus-visible"), option("input:seed")));
         await key("Enter");
         await wait(s => document.activeElement?.matches(s), amount);
-        await key("Enter"); await saved();
+        await key("Enter");
+        await saved();
         const changed = (await authored()).geoNodes[1].function;
         assert(changed.type === "flat");
         assert.equal(changed.amount, "{input:seed} - 4");

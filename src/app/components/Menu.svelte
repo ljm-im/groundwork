@@ -154,13 +154,16 @@
     function keyboard(e: KeyboardEvent) {
         if (composingKey(e)) return;
         if (e.key === "Escape") {
-            e.preventDefault(); close(true, e); return;
+            e.preventDefault();
+            close(true, e);
+            return;
         }
         if (e.target !== anchor && e.target !== trigger && !(e.target instanceof Node && menu?.contains(e.target))) return;
         const targets = popupButtons(menu);
         const horizontal = menuColumns.length === 2 && (e.key === "ArrowLeft" || e.key === "ArrowRight");
         if ((!horizontal && !menuDirection(e)) || !targets.length) return;
-        e.preventDefault(); e.stopPropagation();
+        e.preventDefault();
+        e.stopPropagation();
         const focused = targets.find(button => button === document.activeElement);
         const selected = targets.find(button => button.getAttribute("aria-checked") === "true");
         let button: HTMLButtonElement | undefined;

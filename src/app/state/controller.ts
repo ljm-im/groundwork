@@ -281,7 +281,8 @@ export function attachController(editor: session.Editor, canvas: HTMLCanvasEleme
         pointerInside = screen[0] >= 0 && screen[0] < map.width && screen[1] >= 0 && screen[1] < map.height;
         editor.readPosition(pointerInside ? p : undefined);
         if (editor.tool === "select" && pointerInside) {
-            hoverPoint = screen; hoverAlternate = ev.altKey;
+            hoverPoint = screen;
+            hoverAlternate = ev.altKey;
         }
         if (spaceHeld && !editor.gesture) return;
         if (press && press.state !== "active" && press.down.pointerId === ev.pointerId && !press.up) {
@@ -372,7 +373,8 @@ export function attachController(editor: session.Editor, canvas: HTMLCanvasEleme
         pointerInside = false;
         editor.pausedHoverPath = undefined;
         if (!editor.gesture && !editor.geoDraft?.down) editor.snapGuides = undefined;
-        cancelAnimationFrame(hoverFrame); hoverFrame = 0;
+        cancelAnimationFrame(hoverFrame);
+        hoverFrame = 0;
         hoverPoint = undefined;
         editor.readPosition();
         editor.clearSectionReading("map");
@@ -475,7 +477,8 @@ export function attachController(editor: session.Editor, canvas: HTMLCanvasEleme
     }, { signal });
     canvas.addEventListener("pointercancel", ev => {
         const spacePan = press?.spacePan;
-        press = undefined; firstClick = undefined;
+        press = undefined;
+        firstClick = undefined;
         if (!spacePan && editor.tool !== "select") editor.cancelDrawing();
         void finishGesture(ev);
     }, { signal });
@@ -557,12 +560,17 @@ export function attachController(editor: session.Editor, canvas: HTMLCanvasEleme
                 ev.preventDefault();
                 if (draft.tool === "strip" && !draft.anchors.length && !draft.owner) draft.ids.pop();
                 else {
-                    draft.nodes.pop(); draft.anchors.pop();
+                    draft.nodes.pop();
+                    draft.anchors.pop();
                 }
-                updatePreview(editor, draft); return;
+                updatePreview(editor, draft);
+                return;
             }
             if (ev.key === "Tab" && draft.tool === "strip") {
-                ev.preventDefault(); draft.reverse = !draft.reverse; updatePreview(editor, draft); return;
+                ev.preventDefault();
+                draft.reverse = !draft.reverse;
+                updatePreview(editor, draft);
+                return;
             }
         }
         if (ev.key === "Escape" && (!input || editor.tool !== "select")) {

@@ -13,19 +13,23 @@ export async function checkSectionPlots(url: string) {
     await withLayeredMap(url, "custom-field-section", async ({ at, authored, click, drag, evaluate, fit, inMap, paint, panel, pickField, saved, screenshot, text }) => {
         const section = "[data-section=S]";
         console.log("section endpoints outside height and plots from the displayed field");
-        await fit(); await panel("marks"); await click(section);
+        await fit();
+        await panel("marks");
+        await click(section);
         const target: Point = [68, -27];
         assert(await inMap(target));
         const beforeSection = await authored();
         assert.equal(sampleField(new Project(beforeSection).terrain, "height", target), undefined);
-        await drag(await at(resolveDesign(beforeSection).sections[0].points[1]), await at(target)); await saved();
+        await drag(await at(resolveDesign(beforeSection).sections[0].points[1]), await at(target));
+        await saved();
         assert(distance(resolveDesign(await authored()).sections[0].points[1], target) < .3);
         await paint();
         assert.equal(await text(".bottom-tabs small"), "高度 / m");
         const heightPlot = await evaluate(() => ({ ...window.layeredMapProbe.plots, terrain: window.layeredMapProbe.terrain }));
         const heightTicks = heightPlot.ticks.map(Number);
         assert(Math.min(...heightTicks) < 3 && Math.max(...heightTicks) > 3 && heightPlot.fills === 1);
-        await panel("layers"); await pickField("F");
+        await panel("layers");
+        await pickField("F");
         const fieldPlot = await evaluate(() => ({ ...window.layeredMapProbe.plots, terrain: window.layeredMapProbe.terrain }));
         assert.equal(await text(".bottom-tabs small"), "基质 / %");
         const fieldTicks = fieldPlot.ticks.map(Number);
@@ -35,13 +39,15 @@ export async function checkSectionPlots(url: string) {
         assert.equal(fieldPlot.terrain, heightPlot.terrain);
         assert(fieldPlot.clears > heightPlot.clears);
         await screenshot("custom-field-section");
-        await pickField("U"); assert.equal(await text(".bottom-tabs small"), "场 U");
+        await pickField("U");
+        assert.equal(await text(".bottom-tabs small"), "场 U");
     });
     await withCurveMap(url, "section-baselines", async ({ evaluate, paint, saved, screenshot, tap, text, tool }) => {
         for (const [name, points] of [["section-flat", [[-52, -40], [48, -40]]], ["section-relief", [[-52, 2], [48, 2]]]] as [string, [Point, Point]][]) {
             await tool("标记", "section");
             for (const point of points) await tap(point);
-            await saved(); await paint();
+            await saved();
+            await paint();
             assert.doesNotMatch(await text("#plots .plot-title"), /—/);
             const result = await evaluate(() => {
                 const canvas = document.querySelector<HTMLCanvasElement>("#plots canvas")!, box = document.querySelector("#plots")!.getBoundingClientRect();
@@ -169,7 +175,8 @@ async function checkSectionReadings(url: string) {
 
         await tap([52, 44]);
         await evaluate(observeChart, { border: interfaceColors.light.border, ground: sectionColors.ground });
-        await click("[data-tab=marks]"); await click("[data-section=Q]");
+        await click("[data-tab=marks]");
+        await click("[data-section=Q]");
         await wait(() => window.chartProbe.line.length > 0);
         const bounds = () => evaluate(() => {
             const { line } = window.chartProbe, box = document.querySelector("#plots canvas")!.getBoundingClientRect();
@@ -233,11 +240,13 @@ async function checkSectionReadings(url: string) {
         const beforeZoom = await authored();
         const history = () => evaluate(() => window.curveMapProbe.editor!.history.index);
         const index = await history();
-        await wheel(0, -100); await wheel(0, -100);
+        await wheel(0, -100);
+        await wheel(0, -100);
         near(await span(), len / Math.exp(.3));
         near((await reading())!.s, anchor, .1);
         await reset();
-        await wheel(-100, 0, { shiftKey: true }); await wheel(-100, 0, { shiftKey: true });
+        await wheel(-100, 0, { shiftKey: true });
+        await wheel(-100, 0, { shiftKey: true });
         near(await span(), len / Math.exp(.075));
         await reset();
         await wheel(0, -100, { ctrlKey: true });

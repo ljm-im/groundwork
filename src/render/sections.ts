@@ -45,7 +45,8 @@ function sectionCut(section: Section<"resolved">, terrain: Terrain, field: strin
 export function sectionAxis(values: (number | undefined)[], precision: number, height: number) {
     let min = Infinity, max = -Infinity;
     for (const value of values) if (value !== undefined) {
-        min = Math.min(min, value); max = Math.max(max, value);
+        min = Math.min(min, value);
+        max = Math.max(max, value);
     }
     if (min === Infinity) min = max = 0;
     const rows = Math.max(2, Math.min(6, Math.floor((height - 22) / 26)));

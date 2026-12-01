@@ -30,7 +30,10 @@
             if (owner && (!owner.isConnected || owner.dataset.tip !== message)) hide();
         });
         function hide() {
-            clearTimeout(timer); watch.disconnect(); owner = null; tip.hidePopover();
+            clearTimeout(timer);
+            watch.disconnect();
+            owner = null;
+            tip.hidePopover();
         }
         function target(el: EventTarget | null) {
             return el instanceof Element ? el.closest<HTMLElement>("[data-tip]") : null;
@@ -40,7 +43,8 @@
             if (next === owner) return;
             hide();
             if (!next?.dataset.tip || e.pointerType === "touch") return;
-            owner = next; message = next.dataset.tip;
+            owner = next;
+            message = next.dataset.tip;
             watch.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["data-tip"] });
             timer = setTimeout(async () => {
                 await tick();
@@ -55,11 +59,14 @@
             if (owner && target(e.relatedTarget) !== owner) hide();
         }
         const controller = new AbortController(), options = { capture: true, signal: controller.signal };
-        document.addEventListener("pointerover", hover, options); document.addEventListener("pointerout", leave, options);
-        document.addEventListener("pointerdown", hide, options); document.addEventListener("scroll", hide, options);
+        document.addEventListener("pointerover", hover, options);
+        document.addEventListener("pointerout", leave, options);
+        document.addEventListener("pointerdown", hide, options);
+        document.addEventListener("scroll", hide, options);
         window.addEventListener("blur", hide, options);
         return () => {
-            controller.abort(); hide();
+            controller.abort();
+            hide();
         };
     });
 </script>

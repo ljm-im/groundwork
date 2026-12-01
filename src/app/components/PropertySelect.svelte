@@ -78,13 +78,16 @@
     let selected = $derived(options.find(item => item.id === value));
 
     function close(focus = false) {
-        open = false; openingKey = undefined;
+        open = false;
+        openingKey = undefined;
         if (focus) anchor.focus({ preventScroll: true });
     }
     function key(e: KeyboardEvent) {
         if (!open && menuDirection(e)) {
             e.preventDefault();
-            pointerOpened = false; openingKey = e.key; open = true;
+            pointerOpened = false;
+            openingKey = e.key;
+            open = true;
         }
     }
 </script>

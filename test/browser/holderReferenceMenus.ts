@@ -50,7 +50,8 @@ export function checkHolderMenus(url: string) {
         assert.notEqual(await evaluate(sel => document.querySelector(sel)?.getAttribute("aria-expanded"), caption), wasOpen);
 
         await evaluate(sel => document.querySelector<HTMLElement>(sel)?.focus(), outline);
-        await key("Enter"); await paint();
+        await key("Enter");
+        await paint();
         const focusText = () => evaluate(() => document.activeElement?.textContent?.trim());
         assert.equal(await focusText(), "G.轮廓 1");
         await key("ArrowDown");
@@ -60,12 +61,14 @@ export function checkHolderMenus(url: string) {
         await key("ArrowDown");
         await key("ArrowDown");
         assert.equal(await focusText(), "T.轮廓 3");
-        await key("Enter"); await saved();
+        await key("Enter");
+        await saved();
         const next = (await authored()).geoNodes[1].construction;
         assert(next.type === "outline");
         assert.deepEqual(next.outlines[0], { ref: "{geo:T.construction.outlines.2}" });
         assert(await evaluate(sel => document.activeElement === document.querySelector(sel), outline));
-        await key("Enter"); await paint();
+        await key("Enter");
+        await paint();
         await key("Escape");
         assert(await evaluate(sel => document.activeElement === document.querySelector(sel), outline));
         assert.equal(await evaluate(sel => document.querySelector(sel)?.getAttribute("aria-expanded"), outline), "false");

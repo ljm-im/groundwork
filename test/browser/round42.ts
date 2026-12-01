@@ -61,7 +61,9 @@ export function checkGeometryObjects(url: string) {
         await click(".creation-menu [data-option=geometryClosed]");
         assert.equal(await text(".drawing-status strong"), "新建闭合曲线");
         for (const p of [[-28, 4], [-10, 4], [-14, 15]] as Point[]) await tap(p, 2);
-        await key("Enter"); await saved(); await paint();
+        await key("Enter");
+        await saved();
+        await paint();
         const listedId = (await frame()).selection!.id, created = await authored();
         assert(created.geometry[listedId].independent && literalCurve(created, listedId).closed);
         assert(await visible(list(listedId)));
@@ -69,11 +71,13 @@ export function checkGeometryObjects(url: string) {
         const nodeTitle = "[data-curve-node] .subitem-label", segmentTitle = "[data-curve-segment] .subitem-label";
         assert.equal(await text(nodeTitle), "节点 1");
         assert.equal(await text(segmentTitle), "线段 1");
-        await click("[data-curve-node] [aria-label=下一个节点]"); await paint();
+        await click("[data-curve-node] [aria-label=下一个节点]");
+        await paint();
         assert.equal((await frame()).vertex?.index, 1);
         assert.equal(await text(nodeTitle), "节点 2");
         assert.equal(await text(segmentTitle), "线段 1");
-        await click("[data-curve-segment] [aria-label=下一个线段]"); await paint();
+        await click("[data-curve-segment] [aria-label=下一个线段]");
+        await paint();
         assert.equal((await frame()).vertex?.role, "segment");
         assert.equal(await text(nodeTitle), "节点 2");
         assert.equal(await text(segmentTitle), "线段 2");
@@ -82,14 +86,19 @@ export function checkGeometryObjects(url: string) {
         await useCurve(listedId);
         assert.equal(outline(await authored(), "T").curve, listedId);
         assert(!Object.hasOwn((await authored()).geometry, original.curve));
-        await click("#properties [aria-label=删除地件]"); await saved(); await paint();
+        await click("#properties [aria-label=删除地件]");
+        await saved();
+        await paint();
         assert(Object.hasOwn((await authored()).geometry, listedId));
         await click("[data-tab=inputs]");
         assert(await visible(list(listedId)));
 
         async function rectangle(from: Point, to: Point) {
             await tool("地件", "rect");
-            await tap(from, 2); await tap(to, 2); await saved(); await paint();
+            await tap(from, 2);
+            await tap(to, 2);
+            await saved();
+            await paint();
             return (await frame()).selection!.id;
         }
         const a = await rectangle([-24, -26], [-10, -12]), shapeId = outline(await authored(), a).curve;
@@ -107,7 +116,8 @@ export function checkGeometryObjects(url: string) {
         assert.match(await text(".drawing-status strong"), /^选取或重画“.+”的轮廓 1$/);
         assert.equal(await text(".drawing-status > span"), "单击曲线换用它，单击空白处开始画，按住 Ctrl 单击在曲线上开始画，Esc 取消");
         await tap(pickPoint);
-        await saved(); await paint();
+        await saved();
+        await paint();
         const picked = await authored();
         assert.equal(outline(picked, b).curve, shapeId);
         await undo();
@@ -139,7 +149,8 @@ export function checkGeometryObjects(url: string) {
         assert.match(await text("#remove-dialog"), /以下位置仍在使用它，请先修改。/);
         await click("#remove-dialog button[value=cancel]");
         await click(await independentCheckbox());
-        await saved(); await paint();
+        await saved();
+        await paint();
         await click("[data-tab=inputs]");
         assert(await visible(list(shapeId)));
         await click(list(shapeId));
@@ -150,7 +161,8 @@ export function checkGeometryObjects(url: string) {
         for (const id of [a, b]) {
             await selectOutline(id);
             await click("#properties [aria-label=删除地件]");
-            await saved(); await paint();
+            await saved();
+            await paint();
         }
         assert((await authored()).geometry[shapeId].independent);
         await click("[data-tab=inputs]");
@@ -163,24 +175,28 @@ export function checkGeometryObjects(url: string) {
             const { left, top, width, height } = document.querySelector(sel)!.getBoundingClientRect();
             return [left + width / 2, top + height / 2] as Point;
         }, list(listedId));
-        await page.pointer("mouseMoved", listBox, 0, "none"); await paint();
+        await page.pointer("mouseMoved", listBox, 0, "none");
+        await paint();
         assert.deepEqual(await fills(), []);
         await click("[data-tab=layers]");
         const checkbox = "[data-layer=geometry]";
         assert.equal(await evaluate(s => (document.querySelector(s) as HTMLInputElement).checked, checkbox), false);
-        await click(checkbox); await paint();
+        await click(checkbox);
+        await paint();
         assert.deepEqual(await fills(), []);
         assert(await evaluate(() => JSON.parse(localStorage.getItem("groundwork/map-display-v1")!).layers.geometry));
         await tap(face, 1);
         assert.deepEqual((await frame()).selection, { kind: "geometry", id: listedId });
         assert(await visible(list(listedId)));
         assert.deepEqual(await fills(), [.1]);
-        await page.pointer("mouseMoved", page.pixels(await frame(), face), 0, "none"); await paint();
+        await page.pointer("mouseMoved", page.pixels(await frame(), face), 0, "none");
+        await paint();
         assert.deepEqual(await fills(), [.1]);
         const geometryCurve = literalCurve(await authored(), listedId);
         await tap(geometryCurve.nodes[0].p);
         assert.equal((await frame()).vertex?.role, "vertex");
-        await page.pointer("mouseMoved", page.pixels(await frame(), [0, -30]), 0, "none"); await paint();
+        await page.pointer("mouseMoved", page.pixels(await frame(), [0, -30]), 0, "none");
+        await paint();
         assert.deepEqual(await fills(), [.1]);
         await drag(face, 2);
         const movedCurve = literalCurve(await authored(), listedId);
@@ -188,7 +204,8 @@ export function checkGeometryObjects(url: string) {
         page.translated(geometryCurve.nodes.map(n => n.p), movedCurve.nodes.map(n => n.p), dx);
 
         await click("[data-tab=marks]");
-        await click("[data-mark=A]"); await paint();
+        await click("[data-mark=A]");
+        await paint();
         assert.match(await text("#properties .geometry-box[aria-label=位置]"), /^点 \d+$/);
         await click("#properties .geometry-box[aria-label=位置]");
         assert(await visible(geometry));
@@ -197,7 +214,8 @@ export function checkGeometryObjects(url: string) {
         await key("Delete");
         assert.match(await text("#remove-dialog"), /测点 A/);
         await click("#remove-dialog button[value=cancel]");
-        await click("[data-property-tab=general]"); await paint();
+        await click("[data-property-tab=general]");
+        await paint();
         const clip = await evaluate(({ position, light, dark }) => {
             const map = window.curveMapProbe.editor!.map, [x, y] = map.screen(position);
             const bounds = map.canvas.getBoundingClientRect(), { dpr } = map;
@@ -212,7 +230,9 @@ export function checkGeometryObjects(url: string) {
         await click("[data-tab=inputs]");
         await click("[data-add=geometry]");
         await click(".creation-menu [data-option=geometryPoint]");
-        await tap([12, 12], 2); await saved(); await paint();
+        await tap([12, 12], 2);
+        await saved();
+        await paint();
         const pointId = (await frame()).selection!.id;
         await wait(() => !!document.querySelector("#properties [aria-label=点名称]"));
         assert(await visible(list(pointId)));
@@ -222,13 +242,17 @@ export function checkGeometryObjects(url: string) {
         const moved = (await authored()).geometry[pointId];
         assert("point" in moved && moved.point[0] > point.point[0]);
         await click("#properties [aria-label=复制点]");
-        await saved(); await paint();
+        await saved();
+        await paint();
         const copyId = (await frame()).selection!.id;
         assert.notEqual(copyId, pointId);
-        await click("#properties [aria-label=删除点]"); await saved();
+        await click("#properties [aria-label=删除点]");
+        await saved();
         assert(!Object.hasOwn((await authored()).geometry, copyId));
         await click(list(pointId));
-        await click(await independentCheckbox()); await saved(); await paint();
+        await click(await independentCheckbox());
+        await saved();
+        await paint();
         assert(!Object.hasOwn((await authored()).geometry, pointId));
         await undo();
         assert((await authored()).geometry[pointId].independent);

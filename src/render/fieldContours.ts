@@ -226,7 +226,10 @@ export function contourLabels(lines: readonly ContourLine[], width: number, heig
             const [x, y] = candidate, [l, t, r, btm] = bounds ??= measure(value);
             const candidateBox: Box = [x + l, y + t, x + r, y + btm];
             if (!textFits(candidateBox, occupied, textGap)) continue;
-            point = candidate; box = candidateBox; bestSpacing = spacing; bestDistance = gap;
+            point = candidate;
+            box = candidateBox;
+            bestSpacing = spacing;
+            bestDistance = gap;
         }
         if (length < labelLength || !point || !box) continue;
         accepted.push({ value, id, point, box });
@@ -255,7 +258,8 @@ export function fieldContours(grid: Grid, samples: FieldSamples, precision: numb
     traceContours(grid, samples, base, scale, (rank, value, from, to, _label, { edges, level, tier, spacing }) => {
         if (from[0] !== to[0] || from[1] !== to[1]) {
             const path = paths[rank] ??= new Path2D();
-            path.moveTo(...from); path.lineTo(...to);
+            path.moveTo(...from);
+            path.lineTo(...to);
         }
         let line = levels.get(level);
         if (!line) levels.set(level, line = { value, tier, links: [] });

@@ -542,17 +542,20 @@ test("Drawing or canceling a parameter keeps its owner and activates only the co
     Object.assign(editor, { map: Object.assign(Object.create(ProjectMap.prototype), { width: 800, height: 450, center: [0, 0], scale: 4 }) });
     t.mock.method(editor, "reconcileProject", () => {});
     t.mock.method(editor.files, "remember", () => {});
-    await editor.replace(design); editor.history = new History(design);
+    await editor.replace(design);
+    editor.history = new History(design);
     const selected = { kind: "geoNode", id: n.id } as const;
     editor.select(selected);
     for (const cancel of [true, false]) {
-        editor.setTool("ridge", n.id); assert.deepEqual(editor.selection, selected);
+        editor.setTool("ridge", n.id);
+        assert.deepEqual(editor.selection, selected);
         for (const p of [[2, 4], [6, 5], [7, 8]] as [number, number][]) {
             for (const phase of ["down", "up"] as const) draftPointer(editor, phase, p, { ctrlKey: true } as PointerEvent);
             assert.deepEqual(editor.selection, selected);
         }
         if (cancel) editor.setTool("select"); else await editor.completeDrawing();
-        assert.equal(editor.tool, "select"); assert.deepEqual(editor.selection, selected);
+        assert.equal(editor.tool, "select");
+        assert.deepEqual(editor.selection, selected);
         assert.equal(editor.history.index, cancel ? 0 : 1);
     }
     const owner = editor.project.resolved.geoNodes[1], target = holderTarget(owner, editor.selectedHolder!);
@@ -563,7 +566,8 @@ test("Drawing or canceling a parameter keeps its owner and activates only the co
     assert(handles.every(c => c.path === -1));
     editor.setTool("peak", n.id);
     draftPointer(editor, "down", [4, 4], { ctrlKey: true } as PointerEvent);
-    assert.deepEqual(editor.selection, selected); assert.equal(editor.history.index, 1);
+    assert.deepEqual(editor.selection, selected);
+    assert.equal(editor.history.index, 1);
     draftPointer(editor, "up", [4, 4], { ctrlKey: true } as PointerEvent);
     await editor.finishWork();
     assert.equal(editor.geoDraft, undefined);
@@ -1261,7 +1265,8 @@ test("Mark follow changes preserve the displayed anchor and screen coordinates i
     const id = editor.selection!.id, anchor = editor.project.design.marks[0].screen;
     assert.deepEqual(map.markScreen(editor.project.resolved.marks[0]), anchor);
     map.zoomAt(2);
-    map.center = [16, 18]; map.width = 1900;
+    map.center = [16, 18];
+    map.width = 1900;
     assert.deepEqual(map.markScreen(editor.project.resolved.marks[0]), anchor);
     await editor.setMarkFollow(id, "map");
     const mark = editor.project.resolved.marks[0];

@@ -4,7 +4,8 @@ import { withLayeredMap } from "./layeredMapFixture.ts";
 export async function checkNumericEditing(url: string) {
     await withLayeredMap(url, "numeric-editing", async ({ at, authored, cdp, click, d, evaluate, key, mouse, paint, panel, point, saved, tap, text, wait }) => {
         console.log("numeric caret, expanded commits and rejected step values");
-        await panel("inputs"); await paint();
+        await panel("inputs");
+        await paint();
         const chip = "[data-input=seed] .numeric-face [data-ref=\"input:A\"]";
         const caretAt = (after: boolean) => evaluate(after => {
             const el = document.querySelector(".numeric-edit")!, selection = document.getSelection()!;
@@ -26,7 +27,8 @@ export async function checkNumericEditing(url: string) {
         await clickCaret(chip, .75);
         await wait(() => !!document.querySelector(".numeric-edit .ref-chip"));
         assert(await caretAt(true));
-        await key("ArrowLeft"); assert(await caretAt(false));
+        await key("ArrowLeft");
+        assert(await caretAt(false));
         await key("ArrowRight", 8);
         await wait(() => !!document.querySelector(".numeric-edit .ref-chip[data-selected]"));
         await key("Backspace");

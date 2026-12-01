@@ -570,7 +570,9 @@ async function checkFileWorkflows(baseUrl: string, fixture: string) {
         sparse.sections = [fixtureSection(sparse, { id: "A", label: "A", points: [[6, 12], [24, 12]] })];
         await navigate();
         await seed("sparse.json", JSON.stringify(sparse));
-        await set({ openName: "sparse.json" }); await fileAction("open"); await filename("sparse.json");
+        await set({ openName: "sparse.json" });
+        await fileAction("open");
+        await filename("sparse.json");
         await click("[data-tab=terrain]");
         assert.match(await evaluate(() => document.querySelector("[data-geo-node=\"T\"]")!.textContent!), /升降\s*\+\s*1\b/);
         await click("[data-geo-node=\"T\"]");

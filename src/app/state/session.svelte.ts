@@ -895,7 +895,8 @@ export class Editor {
         try {
             const project = await this.generate(design, reset);
             if (reset) {
-                this.displayField = heightId; this.viewport = null;
+                this.displayField = heightId;
+                this.viewport = null;
                 this.pointerPosition = undefined;
                 if (this.properties) this.properties.scrollTop = 0;
                 if (this.panel) this.panel.scrollTop = 0;
@@ -1097,12 +1098,15 @@ export class Editor {
     }
     showThrough(id: string | null) {
         if (this.tool !== "select") this.cancelDrawing();
-        this.viewport = id; this.issueStart = undefined; this.reconcileProject();
+        this.viewport = id;
+        this.issueStart = undefined;
+        this.reconcileProject();
     }
     locateGeo(id: string) {
         const b = this.project.terrain.regions.get(id)?.shape.box;
         if (b?.every(Number.isFinite)) {
-            this.map.focusBounds(b); this.hover([id]);
+            this.map.focusBounds(b);
+            this.hover([id]);
         }
     }
     duplicate(id: string) {
@@ -1120,7 +1124,8 @@ export class Editor {
         void work.then(tick).then(() => {
             if (this.busy || this.selection !== selection) return;
             const label = this.properties?.previousElementSibling?.querySelector("input");
-            label?.focus({ preventScroll: true }); label?.select();
+            label?.focus({ preventScroll: true });
+            label?.select();
         });
     }
     openMenu(h: Selection, event: MouseEvent) {

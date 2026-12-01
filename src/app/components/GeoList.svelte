@@ -158,13 +158,17 @@
     function start(e: DragEvent, id: string | null) {
         editor.hoverSelection();
         editor.hover([]);
-        dragged = id; e.dataTransfer!.setData(mime, JSON.stringify(id)); e.dataTransfer!.effectAllowed = "move";
+        dragged = id;
+        e.dataTransfer!.setData(mime, JSON.stringify(id));
+        e.dataTransfer!.effectAllowed = "move";
     }
     function clearMark() {
-        mark = ""; insertion = undefined;
+        mark = "";
+        insertion = undefined;
     }
     function clear() {
-        clearMark(); dragged = undefined;
+        clearMark();
+        dragged = undefined;
     }
     onMount(() => {
         const panel = editor.panel;
@@ -172,12 +176,14 @@
             if (dragged === undefined || !e.dataTransfer?.types.includes(mime)) return;
             const bounds = panel.getBoundingClientRect();
             if (e.clientX < bounds.left || e.clientX >= bounds.right || e.clientY < bounds.top || e.clientY >= bounds.bottom) {
-                clearMark(); return;
+                clearMark();
+                return;
             }
             e.preventDefault();
             const elements = [...panel.querySelectorAll<HTMLElement>("[data-stack-row]")];
             const before = elements.find(el => {
-                const b = el.getBoundingClientRect(); return e.clientY < b.top + b.height / 2;
+                const b = el.getBoundingClientRect();
+                return e.clientY < b.top + b.height / 2;
             });
             const key = (before ?? elements.at(-1))?.dataset.stackRow;
             if (!key) return;
@@ -193,7 +199,8 @@
                 const index = next.filter(k => k !== "viewport").reverse().indexOf(item);
                 try {
                     if (dragged !== null) reorderGeo({ ...d }, dragged, index);
-                    insertion = { index, viewport, at }; mark = line;
+                    insertion = { index, viewport, at };
+                    mark = line;
                 }
                 catch {
                     clearMark();
@@ -204,7 +211,8 @@
         function drop(e: DragEvent) {
             const target = insertion, id = dragged;
             if (!target || id === undefined) return;
-            e.preventDefault(); clear();
+            e.preventDefault();
+            clear();
             if (id === null) editor.showThrough(target.viewport);
             else editor.edit(d => {
                 reorderGeo(d, id, target.index);
@@ -215,9 +223,13 @@
         function leave(e: DragEvent) {
             if (!(e.relatedTarget instanceof Node) || !panel.contains(e.relatedTarget)) clearMark();
         }
-        panel.addEventListener("dragover", over); panel.addEventListener("drop", drop); panel.addEventListener("dragleave", leave);
+        panel.addEventListener("dragover", over);
+        panel.addEventListener("drop", drop);
+        panel.addEventListener("dragleave", leave);
         return () => {
-            panel.removeEventListener("dragover", over); panel.removeEventListener("drop", drop); panel.removeEventListener("dragleave", leave);
+            panel.removeEventListener("dragover", over);
+            panel.removeEventListener("drop", drop);
+            panel.removeEventListener("dragleave", leave);
         };
     });
     onDestroy(() => {

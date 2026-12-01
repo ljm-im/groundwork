@@ -154,7 +154,8 @@ export async function checkRound31Fix(url: string) {
         assert.deepEqual(await evaluate(() => [...document.querySelectorAll(".context-menu .group-name")].map(n => n.textContent)),
             ["闭合曲线", "轮廓 1", "区域", "地件"]);
         await key("Escape");
-        await click("[data-geo-node=A]"); await tapLayer(inside, "holder", "A");
+        await click("[data-geo-node=A]");
+        await tapLayer(inside, "holder", "A");
         await dragOutline(2, inside, -2);
         const before = await disk();
         await key("Delete");
@@ -164,7 +165,8 @@ export async function checkRound31Fix(url: string) {
             const owner = window.curveMapProbe.editor!.project.design.geoNodes.find(n => n.id === "A")!;
             return owner.construction.type === "outline" && owner.construction.outlines.length === 2;
         });
-        await saved(); await paint();
+        await saved();
+        await paint();
         assert.equal(geometryPath(page.owner(await authored(), "A"), 2), undefined);
         await undo();
         assert.equal(await disk(), before);
@@ -179,7 +181,9 @@ export async function checkRound31Fix(url: string) {
         const hoveredBoundary = () => evaluate(({ accent, width, alpha }) => window.curveMapProbe.pathStrokes.some(s =>
             Math.abs(s.width - width) < .001 && s.color === accent && s.alpha === alpha && !s.dash.length),
         { accent, width: overlay.selectedWidth, alpha: overlay.segmentHoverOpacity });
-        await click("[data-tab=layers]"); await click("input[data-layer=geoNodes]"); await click("[data-tab=terrain]");
+        await click("[data-tab=layers]");
+        await click("input[data-layer=geoNodes]");
+        await click("[data-tab=terrain]");
         for (const id of ["M", "D"]) {
             await moveTo("[data-geo-node=" + id + "]");
             assert.equal((await frame()).hovered?.id, id);
@@ -200,7 +204,9 @@ export async function checkRound31Fix(url: string) {
         assert.equal((await frame()).hoverPart?.role, "outline");
         assert.deepEqual(await hoverStrokes(), []);
         await leave();
-        await click("[data-tab=layers]"); await click("input[data-layer=geoNodes]"); await click("[data-tab=terrain]");
+        await click("[data-tab=layers]");
+        await click("input[data-layer=geoNodes]");
+        await click("[data-tab=terrain]");
 
         const outlineNode = geometryPath(owner, 2)!.nodes[0].p;
         await click("[data-geo-node=A]");
@@ -287,7 +293,9 @@ export async function checkRound31Fix(url: string) {
 
         const [start, end] = resolveDesign(original).sections[0].points;
         await assertHandle(start, "normal");
-        await click("[data-tab=marks]"); await click("[data-section=Q]"); await paint();
+        await click("[data-tab=marks]");
+        await click("[data-section=Q]");
+        await paint();
         await moveMap(start);
         assert.equal((await frame()).hovered?.index, 0);
         await assertHandle(start, "hovered");

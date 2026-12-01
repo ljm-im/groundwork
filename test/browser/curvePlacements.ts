@@ -87,10 +87,13 @@ export function checkCurvePlacements(url: string) {
         assert.deepEqual(await groups(outlineHolderMenu), ["轮廓"]);
         assert.equal(await text(option(outlineKey, outlineHolderMenu)), "山脉.轮廓 1");
         assert(!await evaluate(s => document.querySelector(s), option("geo:A.construction.outlines.0", outlineHolderMenu)));
-        await click(option(outlineKey, outlineHolderMenu)); await saved(); await paint();
+        await click(option(outlineKey, outlineHolderMenu));
+        await saved();
+        await paint();
         assert.equal(await text(".subitem-source"), "山脉.轮廓 1");
         assert.equal(await text(".geometry-box"), d.geometry[shape.slice(6)].label);
-        await click(".subitem-source"); await paint();
+        await click(".subitem-source");
+        await paint();
         assert.equal((await frame()).selection?.id, "M");
         assert.equal(await evaluate(() => document.querySelector("#properties .geometry-box")?.getAttribute("aria-pressed")), "false");
         assert.equal(await text("[data-outline].selected .subitem-toggle"), "轮廓 1");
@@ -123,7 +126,9 @@ export function checkCurvePlacements(url: string) {
         });
 
         await openOutlineMenu("B");
-        await click(option(shape)); await saved(); await paint();
+        await click(option(shape));
+        await saved();
+        await paint();
         assert.match(await text(".geometry-box"), /^曲线 \d+$/);
         const [original, placed] = await positions(["M", "B"]);
         assert.deepEqual(placed, literalCurve(await authored(), shape.slice(6)).nodes.map(n => n.p));
@@ -158,7 +163,8 @@ export function checkCurvePlacements(url: string) {
         await undo();
         assert.deepEqual(page.owner(await authored(), "M"), moved);
 
-        await select("R"); await click("[data-property-tab=function]");
+        await select("R");
+        await click("[data-property-tab=function]");
         if (!await evaluate(s => !!document.querySelector(s), ridgeToggle))
             await click(".part:has([aria-label=添加山脊]) .subitem-toggle");
         await click(ridgeToggle);
@@ -169,20 +175,26 @@ export function checkCurvePlacements(url: string) {
         await key("Escape");
         await click("#properties [aria-label=引用山脊]");
         assert.equal(await text(option("geo:M.ridges.0", ridgeHolderMenu)), "山脉.山脊 1");
-        await click(option("geo:M.ridges.0", ridgeHolderMenu)); await saved(); await paint();
+        await click(option("geo:M.ridges.0", ridgeHolderMenu));
+        await saved();
+        await paint();
         assert.equal(await text(".subitem-source"), "山脉.山脊 1");
         await page.tapLayer(geometryPath(page.owner(await authored(), "R"), -1)!.nodes[0].p, "vertex", "R");
         await click("#properties [data-parameter$='.ridges.0.slope.ridge-0'] .numeric-face");
         await evaluate(() => document.getSelection()!.selectAllChildren(document.querySelector(".numeric-edit")!));
         await page.cdp("Input.insertText", { text: "1.5" });
-        await key("Enter"); await saved(); await paint();
+        await key("Enter");
+        await saved();
+        await paint();
         const final = await authored(), fn = page.owner(final, "M").function;
         assert(fn.type === "mountain" && fn.ridges[0].curve.nodes[0].slope === 1.5);
         const alias = final.geoNodes.find(n => n.id === "R")!.function;
         assert(alias.type === "mountain");
         assert.deepEqual(alias.ridges[0], { ref: "{geo:M.ridges.0}" });
 
-        await click("[data-tab=inputs]"); await click("[data-select-geometry=S]"); await paint();
+        await click("[data-tab=inputs]");
+        await click("[data-select-geometry=S]");
+        await paint();
         const originalShared = literalCurve(final, "S"), savedText = await disk(), mapScale = (await frame()).scale;
         await drag(mixPoint(originalShared.nodes[0].p, originalShared.nodes[1].p, .5), 0, async () => {
             assert(await evaluate(() => !!window.curveMapProbe.editor!.dragPreview?.geometry));

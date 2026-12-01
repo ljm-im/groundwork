@@ -31,7 +31,8 @@ export function tracePaths(segments: readonly Segment[], step: number) {
     }
     const edges = segments.map(({ a, b }, index) => {
         const start = vertex(a), end = vertex(b);
-        start.edges.push(index); end.edges.push(index);
+        start.edges.push(index);
+        end.edges.push(index);
         return [start, end] as const;
     });
     const used = new Uint8Array(edges.length), paths: { points: Point[]; closed: boolean }[] = [];

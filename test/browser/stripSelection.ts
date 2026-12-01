@@ -51,7 +51,10 @@ export async function checkStripSelection(url: string) {
         await tap(await at([-27, 7]));
         assert.equal(await text(status + " span"), "沿“台地 A”，回车确认");
         assert.deepEqual((await hintActions()).slice(0, -2), ["单击另一个地件改沿公共边", "单击起止节点只取一段", "取消", "取整圈", "选被遮住的地件"]);
-        await key("Enter"); await saved(); await assertStrip(["A"]); await undo();
+        await key("Enter");
+        await saved();
+        await assertStrip(["A"]);
+        await undo();
         await stripTool();
         await tap(await at([-27, 7]));
         await tap(await at([0, 6]));
@@ -61,12 +64,18 @@ export async function checkStripSelection(url: string) {
         assert(await selectedPixels([-36, 1]));
         assert(await selectedPixels([32, 1]));
         await screenshot("strip-two-sources");
-        await key("Enter"); await saved(); await assertStrip(["B", "A"], true); await undo();
+        await key("Enter");
+        await saved();
+        await assertStrip(["B", "A"], true);
+        await undo();
         await stripTool();
         await tap(await at([0, 6]));
         await tap(await at([0, 6]), 1);
         assert.equal(await text(status + " span"), "沿“台地 B”、“台地 A”，回车确认");
-        await key("Enter"); await saved(); await assertStrip(["B", "A"], true); await undo();
+        await key("Enter");
+        await saved();
+        await assertStrip(["B", "A"], true);
+        await undo();
         await stripTool();
         await tap(await at([-27, 7]));
         await tap(await at([0, 6]), 1);
@@ -88,17 +97,21 @@ async function checkStripOverlay(url: string) {
     await withCurveMap(url, "strip-vector", async ({ click, disk, evaluate, frame, paint, pixels, pointer, screenshot, tap, tool, wait }) => {
         const fieldTab = "[data-property-tab=function]", regionTab = "[data-property-tab=region]";
         const before = await disk();
-        await click("[data-geo-node=B]"); await click(regionTab);
+        await click("[data-geo-node=B]");
+        await click(regionTab);
         await click("button[aria-label=边]");
         assert.match(await evaluate(() => document.querySelector(".drawing-status strong")?.textContent ?? ""), /重选/);
-        await click(fieldTab); await paint();
+        await click(fieldTab);
+        await paint();
         assert(await evaluate(() => !document.querySelector(".drawing-status")));
         assert.equal(await disk(), before);
 
         await tool("地件", "pen");
-        await tap([-14, 5]); await tap([-9, 10]);
+        await tap([-14, 5]);
+        await tap([-9, 10]);
         assert.equal(await evaluate(() => window.curveMapProbe.editor!.geoDraft?.nodes.length), 2);
-        await click(regionTab); await paint();
+        await click(regionTab);
+        await paint();
         assert(await evaluate(() => !document.querySelector(".drawing-status")));
         assert.equal(await disk(), before);
 
@@ -119,7 +132,8 @@ async function checkStripOverlay(url: string) {
         await pointer("mouseMoved", pixels(view, [20, 15]), 0, "none");
         await paint();
         const base = await pixelsAt();
-        await click("[data-geo-node=B]"); await paint();
+        await click("[data-geo-node=B]");
+        await paint();
         const boundary = () => evaluate(color => window.curveMapProbe.pathStrokes.find(s => s.color === color && s.hits?.every(Boolean)), mapColors.light.accent);
         assert.equal((await boundary())?.alpha, 1);
         assert.deepEqual(await pixelsAt(), base, "Selection leaves the interior and source edge pixel unchanged");

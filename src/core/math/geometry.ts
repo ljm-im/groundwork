@@ -31,7 +31,8 @@ export function canvasFrame(grid: Grid): GridFrame {
 
 export const clamp = (x: number, lo = 0, hi = 1) => Math.max(lo, Math.min(hi, x));
 export const smooth = (x: number) => {
-    const t = clamp(x); return t * t * (3 - 2 * t);
+    const t = clamp(x);
+    return t * t * (3 - 2 * t);
 };
 export const distance = (a: Point, b: Point) => Math.hypot(b[0] - a[0], b[1] - a[1]);
 export const mixPoint = (a: Point, b: Point, t: number): Point => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
@@ -125,13 +126,17 @@ export function normalProjection(points: Point[], closed = false, corners?: Read
             squared = (firstPoint[0] - x) ** 2 + (firstPoint[1] - y) ** 2;
             const lastSquared = (lastPoint[0] - x) ** 2 + (lastPoint[1] - y) ** 2;
             if (lastSquared < squared) {
-                squared = lastSquared; segment = end - 1; t = 1;
+                squared = lastSquared;
+                segment = end - 1;
+                t = 1;
             }
         }
         for (const corner of vertices) {
             const d = (corner.x - x) ** 2 + (corner.y - y) ** 2;
             if (d < squared) {
-                squared = d; segment = corner.segment; t = 1;
+                squared = d;
+                segment = corner.segment;
+                t = 1;
             }
         }
         for (let i = 0; i < end; i++) {
@@ -159,7 +164,9 @@ export function normalProjection(points: Point[], closed = false, corners?: Read
                 if (!(root >= -epsilon && root <= 1 + epsilon)) continue;
                 const u = clamp(root), ox = ax + u * dx - x, oy = ay + u * dy - y, d = ox * ox + oy * oy;
                 if (d < squared) {
-                    squared = d; segment = i; t = u;
+                    squared = d;
+                    segment = i;
+                    t = u;
                 }
             }
         }
@@ -251,7 +258,8 @@ export function sampleDefined(grid: Grid, field: ArrayLike<number>, mask: Uint8A
         for (let col = i; col <= Math.min(i + 1, grid.width - 1); col++) {
             const k = row * grid.width + col, w = (1 - Math.abs(fx - col)) * (1 - Math.abs(fy - row));
             if (w > 0 && mask[k] && (!side || side(grid.x(col), grid.y(row)))) {
-                sum += w * field[k]; weight += w;
+                sum += w * field[k];
+                weight += w;
             }
         }
     }

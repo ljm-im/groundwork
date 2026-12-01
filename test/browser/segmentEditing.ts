@@ -81,10 +81,13 @@ export async function checkSegmentEditing(url: string) {
         assert.equal((await frame()).selection?.id, "A");
         assert.equal((await frame()).vertex, undefined);
         assert.equal(await segmentTitle(), "");
-        await pointer("mouseMoved", pixels(await frame(), inside), 0, "none"); await paint();
+        await pointer("mouseMoved", pixels(await frame(), inside), 0, "none");
+        await paint();
         assert.deepEqual(await highlights(), []);
-        await pointer("mouseMoved", pixels(await frame(), [0, 0]), 0, "none"); await paint();
-        await pointer("mouseMoved", pixels(await frame(), edge), 0, "none"); await paint();
+        await pointer("mouseMoved", pixels(await frame(), [0, 0]), 0, "none");
+        await paint();
+        await pointer("mouseMoved", pixels(await frame(), edge), 0, "none");
+        await paint();
         const hoveredOutline = await highlights(), [hover] = hoveredOutline;
         assert.equal(hoveredOutline.length, 1);
         assert(Math.abs(hover.alpha - .3) < 1e-6);
@@ -106,9 +109,11 @@ export async function checkSegmentEditing(url: string) {
         await cdp("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: "light" }] });
         await wait(() => document.documentElement.dataset.theme === "light");
 
-        await click("[aria-label=上一个线段]"); await paint();
+        await click("[aria-label=上一个线段]");
+        await paint();
         assert.equal(await segmentTitle(), "线段 4");
-        await click("[aria-label=下一个线段]"); await paint();
+        await click("[aria-label=下一个线段]");
+        await paint();
         assert.equal(await segmentTitle(), "线段 1");
         await tapLayer(outline.nodes[0].p, "vertex", "A");
         assert.deepEqual(await nodeTitles(), ["节点 1"]);
@@ -127,8 +132,10 @@ export async function checkSegmentEditing(url: string) {
         await undo();
 
         await tap(firstRidge);
-        await pointer("mouseMoved", pixels(await frame(), [0, 0]), 0, "none"); await paint();
-        await pointer("mouseMoved", pixels(await frame(), firstRidge), 0, "none"); await paint();
+        await pointer("mouseMoved", pixels(await frame(), [0, 0]), 0, "none");
+        await paint();
+        await pointer("mouseMoved", pixels(await frame(), firstRidge), 0, "none");
+        await paint();
         const hoveredRidge = await highlights(), [ridgeHover] = hoveredRidge;
         assert.equal(hoveredRidge.length, 1);
         assert(Math.abs(ridgeHover.alpha - .3) < 1e-6);
@@ -202,7 +209,8 @@ export async function checkSegmentEditing(url: string) {
         });
         await key("ArrowRight");
         assert.deepEqual(await active(), [nearest, 1]);
-        await key("End"); await key("ArrowDown");
+        await key("End");
+        await key("ArrowDown");
         assert.deepEqual(await active(), ["delete-outline", 1]);
         await key("ArrowLeft");
         assert.deepEqual(await active(), ["line", 0]);
@@ -256,7 +264,10 @@ export async function checkSegmentEditing(url: string) {
         await click(peak + " .numeric-face[aria-label=高度]");
         await wait(() => document.activeElement?.matches(".numeric-edit[aria-label=高度]"));
         await evaluate(() => document.getSelection()!.selectAllChildren(document.activeElement!));
-        await cdp("Input.insertText", { text: "30" }); await key("Enter"); await saved(); await paint();
+        await cdp("Input.insertText", { text: "30" });
+        await key("Enter");
+        await saved();
+        await paint();
         const changedMountain = page.owner(await authored(), "M").function;
         assert(changedMountain.type === "mountain");
         assert.deepEqual([changedMountain.peaks[0].at, changedMountain.peaks[0].height], [[11, 37], 30]);
@@ -308,17 +319,21 @@ export async function checkSegmentEditing(url: string) {
             return top.bottom < bottom.top && top.left === bottom.left && divider.height === 1 && menu.scrollHeight > menu.clientHeight &&
                 box.top >= 16 && box.bottom <= innerHeight - 16 && box.left >= 16 && box.right <= innerWidth - 16;
         }));
-        await key("ArrowRight"); assert.equal((await active())[1], 1);
+        await key("ArrowRight");
+        assert.equal((await active())[1], 1);
         await key("End");
         assert(await evaluate(() => document.querySelector(".context-menu")!.scrollTop > 0));
         await key("Escape");
         await cdp("Emulation.setDeviceMetricsOverride", { width: 1440, height: 960, deviceScaleFactor: 1, mobile: false });
         await wait(() => innerWidth === 1440 && window.curveMapProbe.editor!.map.width > 1000);
-        await click("#fit"); await paint();
+        await click("#fit");
+        await paint();
 
         console.log("Segment deletion through the menu, inspector and keyboard");
         await tap(edge, 0, "right");
-        await click(removeItem); await saved(); await paint();
+        await click(removeItem);
+        await saved();
+        await paint();
         let merged = boundary(await authored(), "A");
         assert.deepEqual(merged.nodes[0].p, edge);
         assert.equal(merged.nodes[0].id, outline.nodes[0].id);
@@ -326,14 +341,19 @@ export async function checkSegmentEditing(url: string) {
         assert.deepEqual(await nodeTitles(), ["节点 1"]);
         await undo();
         assert.equal(await segmentTitle(), "线段 1");
-        await click("#redo"); await saved(); await paint();
+        await click("#redo");
+        await saved();
+        await paint();
         assert.deepEqual(await nodeTitles(), ["节点 1"]);
         await undo();
-        await click(deleteButton); await saved();
+        await click(deleteButton);
+        await saved();
         merged = boundary(await authored(), "A");
         assert.equal(merged.nodes.length, 3);
         await undo();
-        await tap(edge); await key("Delete"); await saved();
+        await tap(edge);
+        await key("Delete");
+        await saved();
         assert.equal(boundary(await authored(), "A").nodes.length, 3);
         await undo();
 
@@ -346,18 +366,23 @@ export async function checkSegmentEditing(url: string) {
         await tap(middleRidge);
         assert.equal(await text(deleteButton), "");
         const unchanged = await disk();
-        await key("Delete"); await paint();
+        await key("Delete");
+        await paint();
         assert.equal(await disk(), unchanged);
         assert.equal(await segmentTitle(), "线段 2");
 
         await tap(firstRidge, 0, "right");
-        await click(removeItem); await saved(); await paint();
+        await click(removeItem);
+        await saved();
+        await paint();
         assert.deepEqual((await curve()).nodes.map(n => n.id), line.nodes.slice(1).map(n => n.id));
         assert.deepEqual(await nodeTitles(), ["节点 1"]);
         await undo();
         await tapLayer(segmentPoint(line, 3), "segment", "M");
         assert(await evaluate(() => document.querySelector<HTMLButtonElement>("[aria-label=下一个线段]")?.disabled));
-        await click(deleteButton); await saved(); await paint();
+        await click(deleteButton);
+        await saved();
+        await paint();
         assert.deepEqual((await curve()).nodes.map(n => n.id), line.nodes.slice(0, -1).map(n => n.id));
         assert.deepEqual(await nodeTitles(), ["节点 4"]);
         await undo();
@@ -375,7 +400,8 @@ export async function checkSegmentEditing(url: string) {
                 await tapLayer(middleRidge, "segment", "M");
                 await tap(middleRidge, 0, "left", 2);
             }
-            await saved(); await paint();
+            await saved();
+            await paint();
             const inserted = await curve();
             assert.equal(inserted.nodes.length, line.nodes.length + 1);
             assert.deepEqual(inserted.nodes.slice(1, 4).map(n => n.mode), ["auto", "auto", "auto"]);
@@ -414,7 +440,9 @@ export async function checkSegmentEditing(url: string) {
             await key("Enter");
         };
         const initialStroke = (await selectedStroke(true)).points;
-        await enterAngle("120"); await saved(); await paint();
+        await enterAngle("120");
+        await saved();
+        await paint();
         let current = await readShore();
         assert(Math.abs(degreesFromBulge(current.nodes[0].bulge!) - 120) < 1e-10);
         assert.equal(await readAngle(), 120);
@@ -427,7 +455,9 @@ export async function checkSegmentEditing(url: string) {
         assert.deepEqual(await readShore(), current);
         await key("Escape");
 
-        await key("Escape"); await key("Escape"); await paint();
+        await key("Escape");
+        await key("Escape");
+        await paint();
         const holderPath = (await frame()).selectionPath;
         assert.equal(holderPath?.at(-1)?.kind, "holder");
         const [ax, ay] = pixels(await frame(), segmentPoint(current, 0));
@@ -438,7 +468,8 @@ export async function checkSegmentEditing(url: string) {
         const dots = await evaluate(() => window.curveMapProbe.dots);
         assert.equal(dots.filter(dot => dot.color === mapColors.light.accent).length, 1);
         await pointer("mouseReleased", [ax, ay - 20], 0);
-        await saved(); await paint();
+        await saved();
+        await paint();
         current = await readShore();
         assert.deepEqual((await frame()).selectionPath, holderPath);
         assert.notEqual(degreesFromBulge(current.nodes[0].bulge!), 120);
@@ -453,7 +484,9 @@ export async function checkSegmentEditing(url: string) {
             return !button?.disabled && angleRow?.querySelector(".param-name")?.textContent === "圆心角" &&
                 angleRow.querySelector(".unit")?.textContent === "°";
         }, tangent));
-        await click(tangent); await saved(); await paint();
+        await click(tangent);
+        await saved();
+        await paint();
         current = await readShore();
         assert(Math.abs(current.nodes[0].bulge! - 1) < 1e-10);
         assert.equal(await readAngle(), 180);
@@ -467,7 +500,9 @@ export async function checkSegmentEditing(url: string) {
         assert.deepEqual(await nodeTitles(), ["节点 1"]);
         await tapLayer(segmentPoint(slope, 0), "segment", "S");
         assert.equal(await segmentTitle(), "线段 1");
-        await click(row + " button[aria-label=圆弧]"); await saved(); await paint();
+        await click(row + " button[aria-label=圆弧]");
+        await saved();
+        await paint();
         assert(await evaluate(selector => document.querySelector<HTMLButtonElement>(selector)?.disabled, tangent));
     }, scene());
 }

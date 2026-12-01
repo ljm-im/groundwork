@@ -102,7 +102,8 @@ function hitGeoHandle(controls: GeoControl[], p: Point, scale: number) {
     for (const control of controls) {
         const distancePx = distance(p, control.point) * scale;
         if (distancePx > gap) continue;
-        best = control; gap = distancePx;
+        best = control;
+        gap = distancePx;
     }
     return best;
 }

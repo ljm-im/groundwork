@@ -91,7 +91,8 @@ export function indexSnapTargets(points: readonly SnapPoint[], lines: readonly S
             if (excluded(target)) continue;
             const d = distance(at, target.point);
             if (d > best || d === best && closestPoint || collapses(target.point)) continue;
-            closestPoint = target; best = d;
+            closestPoint = target;
+            best = d;
         }
         if (closestPoint) return { point: [...closestPoint.point],
             snapped: true, guides: [{ kind: "point", point: closestPoint.point }] };
@@ -108,7 +109,8 @@ export function indexSnapTargets(points: readonly SnapPoint[], lines: readonly S
             segments.forRow(at[1], gap, candidate => {
                 const d = metric(...at, candidate);
                 if (d > squared || d === squared && edge && candidate.order >= edge.order) return;
-                edge = candidate; squared = d;
+                edge = candidate;
+                squared = d;
             });
         }
         if (edge) return { point: linePoint(at, edge), snapped: true };

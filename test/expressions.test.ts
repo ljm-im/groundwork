@@ -63,7 +63,8 @@ test("Format and type errors identify the authored slot and cycles name every pa
     a.function = { type: "ground", value: "{geo:T.value} + 1" };
     b.function = { type: "slope", kind: "radial", lines: [], center: holdPoint(d, [0, 0], newGeometryName), radius: 1, value: "{geo:G.value}", rate: 0 };
     assert.throws(() => parseDesign(d), e => hasMessage("errors.cycle")(e) && errorText(e).includes("“G.数值” → “T.增量” → “G.数值”"));
-    b.function.value = "{input:A}"; d.inputs.A.value = "{geo:G.value}";
+    b.function.value = "{input:A}";
+    d.inputs.A.value = "{geo:G.value}";
     assert.throws(() => parseDesign(d), e => hasMessage("errors.cycle")(e) && ["“G.数值”", "“T.增量”", "“A”", "引用成环"].every(v => errorText(e).includes(v)));
     d.inputs.A.value = 4;
     for (const bad of ["{field:height}", "{geo:G.construction.outlines.0.curve.nodes.0.p.0}", "{building:A.padElevation}", "{edge:E.length}", "{node:a.point.1}", "1 + @"])
@@ -83,7 +84,9 @@ test("Format and type errors identify the authored slot and cycles name every pa
     assert.throws(() => parseDesign({ ...d, marks: [{ id: "A", label: "A", kind: "text", point: ["{input:A}", 0] }] }), /marks\[0\].point/);
     d.inputs.A.value = " 2.5 ";
     assert.equal(parseDesign(d).inputs.A.value, 2.5);
-    b.id = "T.B"; d.inputs.c = { label: "c", range: defaultInputRange("c"), value: "{geo:T.B.feather}" }; a.function.value = 0;
+    b.id = "T.B";
+    d.inputs.c = { label: "c", range: defaultInputRange("c"), value: "{geo:T.B.feather}" };
+    a.function.value = 0;
     assert.deepEqual(referenceUses(d, "geo", "T"), []);
     assert(referenceUses(d, "geo", "T.B").some(v => v.includes("inputs.c.value")));
 });
@@ -143,17 +146,21 @@ test("Rounded per-layer seeds and transitive scalar inputs invalidate only their
     d.inputs.seed.value = 2.6;
     const a = cache.generate(d);
     d.inputs.seed.value = 3;
-    assert.deepEqual(cache.generate(d).fields.height.values, a.fields.height.values); assert.deepEqual(cache.recomputed, []);
+    assert.deepEqual(cache.generate(d).fields.height.values, a.fields.height.values);
+    assert.deepEqual(cache.recomputed, []);
     d.inputs.seed.value = 4;
-    assert.notDeepEqual(cache.generate(d).fields.height.values, a.fields.height.values); assert.deepEqual(cache.recomputed, ["N"]);
+    assert.notDeepEqual(cache.generate(d).fields.height.values, a.fields.height.values);
+    assert.deepEqual(cache.recomputed, ["N"]);
     delete d.geoNodes[1].function.seed;
     const zero = cache.generate(d).fields.height.values;
     d.geoNodes[1].function.seed = 0;
     assert.deepEqual(generateTerrain(d).fields.height.values, zero);
     d.geoNodes[1].function = { type: "flat", amount: "{geo:ground.value} + 1" };
-    cache.generate(d); d.inputs.base.value = 6.25;
+    cache.generate(d);
+    d.inputs.base.value = 6.25;
     const after = cache.generate(d);
-    assert.deepEqual(after.fields.height.values, generateTerrain(d).fields.height.values); assert.deepEqual(cache.recomputed, [base.id, "N"]);
+    assert.deepEqual(after.fields.height.values, generateTerrain(d).fields.height.values);
+    assert.deepEqual(cache.recomputed, [base.id, "N"]);
 });
 
 test("Intermediate mountain slopes interpolate and mandatory endpoint slopes are validated", () => {
@@ -194,7 +201,8 @@ test("Geometry inputs expose concrete defaults without changing authored height 
     n.function = { type: "mountain", valleys: [], ridges: [ridge], peaks: [] };
     d.inputs.b.value = "{geo:T.ridges.0.h.node-1}";
     const parsed = parseDesign(d), m = resolveDesign(parsed).geoNodes[1].function;
-    assert(m.type === "mountain"); assert.equal(m.floor, -1000);
+    assert(m.type === "mountain");
+    assert.equal(m.floor, -1000);
     assert.equal(m.ridges[0].curve.nodes[0].slope, 2);
     assert.equal(resolveDesign(parsed).inputs.b.value, 3.25);
 });

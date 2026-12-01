@@ -39,17 +39,20 @@ test("Geo references report their location and reject invalid field writers", ()
     d.geoNodes.push(n);
     n.field = "missing";
     assert.throws(() => parseDesign(d), /geoNodes\[2\].*field.*errors.missingField/);
-    n.field = "f"; d.fields.f = { label: "F" };
+    n.field = "f";
+    d.fields.f = { label: "F" };
     n.function = { type: "mountain", valleys: [], ridges: [], peaks: [] };
     assert.throws(() => parseDesign(d), /geoNodes\[2\].*field/);
     n.function = { type: "flat", feather: 0, amount: "{input:absent}" };
     assert.throws(() => parseDesign(d), /amount.*errors.missingInput/);
-    n.function = { type: "flat", amount: 1 }; n.construction = { type: "strip", of: ["N"], widths: [1, 1] };
+    n.function = { type: "flat", amount: 1 };
+    n.construction = { type: "strip", of: ["N"], widths: [1, 1] };
     assert.throws(() => parseDesign(d), /of.*errors.missingBelow/);
     n.construction = p;
     literalCurve(d, p.outlines[0]).nodes.push(structuredClone(literalCurve(d, p.outlines[0]).nodes[0]));
     assert.throws(() => parseDesign(d), /nodes\[4\].id errors.duplicate/);
-    literalCurve(d, p.outlines[0]).nodes.pop(); n.id = d.geoNodes[0].id;
+    literalCurve(d, p.outlines[0]).nodes.pop();
+    n.id = d.geoNodes[0].id;
     assert.throws(() => parseDesign(d), /geoNodes\[2\].id/);
 });
 
@@ -136,9 +139,11 @@ test("Labels omit their defaults and marks round-trip with expressions and ancho
     const initial = createDesign([48, 72]);
     assert.deepEqual(initial.marks[0].screen, [48, 72]);
     assert.deepEqual(placedPoint(initial, initial.marks[0].point), [0, 0]);
-    assert.equal(scale.follow, "screen"); assert.equal(text.follow, "map");
+    assert.equal(scale.follow, "screen");
+    assert.equal(text.follow, "map");
     assert(!bytes.includes("\"follow\""));
-    saved.marks[0].follow = "map"; saved.marks[1].follow = "screen";
+    saved.marks[0].follow = "map";
+    saved.marks[1].follow = "screen";
     const switched = serializeDesign(saved);
     assert.deepEqual(parseDesign(switched).marks, saved.marks);
     assert.equal(serializeDesign(parseDesign(switched)), switched);

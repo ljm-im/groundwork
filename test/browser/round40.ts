@@ -63,14 +63,17 @@ export function checkMapParameterOverlays(url: string) {
         }
         await cdp("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: "light" }] });
         await wait(() => document.documentElement.dataset.theme === "light");
-        await click("#plus"); await paint();
+        await click("#plus");
+        await paint();
         await checkHarbor("light");
-        await click("#fit"); await paint();
+        await click("#fit");
+        await paint();
 
         await page.tapLayer([-29, 12.5], "holder", "M");
         assert.deepEqual((await frame()).geometry, { kind: "curve", index: -1 });
         assert((await evaluate(() => window.curveMapProbe.strokes)).some(s => s.width === 4 && s.dash.length));
-        await click("[aria-label=添加山脊]"); await paint();
+        await click("[aria-label=添加山脊]");
+        await paint();
         assert(await visibleDash(ridge.nodes[0].p, "light"));
         await checkHarbor("light");
         await key("Escape");
@@ -82,11 +85,14 @@ export function checkMapParameterOverlays(url: string) {
         await page.tapLayer(firstPeak, "holder", "M");
         assert(await evaluate(() => !!document.querySelector(".subitem.selected .geometry-box[aria-label=位置][aria-pressed=false]")));
         assert.deepEqual(await handleColors(firstPeak), [mapColors.light.bgPanel, mapColors.light.accent, mapColors.light.accent]);
-        await click("[aria-label=添加山峰]"); await paint();
+        await click("[aria-label=添加山峰]");
+        await paint();
         assert.match(await page.text(".drawing-status strong"), /添加山峰/);
         assert.deepEqual(await handleColors(firstPeak), [mapColors.light.bgPanel]);
         assert(await visibleDash(ridge.nodes[0].p, "light"));
-        await tap(nextPeak, 2); await saved(); await paint();
+        await tap(nextPeak, 2);
+        await saved();
+        await paint();
         const { function: mountain } = page.owner(await authored(), "M");
         assert(mountain.type === "mountain");
         assert(mountain.peaks.every((peak, i) => distance(peak.at, [firstPeak, nextPeak][i]) < .01));
@@ -108,10 +114,13 @@ export function checkSingleOutlineAndButtons(url: string) {
         await tap(inside);
         assert.equal((await frame()).selection?.id, "T");
         assert.equal((await frame()).outline, undefined);
-        await pointer("mouseMoved", pixels(await frame(), [-13, -8]), 0, "none"); await paint();
+        await pointer("mouseMoved", pixels(await frame(), [-13, -8]), 0, "none");
+        await paint();
         assert.equal((await frame()).hoverPart, undefined);
-        await pointer("mouseMoved", pixels(await frame(), [0, 12]), 0, "none"); await paint();
-        await pointer("mouseMoved", pixels(await frame(), [-13, -8]), 0, "none"); await paint();
+        await pointer("mouseMoved", pixels(await frame(), [0, 12]), 0, "none");
+        await paint();
+        await pointer("mouseMoved", pixels(await frame(), [-13, -8]), 0, "none");
+        await paint();
         assert.equal((await frame()).hoverPart?.role, "outline");
         const outlineStroke = () => evaluate(accent => window.curveMapProbe.strokes.find(stroke =>
             stroke.color === accent && stroke.width === 4 && !stroke.dash.length), accent);
@@ -159,7 +168,8 @@ export function checkSingleOutlineAndButtons(url: string) {
         assert.deepEqual(await gaps(node), [4, 4]);
         await screenshot(page, "[data-curve-node]", "round40-node-buttons");
         await click(node + " [aria-label=尖角]");
-        await key("ArrowRight"); await saved();
+        await key("ArrowRight");
+        await saved();
         assert.deepEqual(await focusedAndPressed(node), ["自动平滑", "自动平滑"]);
     }, design);
 }
@@ -172,8 +182,11 @@ export function checkOutlineHoleHits(url: string) {
     return withCurveMap(url, "round40-outline-hole", async page => {
         const { authored, click, drag, evaluate, frame, key, paint, pixels, pointer, tap, text, translated } = page;
         const point: Point = [0, 0];
-        await click("[data-tab=layers]"); await click("input[data-layer=issues]"); await click("[data-tab=terrain]");
-        await pointer("mouseMoved", pixels(await frame(), point), 0, "none"); await paint();
+        await click("[data-tab=layers]");
+        await click("input[data-layer=issues]");
+        await click("[data-tab=terrain]");
+        await pointer("mouseMoved", pixels(await frame(), point), 0, "none");
+        await paint();
         assert.equal((await frame()).hovered?.id, "T");
         await tap(point);
         assert.equal((await frame()).selection?.id, "T");
@@ -196,7 +209,8 @@ export function checkOutlineHoleHits(url: string) {
         assert.equal(await text(".context-menu [data-option=delete-outline]"), "删除轮廓");
         await key("Escape");
 
-        await click("[data-geo-node=T]"); await paint();
+        await click("[data-geo-node=T]");
+        await paint();
         assert.equal((await frame()).outline, undefined);
         const before = page.owner(await authored(), "T"), dx = 30 / (await frame()).scale;
         await drag(point);

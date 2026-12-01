@@ -91,7 +91,8 @@ export function placePopup(menu: HTMLElement, config: PopupPosition) {
         const box = config.anchor.getBoundingClientRect(), bounds = panel?.getBoundingClientRect();
         const top = Math.max(0, bounds?.top ?? 0), bottom = Math.min(innerHeight, bounds?.bottom ?? innerHeight);
         if (box.top >= bottom || box.bottom <= top) {
-            config.close(); return;
+            config.close();
+            return;
         }
         if (expanded) {
             const width = Math.min(innerWidth - 8, Math.max(360, (panel?.clientWidth ?? box.width) - 2 * inset));
@@ -109,7 +110,9 @@ export function placePopup(menu: HTMLElement, config: PopupPosition) {
         const r = popupBounds(box, top, bottom, desired);
         const width = menu.getBoundingClientRect().width;
         const left = r.left + width <= innerWidth - 4 ? r.left : Math.max(4, box.left + box.width - width);
-        menu.style.left = left + "px"; menu.style.top = r.top + "px"; menu.style.maxHeight = r.height + "px";
+        menu.style.left = left + "px";
+        menu.style.top = r.top + "px";
+        menu.style.maxHeight = r.height + "px";
     }
     function outside(event: PointerEvent) {
         const path = event.composedPath();
@@ -133,7 +136,8 @@ export function placePopup(menu: HTMLElement, config: PopupPosition) {
     document.addEventListener("scroll", position, true);
     window.addEventListener("resize", resizeWindow);
     return { destroy() {
-        resize.disconnect(); content.disconnect();
+        resize.disconnect();
+        content.disconnect();
         if (expanded) panel?.style.removeProperty("--editor-clearance");
         document.removeEventListener("pointerdown", outside, true);
         document.removeEventListener("scroll", position, true);

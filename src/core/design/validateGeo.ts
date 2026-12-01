@@ -230,8 +230,10 @@ export function validateGeo(d: ResolvedDesign, allowBrokenReferences = false) {
                     continue;
                 }
                 switch (p.default) {
-                    case "center": case "draw-point": valid(point(value), pos); break;
-                    case "empty": valid(Array.isArray(value), pos); break;
+                    case "center": case "draw-point": valid(point(value), pos);
+                        break;
+                    case "empty": valid(Array.isArray(value), pos);
+                        break;
                 }
             }
         }

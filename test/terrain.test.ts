@@ -92,7 +92,8 @@ test("A field-bound noise amplitude leaves a zero disk intact and skips undefine
     const g = base(), disk = layer("Z", { type: "outline", outlines: [{ curve: circle(6) }] }, { type: "flat", amount: -4 }, "A");
     const n = layer("N", g.construction, { type: "noise", amplitude: "{field:A} * 0.5", scale: 7, octaves: 2 });
     const a = layer("A", g.construction, { type: "ground", value: 4 }, "A");
-    const d = design([g, a, disk, n]); d.fields.A = { label: "A" };
+    const d = design([g, a, disk, n]);
+    d.fields.A = { label: "A" };
     const t = evaluateStack(parseDesign(d)), pattern = noise(0), region = t.regions.get(disk.id)!;
     assert(region.cells.length && t.fields.height.values.some((v, k) => !regionMaskAt(region, k) && v !== 2));
     for (let k = 0; k < t.grid.size; k++) {
@@ -100,7 +101,8 @@ test("A field-bound noise amplitude leaves a zero disk intact and skips undefine
         assert.equal(t.fields.height.values[k], regionMaskAt(region, k) ? 2 : Math.fround(2 + 2 * fbm(pattern, x / 7, y / 7, 2)));
     }
     const [ground, field, , detail] = d.geoNodes;
-    detail.field = "A"; detail.function = { type: "noise", amplitude: "{field:height}", scale: 7 };
+    detail.field = "A";
+    detail.function = { type: "noise", amplitude: "{field:height}", scale: 7 };
     d.geoNodes = [field, detail, ground];
     assert(evaluateStack(parseDesign(d)).fields.A.values.every(v => v === 4));
 });
@@ -115,7 +117,8 @@ test("Adaptive auto cubic vertices lie on the v4 Catmull-Rom curve", () => {
 });
 
 test("Bulge arcs cover the disk area and even-odd paths cut a hole", () => {
-    const g = base(); g.construction = { type: "outline", outlines: [{ curve: circle(20) }] };
+    const g = base();
+    g.construction = { type: "outline", outlines: [{ curve: circle(20) }] };
     const d = design([g], .5), full = evaluateStack(d);
     const area = full.fields.height.defined.reduce((a, b) => a + b, 0) * d.grid.step ** 2;
     assert(Math.abs(area / (Math.PI * 400) - 1) < .01);
@@ -198,9 +201,11 @@ test("Zero-width batter edges through grid centres take the input from the high 
 test("Height diagnostics count uncovered cardinal pairs once and ignore non-height strips", () => {
     const top = layer("A", rect(-3, -2, 3, 2), { type: "flat", amount: 3 });
     const band = layer("B", { type: "strip", of: ["A"], widths: [1, 1] }, { type: "split" }, "f");
-    const d = design([base(), top, band]); d.fields.f = { label: "F" };
+    const d = design([base(), top, band]);
+    d.fields.f = { label: "F" };
     const issues = () => {
-        const t = generateTerrain(d); return terrainIssues(resolveDesign(d), t).filter(i => i.kind === "untreated-height");
+        const t = generateTerrain(d);
+        return terrainIssues(resolveDesign(d), t).filter(i => i.kind === "untreated-height");
     };
     const raw = issues();
     assert.equal(raw.length, 1);
@@ -208,7 +213,8 @@ test("Height diagnostics count uncovered cardinal pairs once and ignore non-heig
     assert.deepEqual(raw[0].message, message("problems.untreatedHeight", { count: "20", height: "3.00", point: raw[0].point.join(", ") }));
     d.geoNodes[2].field = "height";
     assert.equal(issues().length, 0);
-    d.geoNodes.pop(); d.geoNodes[1].function = { type: "flat", amount: .5 };
+    d.geoNodes.pop();
+    d.geoNodes[1].function = { type: "flat", amount: .5 };
     assert.equal(issues().length, 0);
 });
 
@@ -432,7 +438,8 @@ test("Omitted mountain and erosion floors preserve cells at and below minus one 
         const placed = placeLayer(d, node);
         d.geoNodes.push(placed);
         const initial = evaluateStack(d).fields.height.values;
-        assert.deepEqual(initial, before); assert(initial.includes(-1000));
+        assert.deepEqual(initial, before);
+        assert(initial.includes(-1000));
         Object.assign(placed.function, { floor: -1000 });
         assert.deepEqual(evaluateStack(d).fields.height.values, initial);
         Object.assign(placed.function, { floor: -2000 });

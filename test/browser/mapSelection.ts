@@ -15,7 +15,8 @@ export async function checkMapSelection(url: string) {
         const nameAnchor = (await frame()).labels.find(n => n.id === "A")!.point, nameScreen = await at(nameAnchor);
         const cursor = () => evaluate(() => getComputedStyle(document.querySelector("#map")!).cursor);
         await cdp("Input.dispatchMouseEvent", { type: "mouseMoved", x: nameScreen[0], y: nameScreen[1] });
-        await paint(); assert.equal(await cursor(), "default");
+        await paint();
+        assert.equal(await cursor(), "default");
         await tap(nameScreen);
         assert.equal(await evaluate(() => document.querySelector("[data-geo-node=B]")?.getAttribute("aria-pressed")), "true");
         await mouse("mousePressed", ...nameScreen);
@@ -45,14 +46,19 @@ export async function checkMapSelection(url: string) {
             window.layeredMapProbe.watch = [-36, 2];
             window.layeredMapProbe.drag = [];
         });
-        await click("[data-geo-node=D]"); await paint();
-        await mouse("mousePressed", ...from); await paint();
-        await mouse("mouseMoved", ...to); await paint();
+        await click("[data-geo-node=D]");
+        await paint();
+        await mouse("mousePressed", ...from);
+        await paint();
+        await mouse("mouseMoved", ...to);
+        await paint();
         const pre = await evaluate(() => window.layeredMapProbe.drag);
         assert(pre.some(f => f.previewPosition && !f.committing), "The drag preview was visible before release");
         const oldPixel = pre.at(-1)!.oldPixel;
         await evaluate(() => window.layeredMapProbe.drag = []);
-        await mouse("mouseReleased", ...to); await saved(); await paint();
+        await mouse("mouseReleased", ...to);
+        await saved();
+        await paint();
         const frames = await evaluate(() => {
             window.layeredMapProbe.watch = undefined;
             return window.layeredMapProbe.drag;
@@ -69,10 +75,13 @@ export async function checkMapSelection(url: string) {
         await panAway();
         await menuFor(region);
         await screenshot("list-context");
-        await click(".context-menu [data-option=show-in-view]"); await paint();
+        await click(".context-menu [data-option=show-in-view]");
+        await paint();
         for (const p of [[-36, -18], [18, 16]] as Point[]) assert(await inMap(p));
         const visible = await frame();
-        await show(region); assert.deepEqual((await frame()).center, visible.center); assert.equal((await frame()).scale, visible.scale);
+        await show(region);
+        assert.deepEqual((await frame()).center, visible.center);
+        assert.equal((await frame()).scale, visible.scale);
         await tap(await at([-26, 10]), 0, "right");
         assert(await text(".context-menu [data-option=add-outline]"));
         assert.equal(await text(".context-menu [data-option=show-in-view]"), "");
@@ -83,7 +92,8 @@ export async function checkMapSelection(url: string) {
         await show(mapMark);
         const mapShown = await frame(), ruler = mapShown.marks.find(m => m.id === "M")!;
         assert(ruler.box[0] >= 0 && ruler.box[1] >= 0 && ruler.box[2] <= mapShown.width && ruler.box[3] <= mapShown.height);
-        await click(section); await property("section");
+        await click(section);
+        await property("section");
         const icon = (selector: string) => evaluate(s => {
             const svg = document.querySelector(s + " svg")!;
             return [...svg.querySelectorAll("path")].map(path => path.getAttribute("d"));
@@ -117,14 +127,20 @@ export async function checkMapSelection(url: string) {
         const alt = 1;
         const original = await authored(), dx = 30 / (await frame()).scale;
         const overlap: Point = [-5, 1];
-        await tap(overlap); assert.equal((await frame()).selection?.id, "B");
-        await tap(overlap, alt); assert.equal((await frame()).selection?.id, "A");
-        await mouse("mouseMoved", pixels(await frame(), overlap), 0, "none"); await paint();
+        await tap(overlap);
+        assert.equal((await frame()).selection?.id, "B");
+        await tap(overlap, alt);
+        assert.equal((await frame()).selection?.id, "A");
+        await mouse("mouseMoved", pixels(await frame(), overlap), 0, "none");
+        await paint();
         assert.equal((await frame()).hovered, undefined);
-        await mouse("mouseMoved", pixels(await frame(), [-44, 0]), 0, "none"); await paint();
-        await mouse("mouseMoved", pixels(await frame(), overlap), 0, "none"); await paint();
+        await mouse("mouseMoved", pixels(await frame(), [-44, 0]), 0, "none");
+        await paint();
+        await mouse("mouseMoved", pixels(await frame(), overlap), 0, "none");
+        await paint();
         assert.equal((await frame()).hovered?.id, "A");
-        await mouse("mouseMoved", pixels(await frame(), overlap), alt, "none"); await paint();
+        await mouse("mouseMoved", pixels(await frame(), overlap), alt, "none");
+        await paint();
         assert.equal((await frame()).hovered?.id, "G");
         await drag(overlap);
         let current = await authored();
@@ -133,8 +149,10 @@ export async function checkMapSelection(url: string) {
         assert.equal((await frame()).selection?.id, "A");
         const selectedPoint = pixels(await frame(), overlap);
         await mouse("mousePressed", selectedPoint);
-        await paint(); assert.equal((await frame()).selection?.id, "A");
-        await mouse("mouseReleased", selectedPoint); await paint();
+        await paint();
+        assert.equal((await frame()).selection?.id, "A");
+        await mouse("mouseReleased", selectedPoint);
+        await paint();
         assert.equal((await frame()).selection?.id, "A");
         assert.equal((await frame()).selectionPath?.at(-1)?.kind, "holder");
         await tap(overlap, alt);
@@ -145,9 +163,12 @@ export async function checkMapSelection(url: string) {
         const fromOutside = await authored();
         translated(boundary(current, "A").nodes.map(n => n.p), boundary(fromOutside, "A").nodes.map(n => n.p), dx);
         assert.equal((await frame()).selection?.id, "A");
-        await undo(); await undo();
+        await undo();
+        await undo();
 
-        await click("[data-tab=layers]"); await click("input[data-layer=geoNodes]"); await paint();
+        await click("[data-tab=layers]");
+        await click("input[data-layer=geoNodes]");
+        await paint();
         const intersection: Point = [-5, 25];
         for (const id of ["Q", "M", "Q"]) {
             await tap(intersection, alt);
@@ -166,7 +187,8 @@ export async function checkMapSelection(url: string) {
         const corner = pixels(await frame(), [-46, 18], true);
         assert((await evaluate(() => window.curveMapProbe.dots)).some(dot => distance(dot.point, corner) < .02));
 
-        await click("[data-tab=marks]"); await click("[data-section=Q]");
+        await click("[data-tab=marks]");
+        await click("[data-section=Q]");
         await tap(resolveDesign(original).sections[0].points[0]);
         assert.equal((await frame()).selection?.index, 0);
         await drag(intersection, 0, assertSectionStroke);
@@ -175,10 +197,14 @@ export async function checkMapSelection(url: string) {
         await assertSectionStroke();
         await undo();
         const originalLine = await curve();
-        await click("[data-tab=terrain]"); await click("[data-geo-node=M]"); await paint();
+        await click("[data-tab=terrain]");
+        await click("[data-geo-node=M]");
+        await paint();
         await tapLayer(originalLine.nodes[0].p, "vertex", "M");
         assert.equal((await frame()).vertex?.index, 0);
-        await key("Escape"); await key("Escape"); await paint();
+        await key("Escape");
+        await key("Escape");
+        await paint();
         assert.equal((await frame()).selectionPath?.at(-1)?.kind, "holder");
         await drag([-35, 25]);
         current = await authored();
@@ -206,7 +232,8 @@ type LineDragFixture = Pick<Chromium, "click"> & {
 
 export async function checkLineDragging({ click, authored, drag, frame, mountain, paint, ridge, saved, screen, section, text, undo }: LineDragFixture) {
     console.log("dragging unselected objects starts with the section or the terrain root");
-    await click("[data-geo-node=S]"); await paint();
+    await click("[data-geo-node=S]");
+    await paint();
     const originalSection = await section(), sectionStart = await screen(mixPoint(...originalSection, .5));
     const dx = 30 / (await frame()).scale;
     await drag(sectionStart, [sectionStart[0] + 30, sectionStart[1]], async () => {
@@ -225,8 +252,11 @@ export async function checkLineDragging({ click, authored, drag, frame, mountain
     assert.equal(await text(".geometry-box[aria-label=剖面线]"), "线段");
     await undo();
     assert.deepEqual(await section(), originalSection);
-    await click("[data-tab=layers]"); await click("input[data-layer=geoNodes]");
-    await click("[data-tab=terrain]"); await click("[data-geo-node=S]"); await paint();
+    await click("[data-tab=layers]");
+    await click("input[data-layer=geoNodes]");
+    await click("[data-tab=terrain]");
+    await click("[data-geo-node=S]");
+    await paint();
     assert.equal((await frame()).selected, "S");
     const original = await ridge(), moveFrom = splitBezier(pathBezier(original, 0), .5)[0][3];
     const dragStart = await screen(moveFrom);

@@ -185,6 +185,7 @@ function sample() {
     ];
     design.sections = [fixtureSection(design, { id: "Q", label: "剖面线 Q", points: [[-28, 25], [26, 25]], showLabel: false })];
     return design;
+
 }
 
 function curveMap(browser: Chromium, design: Design, name: string, url: string) {
@@ -201,7 +202,9 @@ function curveMap(browser: Chromium, design: Design, name: string, url: string) 
     const curve = async () => geometryPath(owner(await authored(), "M"), -1)!;
     const boundary = (d: Design, id: string) => geometryPath(owner(d, id), 0)!;
     const undo = async () => {
-        await click("#undo"); await saved(); await paint();
+        await click("#undo");
+        await saved();
+        await paint();
     };
     const group = "[aria-label=单击放置的节点]";
     const penMode = () => text(group + " [aria-pressed=true]");
@@ -233,10 +236,12 @@ function curveMap(browser: Chromium, design: Design, name: string, url: string) 
         await mouse("mousePressed", [x, y], modifiers);
         await mouse("mouseMoved", to, modifiers);
         if (preview) {
-            await paint(); await preview();
+            await paint();
+            await preview();
         }
         await mouse("mouseReleased", to, modifiers);
-        await saved(); await paint();
+        await saved();
+        await paint();
     }
     async function open(first = false) {
         await cdp("Page.navigate", { url: url + "?scene=" + name + "&first=" + first });
@@ -248,11 +253,14 @@ function curveMap(browser: Chromium, design: Design, name: string, url: string) 
             const root = await navigator.storage.getDirectory();
             const file = await root.getFileHandle(name, { create: true });
             const stream = await file.createWritable();
-            await stream.write(bytes); await stream.close();
+            await stream.write(bytes);
+            await stream.close();
         }, { name, bytes: first ? serializeDesign(design) : undefined });
         await fileAction("open");
         await wait(name => document.querySelector("#filename")?.textContent === name, name);
-        await saved(); await click("#fit"); await paint();
+        await saved();
+        await click("#fit");
+        await paint();
     }
     async function tool(category: "地件" | "标记", id: string) {
         await click(category === "地件" ? "[data-tab=terrain]" : "[data-tab=marks]");

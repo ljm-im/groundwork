@@ -177,16 +177,19 @@
     });
     type Split = "bottom" | "upper" | "right";
     function toggle(key: "bottomClosed" | "propertiesClosed") {
-        layout[key] = !layout[key]; saveLayout(layout);
+        layout[key] = !layout[key];
+        saveLayout(layout);
     }
     function adjust(split: Split, delta: number, initial: number) {
         const h = main.clientHeight;
         if (split === "right") layout.right = clamp(initial - delta, 270, main.clientWidth - 410);
         if (split === "bottom") {
-            layout.bottomClosed = false; layout.bottom = clamp(initial - delta / h, 110 / h, 1 - 225 / h);
+            layout.bottomClosed = false;
+            layout.bottom = clamp(initial - delta / h, 110 / h, 1 - 225 / h);
         }
         if (split === "upper") {
-            layout.propertiesClosed = false; layout.upper = clamp(initial + delta / h, 125 / h, 1 - 145 / h);
+            layout.propertiesClosed = false;
+            layout.upper = clamp(initial + delta / h, 125 / h, 1 - 145 / h);
         }
     }
     function begin(ev: PointerEvent, split: Split) {
@@ -200,7 +203,8 @@
             if (Math.abs(delta) >= 2) adjust(split, delta, initial);
         }
         function finish() {
-            button.removeEventListener("pointermove", move); saveLayout(layout);
+            button.removeEventListener("pointermove", move);
+            saveLayout(layout);
         }
         button.addEventListener("pointermove", move);
         button.addEventListener("lostpointercapture", finish, { once: true });
@@ -208,7 +212,9 @@
     function keyboard(e: KeyboardEvent, split: Split) {
         const keys = split === "right" ? ["ArrowLeft", "ArrowRight"] : ["ArrowUp", "ArrowDown"];
         if (keys.includes(e.key)) {
-            e.preventDefault(); adjust(split, e.key === keys[0] ? -12 : 12, layout[split]); saveLayout(layout);
+            e.preventDefault();
+            adjust(split, e.key === keys[0] ? -12 : 12, layout[split]);
+            saveLayout(layout);
         }
         if (e.key === "Enter" && split !== "right") toggle(split === "upper" ? "propertiesClosed" : "bottomClosed");
     }

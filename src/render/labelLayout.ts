@@ -57,7 +57,8 @@ function interiorLabelPoint(region: Region, grid: Grid, target: Point) {
     for (const cell of region.cells) {
         const point = grid.point(cell), here = distance(target, point);
         if (!closest || here < gap) {
-            closest = point; gap = here;
+            closest = point;
+            gap = here;
         }
     }
     return closest;
