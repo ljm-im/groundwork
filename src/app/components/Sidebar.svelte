@@ -97,8 +97,14 @@
             z-index: var(--z-panel);
             background: var(--bg-panel);
         }
-        .inspector.closed { grid-template-rows: minmax(0, 1fr) var(--split-target) 0; }
-        .list-pane { display: grid; grid-template-columns: var(--tabs-w) minmax(0, 1fr); min-height: 0; }
+        .inspector.closed {
+            grid-template-rows: minmax(0, 1fr) var(--split-target) 0;
+        }
+        .list-pane {
+            display: grid;
+            grid-template-columns: var(--tabs-w) minmax(0, 1fr);
+            min-height: 0;
+        }
         .side-tabs {
             display: flex;
             flex-direction: column;
@@ -109,18 +115,49 @@
             background: var(--bg-sunken);
             box-shadow: inset -1px 0 var(--border-region);
         }
-        .side-tabs button { position: relative; }
-        .side-tabs button[aria-pressed="true"] { box-shadow: inset 2px 0 var(--accent); }
-        .side-tabs button[aria-pressed="true"]:focus-visible { box-shadow: inset 2px 0 var(--accent), 0 0 0 2px var(--focus-ring); }
-        .side-tabs .icon { width: var(--icon-tab); height: var(--icon-tab); }
-        .side-tabs .count-dot { position: absolute; top: var(--space-1); right: var(--space-1); }
-        .panel-content { min-width: 0; min-height: 0; overflow: auto; overflow-wrap: anywhere; }
-        #panel { padding-block: 0 var(--panel-inset); }
-        #panel .part-title, #panel .panel-inset { padding-inline: var(--panel-inset); }
-        #panel .panel-inset .part-title { padding-inline: 0; }
-        #panel .panel-inset { margin-block: var(--space-1); }
-        #panel .panel-inset + .part { margin-top: var(--space-2); }
-        #properties { min-width: 0; min-height: 0; }
+        .side-tabs button {
+            position: relative;
+        }
+        .side-tabs button[aria-pressed="true"] {
+            box-shadow: inset 2px 0 var(--accent);
+        }
+        .side-tabs button[aria-pressed="true"]:focus-visible {
+            box-shadow: inset 2px 0 var(--accent), 0 0 0 2px var(--focus-ring);
+        }
+        .side-tabs .icon {
+            width: var(--icon-tab);
+            height: var(--icon-tab);
+        }
+        .side-tabs .count-dot {
+            position: absolute;
+            top: var(--space-1);
+            right: var(--space-1);
+        }
+        .panel-content {
+            min-width: 0;
+            min-height: 0;
+            overflow: auto;
+            overflow-wrap: anywhere;
+        }
+        #panel {
+            padding-block: 0 var(--panel-inset);
+        }
+        #panel .part-title, #panel .panel-inset {
+            padding-inline: var(--panel-inset);
+        }
+        #panel .panel-inset .part-title {
+            padding-inline: 0;
+        }
+        #panel .panel-inset {
+            margin-block: var(--space-1);
+        }
+        #panel .panel-inset + .part {
+            margin-top: var(--space-2);
+        }
+        #properties {
+            min-width: 0;
+            min-height: 0;
+        }
         #properties .part > .list-row {
             width: calc(100% + 2 * var(--panel-inset));
             margin-inline: calc(-1 * var(--panel-inset));

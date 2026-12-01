@@ -16,10 +16,24 @@
 
 
 <style>
-    .segmented { display: flex; align-items: center; gap: var(--space-1); }
-    button { flex: none; gap: var(--space-1); border: 0; background: transparent; }
-    button:hover:enabled[aria-pressed="false"] { background: var(--bg-hover); }
-    button[aria-pressed="true"] { background: var(--bg-selected); color: var(--accent); }
+    .segmented {
+        display: flex;
+        align-items: center;
+        gap: var(--space-1);
+    }
+    button {
+        flex: none;
+        gap: var(--space-1);
+        border: 0;
+        background: transparent;
+    }
+    button:hover:enabled[aria-pressed="false"] {
+        background: var(--bg-hover);
+    }
+    button[aria-pressed="true"] {
+        background: var(--bg-selected);
+        color: var(--accent);
+    }
 </style>
 
 

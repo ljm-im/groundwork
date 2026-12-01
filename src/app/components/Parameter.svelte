@@ -19,7 +19,9 @@
 
 
 <style>
-    .profile-output { color: var(--text-secondary); }
+    .profile-output {
+        color: var(--text-secondary);
+    }
 </style>
 
 

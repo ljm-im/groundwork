@@ -52,10 +52,33 @@
 
 
 <style>
-    .geometry-control { display: flex; align-items: center; padding: 0; }
-    .geometry-box { flex: 1; min-width: 0; min-height: 0; height: 100%; justify-content: flex-start; padding-inline: var(--space-1); border: 0; background: transparent; overflow: hidden; }
-    .geometry-box span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    .geometry-control:has(.geometry-box[aria-pressed="true"]) { color: var(--accent); background: var(--bg-selected); border-color: var(--accent); }
+    .geometry-control {
+        display: flex;
+        align-items: center;
+        padding: 0;
+    }
+    .geometry-box {
+        flex: 1;
+        min-width: 0;
+        min-height: 0;
+        height: 100%;
+        justify-content: flex-start;
+        padding-inline: var(--space-1);
+        border: 0;
+        background: transparent;
+        overflow: hidden;
+    }
+    .geometry-box span {
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+    .geometry-control:has(.geometry-box[aria-pressed="true"]) {
+        color: var(--accent);
+        background: var(--bg-selected);
+        border-color: var(--accent);
+    }
 </style>
 
 

@@ -159,14 +159,38 @@
 
 
 <style>
-    .number-box { display: flex; align-items: stretch; min-width: 0; padding: 0; }
-    .number-box.warning { border-color: var(--warning); }
-    .number-box.invalid { border-color: currentColor; }
-    .number-box button { min-height: 0; padding: 0; background: transparent; border: 0; }
-    .number-box .step, .number-box .reference-toggle, .menu-spacer { flex: 0 0 var(--step-w); touch-action: none; }
-    .number-box .step { color: var(--text-secondary); }
-    .number-box:hover .step { color: var(--text); }
-    .number-box .reference-toggle, .menu-spacer { border-left: 1px solid var(--border); border-radius: 0; }
+    .number-box {
+        display: flex;
+        align-items: stretch;
+        min-width: 0;
+        padding: 0;
+    }
+    .number-box.warning {
+        border-color: var(--warning);
+    }
+    .number-box.invalid {
+        border-color: currentColor;
+    }
+    .number-box button {
+        min-height: 0;
+        padding: 0;
+        background: transparent;
+        border: 0;
+    }
+    .number-box .step, .number-box .reference-toggle, .menu-spacer {
+        flex: 0 0 var(--step-w);
+        touch-action: none;
+    }
+    .number-box .step {
+        color: var(--text-secondary);
+    }
+    .number-box:hover .step {
+        color: var(--text);
+    }
+    .number-box .reference-toggle, .menu-spacer {
+        border-left: 1px solid var(--border);
+        border-radius: 0;
+    }
     .numeric-face, .numeric-edit {
         display: block;
         flex: 1;
@@ -175,15 +199,47 @@
         white-space: nowrap;
         line-height: var(--leading-md);
     }
-    .numeric-face { cursor: ew-resize; user-select: none; overflow: hidden; touch-action: none; }
-    .numeric-label { display: inline-block; }
-    .numeric-face:global([data-overflow]) { text-align: left; mask-image: linear-gradient(to right, var(--text) calc(100% - var(--space-4)), transparent); }
-    .expanded-edit { padding: var(--space-2); overflow: auto; }
-    .expanded-line { height: auto; }
-    .expanded-line .edit-face { align-self: stretch; }
-    .expanded-line .numeric-edit { min-height: calc(3 * var(--leading-md)); padding: var(--space-1); white-space: pre-wrap; overflow-wrap: anywhere; text-align: left; }
-    .expanded-line :global(.ref-chip) { max-width: 100%; white-space: normal; }
-    .edit-face { position: relative; align-self: center; min-width: 0; flex: 1; overflow: hidden; }
+    .numeric-face {
+        cursor: ew-resize;
+        user-select: none;
+        overflow: hidden;
+        touch-action: none;
+    }
+    .numeric-label {
+        display: inline-block;
+    }
+    .numeric-face:global([data-overflow]) {
+        text-align: left;
+        mask-image: linear-gradient(to right, var(--text) calc(100% - var(--space-4)), transparent);
+    }
+    .expanded-edit {
+        padding: var(--space-2);
+        overflow: auto;
+    }
+    .expanded-line {
+        height: auto;
+    }
+    .expanded-line .edit-face {
+        align-self: stretch;
+    }
+    .expanded-line .numeric-edit {
+        min-height: calc(3 * var(--leading-md));
+        padding: var(--space-1);
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+        text-align: left;
+    }
+    .expanded-line :global(.ref-chip) {
+        max-width: 100%;
+        white-space: normal;
+    }
+    .edit-face {
+        position: relative;
+        align-self: center;
+        min-width: 0;
+        flex: 1;
+        overflow: hidden;
+    }
     .edit-face::after {
         content: "";
         display: var(--caret-display, none);
@@ -196,9 +252,24 @@
         pointer-events: none;
         animation: blink 1.1s steps(1) infinite;
     }
-    @keyframes blink { 50% { opacity: 0; } }
-    .numeric-edit { caret-color: transparent; min-height: var(--leading-md); outline: none; overflow-x: auto; scrollbar-width: none; white-space: pre; }
-    .number-error { font-size: var(--text-xs); line-height: var(--leading-xs); margin-top: var(--space-1); }
+    @keyframes blink {
+        50% {
+            opacity: 0;
+        }
+    }
+    .numeric-edit {
+        caret-color: transparent;
+        min-height: var(--leading-md);
+        outline: none;
+        overflow-x: auto;
+        scrollbar-width: none;
+        white-space: pre;
+    }
+    .number-error {
+        font-size: var(--text-xs);
+        line-height: var(--leading-xs);
+        margin-top: var(--space-1);
+    }
 </style>
 
 

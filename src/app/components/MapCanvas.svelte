@@ -111,12 +111,36 @@
             text-align: center;
             color: var(--text-secondary);
         }
-        .empty-state .browser-required { font-size: var(--text-lg); line-height: var(--leading-lg); color: var(--text); }
-        .empty-actions { display: flex; gap: var(--space-2); color: var(--text); }
-        #map { position: absolute; inset: 0; min-height: 0; width: 100%; height: 100%; display: block; touch-action: none; outline: none; cursor: default; }
-        .map-wrap.pan #map { cursor: grab; }
-        .map-wrap.drag #map { cursor: grabbing; }
-        .map-wrap.create #map { cursor: crosshair; }
+        .empty-state .browser-required {
+            font-size: var(--text-lg);
+            line-height: var(--leading-lg);
+            color: var(--text);
+        }
+        .empty-actions {
+            display: flex;
+            gap: var(--space-2);
+            color: var(--text);
+        }
+        #map {
+            position: absolute;
+            inset: 0;
+            min-height: 0;
+            width: 100%;
+            height: 100%;
+            display: block;
+            touch-action: none;
+            outline: none;
+            cursor: default;
+        }
+        .map-wrap.pan #map {
+            cursor: grab;
+        }
+        .map-wrap.drag #map {
+            cursor: grabbing;
+        }
+        .map-wrap.create #map {
+            cursor: crosshair;
+        }
         .map-bottom {
             position: absolute;
             inset: auto var(--space-3) var(--space-3);
@@ -134,7 +158,13 @@
             box-shadow: var(--shadow-pop);
             pointer-events: none;
         }
-        .map-reading { grid-area: 1 / 2; min-width: 0; display: flex; justify-content: flex-end; gap: var(--space-2); }
+        .map-reading {
+            grid-area: 1 / 2;
+            min-width: 0;
+            display: flex;
+            justify-content: flex-end;
+            gap: var(--space-2);
+        }
         .zoom-tools {
             --zoom-padding: 3px;
             --zoom-control-size: 22px;
@@ -146,20 +176,41 @@
             outline: 1px solid var(--border-region);
             outline-offset: -1px;
         }
-        .zoom-tools button { pointer-events: auto; }
+        .zoom-tools button {
+            pointer-events: auto;
+        }
         .zoom-tools .icon-button {
             width: var(--zoom-control-size);
             height: var(--zoom-control-size);
             min-height: var(--zoom-control-size);
             border-radius: var(--radius);
         }
-        .zoom-tools #zoom-value { position: relative; width: 48px; min-width: 0; pointer-events: auto; }
-        .zoom-tools #zoom-value .number-box { height: var(--zoom-control-size); font-size: var(--text-sm); }
-        .zoom-tools #zoom-value .number-box:not(:focus-within) { border-color: transparent; }
-        .zoom-tools #zoom-value .number-box:hover:not(:focus-within) { border-color: var(--border); }
+        .zoom-tools #zoom-value {
+            position: relative;
+            width: 48px;
+            min-width: 0;
+            pointer-events: auto;
+        }
+        .zoom-tools #zoom-value .number-box {
+            height: var(--zoom-control-size);
+            font-size: var(--text-sm);
+        }
+        .zoom-tools #zoom-value .number-box:not(:focus-within) {
+            border-color: transparent;
+        }
+        .zoom-tools #zoom-value .number-box:hover:not(:focus-within) {
+            border-color: var(--border);
+        }
         .zoom-tools #zoom-value .number-error {
-            position: absolute; bottom: calc(100% + var(--space-2)); right: 0; width: max-content; pointer-events: none;
-            padding: var(--space-1) var(--space-2); border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--bg-panel);
+            position: absolute;
+            bottom: calc(100% + var(--space-2));
+            right: 0;
+            width: max-content;
+            pointer-events: none;
+            padding: var(--space-1) var(--space-2);
+            border: 1px solid var(--border);
+            border-radius: var(--radius-md);
+            background: var(--bg-panel);
         }
         .drawing-status {
             position: absolute;
@@ -178,9 +229,19 @@
             background: var(--bg-panel);
             box-shadow: var(--shadow-pop);
         }
-        .drawing-status strong { font-weight: 600; }
-        .drawing-status span { font-size: var(--text-sm); line-height: var(--leading-sm); color: var(--text-secondary); }
-        .drawing-actions { display: flex; gap: var(--space-1); margin-inline-start: auto; }
+        .drawing-status strong {
+            font-weight: 600;
+        }
+        .drawing-status span {
+            font-size: var(--text-sm);
+            line-height: var(--leading-sm);
+            color: var(--text-secondary);
+        }
+        .drawing-actions {
+            display: flex;
+            gap: var(--space-1);
+            margin-inline-start: auto;
+        }
         #position {
             min-width: 0;
             padding-inline: var(--space-2);
@@ -190,12 +251,32 @@
             overflow: hidden;
             text-overflow: ellipsis;
         }
-        #position { width: max-content; font-variant-numeric: tabular-nums; white-space: pre; }
-        #position .reading { display: inline-block; text-align: right; vertical-align: top; }
-        #position .reading::before, #position .reading::after { display: block; height: 0; overflow: hidden; visibility: hidden; }
-        #position .reading::before { content: attr(data-min); }
-        #position .reading::after { content: attr(data-max); }
-        #position[hidden] { display: block; visibility: hidden; }
+        #position {
+            width: max-content;
+            font-variant-numeric: tabular-nums;
+            white-space: pre;
+        }
+        #position .reading {
+            display: inline-block;
+            text-align: right;
+            vertical-align: top;
+        }
+        #position .reading::before, #position .reading::after {
+            display: block;
+            height: 0;
+            overflow: hidden;
+            visibility: hidden;
+        }
+        #position .reading::before {
+            content: attr(data-min);
+        }
+        #position .reading::after {
+            content: attr(data-max);
+        }
+        #position[hidden] {
+            display: block;
+            visibility: hidden;
+        }
     }
 </style>
 

@@ -33,10 +33,17 @@
             max-width: calc(100% - 2 * var(--space-3));
             pointer-events: none;
         }
-        .toast.waiting { animation: show-busy 200ms steps(1, end) both; will-change: opacity; }
+        .toast.waiting {
+            animation: show-busy 200ms steps(1, end) both;
+            will-change: opacity;
+        }
         @keyframes show-busy {
-            from { opacity: 0; }
-            to { opacity: 1; }
+            from {
+                opacity: 0;
+            }
+            to {
+                opacity: 1;
+            }
         }
         .toast.near {
             bottom: auto;

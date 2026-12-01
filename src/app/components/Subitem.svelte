@@ -47,15 +47,44 @@
         padding-inline: 0 var(--panel-inset);
         background: var(--bg-sunken);
     }
-    .subitem:not(.selected) > :global(.subitem-heading:hover) { background: var(--bg-hover); }
-    .selected > :global(.subitem-heading) { background: var(--bg-selected); }
-    .inset > :global(.subitem-heading) { margin-inline: 0; padding-inline-end: 0; }
-    .subitem-label { padding-inline: var(--space-3); }
-    .subitem-caption { display: flex; flex: 1; align-items: center; min-width: 0; }
-    .subitem-source { min-width: 0; max-width: 55%; padding: 0; background: transparent; border: 0; }
-    .subitem-source :global(.ref-chip) { max-width: 100%; overflow: hidden; }
-    .subitem-source :global(.ref-chip > span) { overflow: hidden; text-overflow: ellipsis; }
-    .subitem :global(.row-actions) { gap: var(--space-1); flex: none; }
+    .subitem:not(.selected) > :global(.subitem-heading:hover) {
+        background: var(--bg-hover);
+    }
+    .selected > :global(.subitem-heading) {
+        background: var(--bg-selected);
+    }
+    .inset > :global(.subitem-heading) {
+        margin-inline: 0;
+        padding-inline-end: 0;
+    }
+    .subitem-label {
+        padding-inline: var(--space-3);
+    }
+    .subitem-caption {
+        display: flex;
+        flex: 1;
+        align-items: center;
+        min-width: 0;
+    }
+    .subitem-source {
+        min-width: 0;
+        max-width: 55%;
+        padding: 0;
+        background: transparent;
+        border: 0;
+    }
+    .subitem-source :global(.ref-chip) {
+        max-width: 100%;
+        overflow: hidden;
+    }
+    .subitem-source :global(.ref-chip > span) {
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+    .subitem :global(.row-actions) {
+        gap: var(--space-1);
+        flex: none;
+    }
     .subitem-toggle {
         min-width: 0;
         min-height: var(--row-h);
@@ -67,9 +96,17 @@
         border-radius: 0;
         background: transparent;
     }
-    .subitem-toggle :global(.icon) { flex: none; }
-    .subitem-toggle span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    .flush .subitem-fields { padding-inline-start: 0; }
+    .subitem-toggle :global(.icon) {
+        flex: none;
+    }
+    .subitem-toggle span {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+    .flush .subitem-fields {
+        padding-inline-start: 0;
+    }
     .subitem-fields {
         display: grid;
         gap: var(--space-1);

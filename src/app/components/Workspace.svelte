@@ -59,7 +59,9 @@
             min-width: 0;
             min-height: 0;
         }
-        .map-column.closed { grid-template-rows: minmax(0, 1fr) var(--split-target) 0; }
+        .map-column.closed {
+            grid-template-rows: minmax(0, 1fr) var(--split-target) 0;
+        }
         .split {
             position: relative;
             z-index: var(--z-split);
@@ -72,17 +74,53 @@
             touch-action: none;
             user-select: none;
         }
-        .split::before { content: ""; position: absolute; background: var(--border-region); }
-        .split:is(:hover, :focus-visible)::before { background: var(--border-strong); }
-        .split.horizontal { cursor: row-resize; width: 100%; }
-        .split.horizontal::before { inset: 50% 0 auto; height: 1px; }
-        .split.vertical { cursor: col-resize; }
-        .split.vertical::before { inset: 0 auto 0 50%; width: 1px; }
-        .bottom-pane { display: grid; grid-template-rows: var(--row-h) minmax(0, 1fr); background: var(--bg-panel); min-height: 0; }
-        .bottom-pane[hidden] { display: none; }
-        .plot-pane { min-width: 0; min-height: 0; }
-        .bottom-tabs { display: flex; align-items: stretch; padding: 0 var(--space-3); gap: var(--space-2); background: var(--bg-sunken); }
-        .bottom-heading { flex: 1; align-items: stretch; }
+        .split::before {
+            content: "";
+            position: absolute;
+            background: var(--border-region);
+        }
+        .split:is(:hover, :focus-visible)::before {
+            background: var(--border-strong);
+        }
+        .split.horizontal {
+            cursor: row-resize;
+            width: 100%;
+        }
+        .split.horizontal::before {
+            inset: 50% 0 auto;
+            height: 1px;
+        }
+        .split.vertical {
+            cursor: col-resize;
+        }
+        .split.vertical::before {
+            inset: 0 auto 0 50%;
+            width: 1px;
+        }
+        .bottom-pane {
+            display: grid;
+            grid-template-rows: var(--row-h) minmax(0, 1fr);
+            background: var(--bg-panel);
+            min-height: 0;
+        }
+        .bottom-pane[hidden] {
+            display: none;
+        }
+        .plot-pane {
+            min-width: 0;
+            min-height: 0;
+        }
+        .bottom-tabs {
+            display: flex;
+            align-items: stretch;
+            padding: 0 var(--space-3);
+            gap: var(--space-2);
+            background: var(--bg-sunken);
+        }
+        .bottom-heading {
+            flex: 1;
+            align-items: stretch;
+        }
         .bottom-tab {
             display: flex;
             align-items: center;
@@ -91,12 +129,25 @@
             background: var(--bg-selected);
             box-shadow: inset 0 -2px var(--accent);
         }
-        .bottom-tabs small { margin: auto 0 auto auto; color: var(--text-secondary); }
+        .bottom-tabs small {
+            margin: auto 0 auto auto;
+            color: var(--text-secondary);
+        }
         @media (max-width: 680px) {
-            .workspace { display: flex; flex-direction: column; height: auto; }
-            .map-column { height: max(340px, 64dvh); }
-            .workspace > .split.vertical { display: none; }
-            .inspector { height: max(400px, 70dvh); }
+            .workspace {
+                display: flex;
+                flex-direction: column;
+                height: auto;
+            }
+            .map-column {
+                height: max(340px, 64dvh);
+            }
+            .workspace > .split.vertical {
+                display: none;
+            }
+            .inspector {
+                height: max(400px, 70dvh);
+            }
         }
     }
 </style>

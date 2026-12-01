@@ -47,8 +47,14 @@
 
 
 <style>
-    .parameters { display: grid; gap: var(--space-1); margin-block: var(--space-3); }
-    input { width: 100%; }
+    .parameters {
+        display: grid;
+        gap: var(--space-1);
+        margin-block: var(--space-3);
+    }
+    input {
+        width: 100%;
+    }
 </style>
 
 

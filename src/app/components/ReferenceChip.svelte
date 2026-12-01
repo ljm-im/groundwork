@@ -20,8 +20,14 @@
         font-size: var(--text-md);
         line-height: var(--leading-md);
     }
-    .ref-chip :global(.icon) { width: var(--icon-chip); height: var(--icon-chip); }
-    .ref-chip:global([data-selected]) { background: var(--bg-selected); box-shadow: inset 0 0 0 1px var(--accent); }
+    .ref-chip :global(.icon) {
+        width: var(--icon-chip);
+        height: var(--icon-chip);
+    }
+    .ref-chip:global([data-selected]) {
+        background: var(--bg-selected);
+        box-shadow: inset 0 0 0 1px var(--accent);
+    }
 </style>
 
 

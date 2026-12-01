@@ -36,8 +36,17 @@
 
 
 <style>
-    .choice-face { justify-content: flex-start; }
-    .choice-face span { min-width: 0; flex: 1; text-align: start; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+    .choice-face {
+        justify-content: flex-start;
+    }
+    .choice-face span {
+        min-width: 0;
+        flex: 1;
+        text-align: start;
+        overflow: hidden;
+        white-space: nowrap;
+        text-overflow: ellipsis;
+    }
 </style>
 
 

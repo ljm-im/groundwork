@@ -48,7 +48,11 @@
 
 
 <style>
-    .hint-area { grid-area: 1 / 1; width: max(0px, 100% - var(--space-2)); pointer-events: none; }
+    .hint-area {
+        grid-area: 1 / 1;
+        width: max(0px, 100% - var(--space-2));
+        pointer-events: none;
+    }
     #mode-hint, .hint-measure {
         display: flex;
         align-items: center;
@@ -61,8 +65,14 @@
         max-width: 100%;
         padding-inline: var(--space-2);
     }
-    #mode-hint[hidden] { display: none; }
-    .stacked #mode-hint { position: absolute; right: 0; bottom: calc(100% + var(--space-2)); }
+    #mode-hint[hidden] {
+        display: none;
+    }
+    .stacked #mode-hint {
+        position: absolute;
+        right: 0;
+        bottom: calc(100% + var(--space-2));
+    }
     .hint-measure {
         position: absolute;
         inset-inline-start: 0;
@@ -70,11 +80,29 @@
         width: max-content;
         visibility: hidden;
     }
-    .hint-entry, .hint-glyphs { display: flex; flex: none; align-items: center; gap: var(--space-1); }
-    .hint-entry, .hint-glyphs { white-space: nowrap; }
-    .hint-mouse { display: inline-flex; }
-    .mouse-name { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); overflow: hidden; }
-    .hint-glyphs :global(svg.icon) { width: 14px; height: 14px; }
+    .hint-entry, .hint-glyphs {
+        display: flex;
+        flex: none;
+        align-items: center;
+        gap: var(--space-1);
+    }
+    .hint-entry, .hint-glyphs {
+        white-space: nowrap;
+    }
+    .hint-mouse {
+        display: inline-flex;
+    }
+    .mouse-name {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        clip-path: inset(50%);
+        overflow: hidden;
+    }
+    .hint-glyphs :global(svg.icon) {
+        width: 14px;
+        height: 14px;
+    }
     kbd {
         display: inline-grid;
         place-items: center;
@@ -89,7 +117,9 @@
         line-height: 1;
         color: var(--text);
     }
-    kbd span { text-box: trim-both cap alphabetic; }
+    kbd span {
+        text-box: trim-both cap alphabetic;
+    }
     .hint-details {
         width: max-content;
         padding: var(--space-2);
@@ -107,7 +137,12 @@
         padding: 0;
         list-style: none;
     }
-    li { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; align-items: center; }
+    li {
+        display: grid;
+        grid-column: 1 / -1;
+        grid-template-columns: subgrid;
+        align-items: center;
+    }
 </style>
 
 

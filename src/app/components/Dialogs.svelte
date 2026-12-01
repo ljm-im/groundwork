@@ -69,7 +69,12 @@
             padding: 0;
             list-style: none;
         }
-        #affected-items button { border: 0; width: 100%; justify-content: start; text-align: start; }
+        #affected-items button {
+            border: 0;
+            width: 100%;
+            justify-content: start;
+            text-align: start;
+        }
     }
 </style>
 

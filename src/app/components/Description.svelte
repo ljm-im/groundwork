@@ -26,7 +26,14 @@
 
 
 <style>
-    textarea { display: block; width: 100%; height: auto; min-height: calc(4lh + 2 * var(--space-2)); resize: vertical; padding: var(--space-2); }
+    textarea {
+        display: block;
+        width: 100%;
+        height: auto;
+        min-height: calc(4lh + 2 * var(--space-2));
+        resize: vertical;
+        padding: var(--space-2);
+    }
 </style>
 
 

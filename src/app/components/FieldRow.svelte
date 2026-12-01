@@ -13,11 +13,25 @@
 
 
 <style>
-    .parameter-row.with-action { grid-template-columns: var(--parameter-name-width) minmax(0, 1fr) max-content var(--icon-button); }
-    .parameter-action { grid-column: 4; grid-row: 1; display: flex; }
-    label:not(.disabled) { cursor: pointer; }
-    .disabled { color: var(--text-disabled); }
-    .with-icon { display: flex; align-items: center; gap: var(--space-1); }
+    .parameter-row.with-action {
+        grid-template-columns: var(--parameter-name-width) minmax(0, 1fr) max-content var(--icon-button);
+    }
+    .parameter-action {
+        grid-column: 4;
+        grid-row: 1;
+        display: flex;
+    }
+    label:not(.disabled) {
+        cursor: pointer;
+    }
+    .disabled {
+        color: var(--text-disabled);
+    }
+    .with-icon {
+        display: flex;
+        align-items: center;
+        gap: var(--space-1);
+    }
     .read-only-value {
         display: flex;
         align-items: center;

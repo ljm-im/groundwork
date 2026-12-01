@@ -89,33 +89,94 @@
         border-bottom: 1px solid var(--border-region);
         background: var(--bg-sunken);
     }
-    .topbar-left, .menu-bar, .header-actions, .file-info { display: flex; align-items: center; }
-    .topbar-left, .file-info { gap: var(--space-2); }
-    .brand { width: var(--icon-button); height: var(--icon-button); flex: none; }
-    .menu-bar { margin-inline-start: var(--space-1); }
-    .menu-bar button { padding-inline: var(--space-2); border: 0; background: transparent; white-space: nowrap; }
-    .menu-bar button:hover { background: var(--bg-hover); }
-    .menu-bar button.active { background: var(--bg-selected); }
-    .file-info { min-width: 0; color: var(--text-secondary); font-size: var(--text-sm); }
-    .dot { width: 6px; height: 6px; background: var(--accent); border-radius: var(--radius-round); display: inline-block; flex: none; }
-    .dot.dirty { background: var(--warning); }
-    .dot.saving { background: var(--text-secondary); }
-    .dot.danger { background: var(--danger); }
-    #filename { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    .header-actions { justify-self: end; gap: var(--space-1); }
-    :global(.topbar-menu) { min-width: max-content; }
-    :global(.topbar-menu button) { column-gap: var(--space-6); }
+    .topbar-left, .menu-bar, .header-actions, .file-info {
+        display: flex;
+        align-items: center;
+    }
+    .topbar-left, .file-info {
+        gap: var(--space-2);
+    }
+    .brand {
+        width: var(--icon-button);
+        height: var(--icon-button);
+        flex: none;
+    }
+    .menu-bar {
+        margin-inline-start: var(--space-1);
+    }
+    .menu-bar button {
+        padding-inline: var(--space-2);
+        border: 0;
+        background: transparent;
+        white-space: nowrap;
+    }
+    .menu-bar button:hover {
+        background: var(--bg-hover);
+    }
+    .menu-bar button.active {
+        background: var(--bg-selected);
+    }
+    .file-info {
+        min-width: 0;
+        color: var(--text-secondary);
+        font-size: var(--text-sm);
+    }
+    .dot {
+        width: 6px;
+        height: 6px;
+        background: var(--accent);
+        border-radius: var(--radius-round);
+        display: inline-block;
+        flex: none;
+    }
+    .dot.dirty {
+        background: var(--warning);
+    }
+    .dot.saving {
+        background: var(--text-secondary);
+    }
+    .dot.danger {
+        background: var(--danger);
+    }
+    #filename {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+    .header-actions {
+        justify-self: end;
+        gap: var(--space-1);
+    }
+    :global(.topbar-menu) {
+        min-width: max-content;
+    }
+    :global(.topbar-menu button) {
+        column-gap: var(--space-6);
+    }
     @media (400px < width <= 480px) {
-        .topbar { gap: var(--space-1); padding-inline: var(--space-2); }
-        .topbar-left, .file-info { gap: var(--space-1); }
-        .menu-bar { margin-inline-start: 0; }
-        .menu-bar button { padding-inline: var(--space-1); }
+        .topbar {
+            gap: var(--space-1);
+            padding-inline: var(--space-2);
+        }
+        .topbar-left, .file-info {
+            gap: var(--space-1);
+        }
+        .menu-bar {
+            margin-inline-start: 0;
+        }
+        .menu-bar button {
+            padding-inline: var(--space-1);
+        }
     }
     @media (max-width: 400px) {
-        .topbar h1 { display: none; }
+        .topbar h1 {
+            display: none;
+        }
     }
     @media (display-mode: window-controls-overlay) {
-        :global(#app) { --overlay-topbar-h: env(titlebar-area-height, var(--topbar-h)); }
+        :global(#app) {
+            --overlay-topbar-h: env(titlebar-area-height, var(--topbar-h));
+        }
         .topbar {
             height: var(--overlay-topbar-h);
             container: topbar / inline-size;
@@ -124,7 +185,9 @@
             -webkit-app-region: drag;
             app-region: drag;
         }
-        .menu-bar button { height: var(--control-h); }
+        .menu-bar button {
+            height: var(--control-h);
+        }
         .brand, .menu-bar button, .header-actions button {
             min-height: 0;
             max-height: calc(var(--overlay-topbar-h) - 1px);
@@ -134,12 +197,20 @@
             app-region: no-drag;
         }
         @container topbar (max-width: 480px) {
-            .topbar-left, .file-info { gap: var(--space-1); }
-            .menu-bar { margin-inline-start: 0; }
-            .menu-bar button { padding-inline: var(--space-1); }
+            .topbar-left, .file-info {
+                gap: var(--space-1);
+            }
+            .menu-bar {
+                margin-inline-start: 0;
+            }
+            .menu-bar button {
+                padding-inline: var(--space-1);
+            }
         }
         @container topbar (max-width: 400px) {
-            .topbar h1 { display: none; }
+            .topbar h1 {
+                display: none;
+            }
         }
     }
 </style>

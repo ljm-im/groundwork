@@ -48,8 +48,12 @@
         gap: var(--space-1);
         padding: var(--space-1) var(--panel-inset);
     }
-    :global(.property-title > svg.icon) { margin-inline: var(--title-icon-inset); }
-    :global(.property-title .row-actions) { gap: var(--space-1); }
+    :global(.property-title > svg.icon) {
+        margin-inline: var(--title-icon-inset);
+    }
+    :global(.property-title .row-actions) {
+        gap: var(--space-1);
+    }
     input, h2 {
         min-width: 0;
         flex: 1;
@@ -57,7 +61,9 @@
         line-height: var(--leading-xl);
         font-weight: var(--weight-semibold);
     }
-    :global(.property-title) input { height: var(--property-name-h); }
+    :global(.property-title) input {
+        height: var(--property-name-h);
+    }
 </style>
 
 

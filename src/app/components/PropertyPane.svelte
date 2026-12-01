@@ -40,10 +40,27 @@
 
 
 <style>
-    .property-inspector { display: grid; grid-template-columns: minmax(0, 1fr); height: 100%; min-height: 0; }
-    .property-inspector.tabbed { grid-template-columns: var(--tabs-w) minmax(0, 1fr); }
-    .property-column { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); min-height: 0; }
-    hr { width: var(--icon-tab); margin: var(--space-1) 0; border: 0; border-top: 1px solid var(--border); }
+    .property-inspector {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+        height: 100%;
+        min-height: 0;
+    }
+    .property-inspector.tabbed {
+        grid-template-columns: var(--tabs-w) minmax(0, 1fr);
+    }
+    .property-column {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+        grid-template-rows: auto minmax(0, 1fr);
+        min-height: 0;
+    }
+    hr {
+        width: var(--icon-tab);
+        margin: var(--space-1) 0;
+        border: 0;
+        border-top: 1px solid var(--border);
+    }
     .property-content {
         padding: var(--space-6) var(--panel-inset) calc(var(--panel-inset) + var(--editor-clearance, 0px));
     }

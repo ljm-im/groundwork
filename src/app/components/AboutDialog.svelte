@@ -34,15 +34,48 @@
 
 
 <style>
-    .about { user-select: text; }
-    .about-body { display: grid; justify-items: center; gap: var(--space-2); text-align: center; }
-    .about-body img { width: calc(2 * var(--icon-button)); height: auto; }
-    #about-name { font-size: var(--text-lg); line-height: var(--leading-lg); font-weight: var(--weight-semibold); }
-    .meta { font-size: var(--text-sm); line-height: var(--leading-sm); color: var(--text-secondary); overflow-wrap: anywhere; }
-    a, .license-link { color: var(--accent); text-decoration: underline; }
-    a:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--focus-ring); }
-    .license-link { display: inline; min-height: 0; padding: 0; border: 0; background: transparent; }
-    .license-link:hover { background: transparent; }
+    .about {
+        user-select: text;
+    }
+    .about-body {
+        display: grid;
+        justify-items: center;
+        gap: var(--space-2);
+        text-align: center;
+    }
+    .about-body img {
+        width: calc(2 * var(--icon-button));
+        height: auto;
+    }
+    #about-name {
+        font-size: var(--text-lg);
+        line-height: var(--leading-lg);
+        font-weight: var(--weight-semibold);
+    }
+    .meta {
+        font-size: var(--text-sm);
+        line-height: var(--leading-sm);
+        color: var(--text-secondary);
+        overflow-wrap: anywhere;
+    }
+    a, .license-link {
+        color: var(--accent);
+        text-decoration: underline;
+    }
+    a:focus-visible {
+        outline: none;
+        box-shadow: 0 0 0 2px var(--focus-ring);
+    }
+    .license-link {
+        display: inline;
+        min-height: 0;
+        padding: 0;
+        border: 0;
+        background: transparent;
+    }
+    .license-link:hover {
+        background: transparent;
+    }
     pre {
         max-height: min(16rem, 40vh);
         overflow: auto;

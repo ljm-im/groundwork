@@ -39,10 +39,21 @@
 
 
 <style>
-    .list-row { position: relative; display: flex; align-items: center; min-height: var(--row-h); }
-    .list-row:hover { background-color: var(--bg-hover); }
-    .list-row:has(> button[aria-pressed="true"]) { background-color: var(--bg-selected); }
-    .list-row[draggable="true"]:not(:has(button.row-content)) { cursor: grab; }
+    .list-row {
+        position: relative;
+        display: flex;
+        align-items: center;
+        min-height: var(--row-h);
+    }
+    .list-row:hover {
+        background-color: var(--bg-hover);
+    }
+    .list-row:has(> button[aria-pressed="true"]) {
+        background-color: var(--bg-selected);
+    }
+    .list-row[draggable="true"]:not(:has(button.row-content)) {
+        cursor: grab;
+    }
     .row-content {
         flex: 1 1 0;
         display: flex;
@@ -57,21 +68,62 @@
         border-radius: 0;
         background: transparent;
     }
-    .row-content:hover:enabled { background: transparent; }
-    .list-row:has(> .row-controls) > .row-content { padding-inline-end: var(--space-1); }
-    .row-icon { display: inline-flex; }
-    .row-text { min-width: 0; }
-    .row-text > span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    .row-text small { display: block; color: var(--text-secondary); }
-    .row-controls { min-width: 0; padding-inline-end: var(--panel-inset); }
-    .described .row-content { align-items: flex-start; }
-    .described .row-icon { margin-block-start: 2px; }
-    .muted :is(.row-text, :global(small)) { color: var(--text-disabled); text-decoration: line-through; }
-    .outside { background: repeating-linear-gradient(45deg, var(--border) 0 1px, transparent 1px var(--stripe-step)) var(--bg-sunken); }
-    .referenced { box-shadow: inset 0 0 0 1px var(--warning); }
-    .insert-before::after, .insert-after::after { content: ""; position: absolute; inset: auto 0; height: 2px; background: var(--accent); pointer-events: none; }
-    .insert-before::after { top: 0; }
-    .insert-after::after { bottom: 0; }
+    .row-content:hover:enabled {
+        background: transparent;
+    }
+    .list-row:has(> .row-controls) > .row-content {
+        padding-inline-end: var(--space-1);
+    }
+    .row-icon {
+        display: inline-flex;
+    }
+    .row-text {
+        min-width: 0;
+    }
+    .row-text > span {
+        display: block;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+    .row-text small {
+        display: block;
+        color: var(--text-secondary);
+    }
+    .row-controls {
+        min-width: 0;
+        padding-inline-end: var(--panel-inset);
+    }
+    .described .row-content {
+        align-items: flex-start;
+    }
+    .described .row-icon {
+        margin-block-start: 2px;
+    }
+    .muted :is(.row-text, :global(small)) {
+        color: var(--text-disabled);
+        text-decoration: line-through;
+    }
+    .outside {
+        background: repeating-linear-gradient(45deg, var(--border) 0 1px, transparent 1px var(--stripe-step)) var(--bg-sunken);
+    }
+    .referenced {
+        box-shadow: inset 0 0 0 1px var(--warning);
+    }
+    .insert-before::after, .insert-after::after {
+        content: "";
+        position: absolute;
+        inset: auto 0;
+        height: 2px;
+        background: var(--accent);
+        pointer-events: none;
+    }
+    .insert-before::after {
+        top: 0;
+    }
+    .insert-after::after {
+        bottom: 0;
+    }
 </style>
 
 

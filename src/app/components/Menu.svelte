@@ -42,14 +42,40 @@
 
 
 <style>
-    .creation-menu { min-width: calc(var(--name-w) + 2 * var(--space-3)); max-width: calc(100vw - var(--space-2)); }
-    .context-menu { width: max-content; max-width: calc(100vw - 32px); }
-    .context-menu .menu-columns { display: flex; align-items: flex-start; }
-    .context-menu .menu-column { flex: none; width: max-content; max-width: 100%; }
-    .context-menu .menu-column button { white-space: nowrap; }
-    .menu-separator { flex: none; align-self: stretch; width: 1px; background: var(--border); }
-    .context-menu:global(.stacked) .menu-columns { flex-direction: column; }
-    .context-menu:global(.stacked) .menu-separator { width: auto; height: 1px; margin: var(--space-1) var(--space-2); }
+    .creation-menu {
+        min-width: calc(var(--name-w) + 2 * var(--space-3));
+        max-width: calc(100vw - var(--space-2));
+    }
+    .context-menu {
+        width: max-content;
+        max-width: calc(100vw - 32px);
+    }
+    .context-menu .menu-columns {
+        display: flex;
+        align-items: flex-start;
+    }
+    .context-menu .menu-column {
+        flex: none;
+        width: max-content;
+        max-width: 100%;
+    }
+    .context-menu .menu-column button {
+        white-space: nowrap;
+    }
+    .menu-separator {
+        flex: none;
+        align-self: stretch;
+        width: 1px;
+        background: var(--border);
+    }
+    .context-menu:global(.stacked) .menu-columns {
+        flex-direction: column;
+    }
+    .context-menu:global(.stacked) .menu-separator {
+        width: auto;
+        height: 1px;
+        margin: var(--space-1) var(--space-2);
+    }
 </style>
 
 

@@ -13,11 +13,43 @@
 
 <style>
     :global {
-        .sections { height: 100%; background: var(--bg-panel); display: grid; grid-template-rows: minmax(0, 1fr); }
-        .plots { min-height: 0; display: grid; grid-auto-columns: minmax(0, 1fr); grid-auto-flow: column; padding: 0 var(--space-2) var(--space-2); }
-        .plot { min-height: 0; min-width: 0; display: grid; grid-template-rows: var(--leading-sm) minmax(0, 1fr); gap: var(--space-2); padding: 0 var(--space-2); }
-        .plot-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--text-xs); line-height: var(--leading-sm); color: var(--text-secondary); }
-        .plot canvas { display: block; width: 100%; height: 100%; min-height: 0; min-width: 0; touch-action: none; }
+        .sections {
+            height: 100%;
+            background: var(--bg-panel);
+            display: grid;
+            grid-template-rows: minmax(0, 1fr);
+        }
+        .plots {
+            min-height: 0;
+            display: grid;
+            grid-auto-columns: minmax(0, 1fr);
+            grid-auto-flow: column;
+            padding: 0 var(--space-2) var(--space-2);
+        }
+        .plot {
+            min-height: 0;
+            min-width: 0;
+            display: grid;
+            grid-template-rows: var(--leading-sm) minmax(0, 1fr);
+            gap: var(--space-2);
+            padding: 0 var(--space-2);
+        }
+        .plot-title {
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+            font-size: var(--text-xs);
+            line-height: var(--leading-sm);
+            color: var(--text-secondary);
+        }
+        .plot canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+            min-height: 0;
+            min-width: 0;
+            touch-action: none;
+        }
     }
 </style>
 

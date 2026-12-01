@@ -4,7 +4,9 @@
 
 
 <style>
-    input:enabled { cursor: pointer; }
+    input:enabled {
+        cursor: pointer;
+    }
 </style>
 
 

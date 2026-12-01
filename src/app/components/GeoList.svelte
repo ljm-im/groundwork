@@ -63,11 +63,29 @@
 
 
 <style>
-    .geo-stack { margin-top: var(--space-1); }
-    .list-detail { display: flex; justify-content: flex-end; gap: var(--space-1); overflow: hidden; }
-    .field-detail { display: flex; align-items: center; gap: var(--space-1); white-space: nowrap; }
-    .flat-amount, .along { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    .flat-amount:global([data-overflow]) { visibility: hidden; }
+    .geo-stack {
+        margin-top: var(--space-1);
+    }
+    .list-detail {
+        display: flex;
+        justify-content: flex-end;
+        gap: var(--space-1);
+        overflow: hidden;
+    }
+    .field-detail {
+        display: flex;
+        align-items: center;
+        gap: var(--space-1);
+        white-space: nowrap;
+    }
+    .flat-amount, .along {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+    .flat-amount:global([data-overflow]) {
+        visibility: hidden;
+    }
 </style>
 
 
