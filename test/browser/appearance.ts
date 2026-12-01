@@ -448,7 +448,7 @@ export async function checkAbout(url: string, commit: string): Promise<void> {
         assert.equal(info.name, "Groundwork（石出）");
         assert.equal(info.description, "户外场地编辑器，为 agent 建模整理资料。");
         assert.equal(info.version, "v" + metadata.version + (commit ? "（" + commit.slice(0, 7) + "）" : ""));
-        assert.deepEqual(info.image, ["./groundwork.svg", ""]);
+        assert.deepEqual(info.image, ["./groundwork.svg", "Groundwork Logo"]);
         assert.equal(info.headings, 0);
         assert.deepEqual(info.links, [
             ["https://github.com/ljm-im/groundwork", "_blank", "noopener noreferrer", "https://github.com/ljm-im/groundwork"],

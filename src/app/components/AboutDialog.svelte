@@ -7,7 +7,7 @@
     onclose={close}
 >
     <div class="about-body">
-        <img src="./groundwork.svg" alt="">
+        <img src="./groundwork.svg" alt="Groundwork Logo">
         <div id="about-name">{i18n.t("app.name")}</div>
         <div>{i18n.t("about.description")}</div>
         <div class="meta">
