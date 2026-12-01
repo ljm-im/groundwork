@@ -44,11 +44,11 @@
         text-align: center;
     }
     .about-body img {
-        width: calc(2 * var(--icon-button));
+        width: calc(4 * var(--icon-button));
         height: auto;
     }
     #about-name {
-        font-size: var(--text-lg);
+        font-size: var(--text-3xl);
         line-height: var(--leading-lg);
         font-weight: var(--weight-semibold);
     }
