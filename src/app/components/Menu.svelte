@@ -80,19 +80,9 @@
 
 
 <script module lang="ts">
-    import { type IconName } from "./Icon.svelte";
+    import { type MenuItem } from "../types.ts";
 
-    export type MenuItem = {
-        id: string;
-        name: string;
-        reading?: string;
-        icon?: IconName;
-        builtin?: boolean;
-        selected?: boolean;
-        disabled?: boolean;
-        danger?: boolean;
-        branch?: boolean;
-    };
+    export { type MenuItem };
     export type MenuGroup = {
         title?: string;
         items: readonly MenuItem[];

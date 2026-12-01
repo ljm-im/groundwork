@@ -7,10 +7,10 @@ import { type Issue } from "../../core/design/results.ts";
 import { controlOwner, curveMember, geometryPath, type GeoControl } from "../../core/edit/geoControls.ts";
 import { canRemoveNode, canSetManual, isEndpoint, segmentRemovalIndex } from "../../core/edit/paths.ts";
 import { type Selection } from "../../core/edit/types.ts";
+import { type MenuItem } from "../types.ts";
 import { geoAt } from "./geoTools.ts";
 import { nodeModes, segmentTypes } from "./inspector.ts";
 type Editor = import("./session.svelte.ts").Editor;
-type MenuItem = import("../components/Menu.svelte").MenuItem;
 
 type Action = MenuItem & { run: (editor: Editor) => void };
 type Group = {

@@ -1,5 +1,6 @@
 import { DesignError, problemPath } from "../core/design/problems.ts";
 import { MessageError } from "../core/message.ts";
+import { type IconName } from "./icons.ts";
 import * as i18n from "./i18n.svelte.ts";
 import { type ControlPreview, type GeoControl } from "../core/edit/geoControls.ts";
 import { type Point, type Section } from "../core/design/v5.ts";
@@ -17,6 +18,18 @@ export type Tab = "terrain" | "inputs" | "marks" | "issues" | "layers";
 
 export type Tool = "select" | "textMark" | "scaleMark" | DrawTool;
 export type Layer = keyof typeof layerDefaults;
+
+export type MenuItem = {
+    id: string;
+    name: string;
+    reading?: string;
+    icon?: IconName;
+    builtin?: boolean;
+    selected?: boolean;
+    disabled?: boolean;
+    danger?: boolean;
+    branch?: boolean;
+};
 
 type GestureStart = {
     screen: Point;
