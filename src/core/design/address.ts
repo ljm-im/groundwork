@@ -4,12 +4,12 @@ export function readAt(root: object, path: Address): unknown {
     return path.reduce<unknown>((v, k) => v && typeof v === "object" && Object.hasOwn(v, k) ? Reflect.get(v, k) : undefined, root);
 }
 
-function setOwn(root: object, key: string | number, value: unknown) {
+function setOwn(root: object, key: string | number, value: unknown): void {
     if (key === "__proto__") Object.defineProperty(root, key, { value, enumerable: true, configurable: true, writable: true });
     else Reflect.set(root, key, value);
 }
 
-export function writeAt(root: object, path: Address, value: unknown) {
+export function writeAt(root: object, path: Address, value: unknown): void {
     let parent = root;
     for (const [i, part] of path.slice(0, -1).entries()) {
         if (!Object.hasOwn(parent, part) || Reflect.get(parent, part) === undefined)
@@ -33,6 +33,6 @@ export function copyAt<T extends object>(root: T, path: Address, value: unknown)
     return copy;
 }
 
-export function jsonPath(path: Address) {
+export function jsonPath(path: Address): string {
     return path.map((k, i) => typeof k === "number" ? "[" + k + "]" : (i ? "." : "") + k).join("");
 }

@@ -7,7 +7,7 @@ import { textFits, textGap } from "./textLayout.ts";
 const zeroRank = contourStyle.lines.length;
 const factors = [2, 5] as const;
 
-export function contourIntervals(base: number, largest: number) {
+export function contourIntervals(base: number, largest: number): number[] {
     const intervals = [base];
     for (let power = 0; intervals.at(-1)! < largest; power++) {
         intervals.push(2 * intervals.at(-1)!);
@@ -16,7 +16,7 @@ export function contourIntervals(base: number, largest: number) {
     return intervals;
 }
 
-export function contourIntervalIndex(intervals: readonly number[], minimum: number) {
+export function contourIntervalIndex(intervals: readonly number[], minimum: number): number {
     let low = 0, high = intervals.length - 1;
     while (low < high) {
         const middle = (low + high) >>> 1;
@@ -26,12 +26,12 @@ export function contourIntervalIndex(intervals: readonly number[], minimum: numb
     return low;
 }
 
-export function contourRank(level: number, intervalIndex = 0) {
+export function contourRank(level: number, intervalIndex = 0): number {
     if (level === 0) return zeroRank;
     return Math.min(contourTier(level, intervalIndex), zeroRank - 1);
 }
 
-function contourTier(level: number, tier: number) {
+function contourTier(level: number, tier: number): number {
     while (level) {
         const factor = factors[tier % factors.length];
         if (level % factor !== 0) break;
@@ -49,7 +49,7 @@ type Slopes = {
 };
 const slopes = new WeakMap<Float32Array, Slopes>();
 
-function cellSlopes(grid: Grid, { values: v, defined: d }: FieldSamples) {
+function cellSlopes(grid: Grid, { values: v, defined: d }: FieldSamples): Slopes {
     const cached = slopes.get(v);
     if (cached?.grid === grid && cached.defined === d) return cached;
     const { width, height } = grid, cols = width - 1, rows = height - 1;
@@ -97,7 +97,7 @@ export type ContourLine = {
 type Segment = (rank: number, value: number, from: Point, to: Point, label: boolean,
     crossing: { edges: Link["edges"]; level: number; tier: number; spacing: number }) => void;
 
-export function traceContours(grid: Grid, samples: FieldSamples, base: number, scale: number, segment: Segment, connectCorners = false) {
+export function traceContours(grid: Grid, samples: FieldSamples, base: number, scale: number, segment: Segment, connectCorners = false): void {
     const { width, height, step } = grid, cols = width - 1, rows = height - 1, v = samples.values;
     if (cols < 1 || rows < 1) return;
     const { steepest, maximum } = cellSlopes(grid, samples);
@@ -141,9 +141,9 @@ export function traceContours(grid: Grid, samples: FieldSamples, base: number, s
 
 type FieldDomain = { grid: Grid; defined: Uint8Array };
 
-function isBoundaryEdge(edge: number, { grid: { width, height }, defined }: FieldDomain) {
+function isBoundaryEdge(edge: number, { grid: { width, height }, defined }: FieldDomain): boolean {
     const k = Math.floor(edge / 2), x = k % width, y = Math.floor(k / width), vertical = edge % 2 === 1;
-    const cellDefined = (i: number, j: number) => {
+    const cellDefined = (i: number, j: number): number | false => {
         if (i < 0 || i >= width - 1 || j < 0 || j >= height - 1) return false;
         const a = j * width + i;
         return defined[a] && defined[a + 1] && defined[a + width] && defined[a + width + 1];
@@ -159,7 +159,7 @@ export function connectContourLinks(value: number, tier: number, links: Link[], 
         if (adjacent) adjacent.push(link);
         else junctions.set(edge, [link]);
     }
-    function trace(first: Link, start: number) {
+    function trace(first: Link, start: number): void {
         const spans: Span[] = [];
         let link: Link | undefined = first, edge = start;
         while (link && unvisited.delete(link)) {
@@ -202,7 +202,7 @@ function clip(a: Point, b: Point, box: Box): [number, number] | undefined {
 }
 
 export function contourLabels(lines: readonly ContourLine[], width: number, height: number, screen: (p: Point) => Point,
-    measure: (value: number) => Box, obstacles: readonly Box[] = []) {
+    measure: (value: number) => Box, obstacles: readonly Box[] = []): { value: number; id?: number; point: Point; box: Box; }[] {
     const { labelInset, labelGap, labelLength } = contourStyle;
     const viewport: Box = [0, 0, width, height], interior: Box = [labelInset, labelInset, width - labelInset, height - labelInset];
     const center: Point = [width / 2, height / 2];
@@ -249,7 +249,7 @@ type Contours = {
 };
 const contours = new WeakMap<Float32Array, Contours>();
 
-export function fieldContours(grid: Grid, samples: FieldSamples, precision: number, scale: number) {
+export function fieldContours(grid: Grid, samples: FieldSamples, precision: number, scale: number): Contours {
     const cached = contours.get(samples.values);
     const { defined } = samples;
     if (cached?.grid === grid && cached.defined === defined && cached.precision === precision && cached.scale === scale) return cached;

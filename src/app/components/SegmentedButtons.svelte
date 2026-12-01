@@ -64,7 +64,7 @@
         tip
     }: Props = $props();
 
-    function activate(button: HTMLButtonElement, id: Id) {
+    function activate(button: HTMLButtonElement, id: Id): void {
         const focused = document.activeElement === button;
         const work = choose(id);
         if (focused && work) void work.then(tick).then(() => {
@@ -72,7 +72,7 @@
         });
     }
 
-    function move(event: KeyboardEvent & { currentTarget: HTMLButtonElement }) {
+    function move(event: KeyboardEvent & { currentTarget: HTMLButtonElement }): void {
         const { key, currentTarget } = event;
         if (composingKey(event) || key !== "ArrowLeft" && key !== "ArrowRight") return;
         const buttons = [...currentTarget.parentElement!.querySelectorAll<HTMLButtonElement>("button:enabled")];

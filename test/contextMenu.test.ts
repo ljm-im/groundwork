@@ -12,14 +12,14 @@ import { fixtureMark, fixtureSection, withNodeSlope, literalCurve, addLayer, ope
 
 const selection = (id: string): Selection => ({ kind: "geoNode", id });
 const hit = (role: GeoControl["role"], path = 0, index = 0): GeoControl => ({ role, path, index, point: [0, 0] });
-const titles = (columns: ReturnType<typeof contextMenuColumns>) => columns.map(column => column.map(group => group.title));
-const names = (columns: ReturnType<typeof contextMenuColumns>) => columns.map(column => column.flatMap(group => group.items.map(item => item.name)));
+const titles = (columns: ReturnType<typeof contextMenuColumns>): string[][] => columns.map(column => column.map(group => group.title));
+const names = (columns: ReturnType<typeof contextMenuColumns>): string[][] => columns.map(column => column.flatMap(group => group.items.map(item => item.name)));
 
 test("Contour, curve and region menus follow the actual geometry and semantic owners", () => {
     const d = syntheticDesign(), n = d.geoNodes[1];
     assert(n.construction.type === "outline");
     n.construction.outlines.push(fixtureCurve(d, rect(-16, -10, -13, -5).outlines[0]));
-    const menu = (control?: GeoControl) => contextMenuColumns(resolveDesign(d), selection("T"), true, control);
+    const menu = (control?: GeoControl): ReturnType<typeof contextMenuColumns> => contextMenuColumns(resolveDesign(d), selection("T"), true, control);
     const semantic = ["轮廓 2", "区域", "地件"], curveActions = ["全部节点改为自动平滑", "全部线段改为直线"];
     for (const role of ["vertex", "in", "out"] as const) {
         const groups = menu(hit(role, 1));
@@ -63,7 +63,7 @@ test("Parameter geometry menus show member operations for profiles and peaks", (
     n.function = mountain;
     mountain.ridges.push(fixtureCurve(d, { curve: withNodeSlope(ridge, 2) }, ["h", "slope"]), fixtureCurve(d, { curve: ridge }, ["h", "slope"]));
     mountain.peaks.push({ at: holdPoint(d, [0, 0], newGeometryName), height: 3, radius: 18, noise: 0, scale: 1 });
-    const menu = (control?: GeoControl) => contextMenuColumns(resolveDesign(d), selection("T"), true, control);
+    const menu = (control?: GeoControl): ReturnType<typeof contextMenuColumns> => contextMenuColumns(resolveDesign(d), selection("T"), true, control);
     const first = menu(hit("segment", -2, 0));
     assert.deepEqual(titles(first), [["线段类型", "线段", "曲线"], ["山脊 2", "地件"]]);
     assert.deepEqual(names(first)[1].slice(0, 2), ["复制山脊", "删除山脊"]);

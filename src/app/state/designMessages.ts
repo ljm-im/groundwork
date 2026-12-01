@@ -7,7 +7,7 @@ import { gridStep, markParameters } from "../../core/design/functionTable.ts";
 import { type Design } from "../../core/design/v5.ts";
 import { errorText } from "../types.ts";
 
-function geoProperty(path: Address) {
+function geoProperty(path: Address): string | undefined {
     const [group, item] = path;
     if (group === "field") return i18n.t("common.outputTo");
     if (group === "construction") {
@@ -21,7 +21,7 @@ function geoProperty(path: Address) {
 
 type ProblemContext = "location" | "property" | "message";
 
-export function designProblemText({ location, message: detail }: DesignProblem, d: Design, context: ProblemContext = "location") {
+export function designProblemText({ location, message: detail }: DesignProblem, d: Design, context: ProblemContext = "location"): string {
     const message = i18n.render(detail);
     if (!location || context === "message") return message;
     const { kind, path } = location;
@@ -60,6 +60,6 @@ export function designProblemText({ location, message: detail }: DesignProblem, 
     return prefix ? prefix + " " + message : message;
 }
 
-export function designErrorText(error: unknown, d: Design, context?: ProblemContext) {
+export function designErrorText(error: unknown, d: Design, context?: ProblemContext): string {
     return error instanceof DesignError ? [...new Set(error.problems.map(problem => designProblemText(problem, d, context)))].join("\n") : errorText(error);
 }

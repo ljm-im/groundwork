@@ -123,14 +123,14 @@
     let current = $derived(enabled.some(item => item.id === active) || back && active === backId ? active :
         selected ?? enabled[0]?.id ?? (back ? backId : undefined));
 
-    function itemButton(targets: HTMLButtonElement[], id: string | undefined) {
+    function itemButton(targets: HTMLButtonElement[], id: string | undefined): HTMLButtonElement | undefined {
         if (id === undefined) return;
         return targets.find(button => id === backId ? button.classList.contains("ref-back") : button.dataset.option === id);
     }
     onMount(() => {
         if (!inputNavigation) void tick().then(() => focusPopupOnOpen(list, pointerOpened, openingKey));
     });
-    function keyboard(e: KeyboardEvent) {
+    function keyboard(e: KeyboardEvent): void {
         if (composingKey(e)) return;
         if (e.key === "Escape") {
             e.preventDefault();

@@ -26,11 +26,11 @@ export function literalCurve(d: Design, value: Held | string): Curve {
     return item.curve;
 }
 
-export function rect(x0: number, y0: number, x1: number, y1: number) {
+export function rect(x0: number, y0: number, x1: number, y1: number): { type: "outline"; outlines: { curve: ClosedCurve; }[]; } {
     return { type: "outline" as const, outlines: [{ curve: polygon([[x0, y0], [x1, y0], [x1, y1], [x0, y1]]) }] };
 }
 
-export function resolvedRect(x0: number, y0: number, x1: number, y1: number) {
+export function resolvedRect(x0: number, y0: number, x1: number, y1: number): { type: "outline"; outlines: ClosedCurve[]; } {
     const { type, outlines } = rect(x0, y0, x1, y1);
     return { type, outlines: outlines.map(item => item.curve) };
 }
@@ -68,13 +68,13 @@ export function fixtureConstruction(d: Design, c: FixtureConstruction): Construc
 
 export function fixtureFunction(d: Design, value: FixtureFunction): GeoFunction {
     const f = structuredClone(value);
-    const point = (at: FixturePosition) => Array.isArray(at) ? holdPoint(d, at, newGeometryName) : at;
+    const point = (at: FixturePosition): PointHolder => Array.isArray(at) ? holdPoint(d, at, newGeometryName) : at;
     if (f.type === "coast")
         return { ...f, shore: fixtureCurve(d, f.shore), harbor: { ...f.harbor, center: point(f.harbor.center) } };
     if (f.type === "slope")
         return { ...f, center: point(f.center), lines: f.lines.map(curve => fixtureCurve(d, curve, ["h"])) };
     if (f.type === "mountain") {
-        const profile = (curve: CurveTemplate<ProfileCurve>) => fixtureCurve(d, curve, ["h", "slope"]);
+        const profile = (curve: CurveTemplate<ProfileCurve>): Held<NodeRecords & { ease?: boolean; }> => fixtureCurve(d, curve, ["h", "slope"]);
         return { ...f, ridges: f.ridges.map(profile), valleys: f.valleys.map(profile), peaks: f.peaks.map(peak => ({ ...peak, at: point(peak.at) })) };
     }
     return f;

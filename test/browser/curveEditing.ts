@@ -12,7 +12,7 @@ import { startChromium } from "./chromium.ts";
 import { installPickers } from "./filePickers.ts";
 import { checkLineDragging } from "./mapSelection.ts";
 import { withLayeredMap } from "./layeredMapFixture.ts";
-import { withCurveMap } from "./curveMapFixture.ts";
+import { withCurveMap, type Stroke } from "./curveMapFixture.ts";
 import { pathHandle } from "../../src/core/design/path.ts";
 import { mapColors, overlay } from "../../src/render/palette.ts";
 
@@ -34,7 +34,7 @@ declare global {
     interface Window { curveEditingProbe: Probe }
 }
 
-async function observeCurveEditing() {
+async function observeCurveEditing(): Promise<void> {
     const probe: Probe = {};
     window.curveEditingProbe = probe;
     const mapModule = "/src/render/map.ts", terrainModule = "/src/core/design/results.ts";
@@ -60,7 +60,7 @@ async function observeCurveEditing() {
     };
 }
 
-async function checkDrawnCurves(url: string) {
+async function checkDrawnCurves(url: string): Promise<void> {
     const design = syntheticDesign(), filename = "drawn-curve-editing.json";
     const mountain = { ...addLayer(design, "M", rect(-45, -33, 12, 30), defaultFunction(design, "mountain", newGeometryName)), label: "山" };
     const slope = { ...addLayer(design, "S", rect(17, -24, 53, 24), {
@@ -69,12 +69,12 @@ async function checkDrawnCurves(url: string) {
     design.geoNodes = [addLayer(design, "G", rect(-60, -47, 60, 47), { type: "ground", value: 4 }), mountain, slope];
     design.sections = [fixtureSection(design, { id: "Q", label: "剖面线 Q", points: [[-48, -37], [35, -37]], showLabel: false })];
     const browser = await startChromium(), { cdp, click, evaluate, key, mouse, wait, saved, fileAction } = browser;
-    const frame = () => evaluate(() => window.curveEditingProbe.frame!);
-    const paint = () => evaluate(() => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
-    const text = (selector: string) => evaluate(s => document.querySelector<HTMLElement>(s)?.innerText.trim() ?? "", selector);
-    const disk = () => evaluate(name => window.disk(name), filename);
-    const authored = async () => parseDesign(await disk(), true);
-    const undo = async () => {
+    const frame = (): Promise<Frame> => evaluate(() => window.curveEditingProbe.frame!);
+    const paint = (): Promise<void> => evaluate(() => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
+    const text = (selector: string): Promise<string> => evaluate(s => document.querySelector<HTMLElement>(s)?.innerText.trim() ?? "", selector);
+    const disk = (): Promise<string> => evaluate(name => window.disk(name), filename);
+    const authored = async (): Promise<import("../../src/app/types.ts").Design> => parseDesign(await disk(), true);
+    const undo = async (): Promise<void> => {
         await click("#undo");
         await saved();
         await paint();
@@ -83,12 +83,12 @@ async function checkDrawnCurves(url: string) {
         const { origin, scale } = await frame();
         return [origin[0] + x * scale, origin[1] - y * scale];
     }
-    async function tap(p: Point, button = "left", clickCount = 1) {
+    async function tap(p: Point, button = "left", clickCount = 1): Promise<void> {
         const [x, y] = await screen(p);
         for (const type of ["mousePressed", "mouseReleased"])
             await cdp("Input.dispatchMouseEvent", { type, x, y, button, clickCount });
     }
-    async function tapVertex(p: Point, index: number) {
+    async function tapVertex(p: Point, index: number): Promise<void> {
         const visited = [];
         for (let i = 0; i < 4; i++) {
             await tap(p);
@@ -99,13 +99,13 @@ async function checkDrawnCurves(url: string) {
         }
         assert.fail("Vertex " + index + " at " + p.join(",") + " was not selected. " + JSON.stringify(visited));
     }
-    async function drag(a: Point, b: Point, preview?: () => Promise<void>) {
+    async function drag(a: Point, b: Point, preview?: () => Promise<void>): Promise<void> {
         await mouse("mousePressed", ...a);
         await mouse("mouseMoved", ...b);
         await preview?.();
         await mouse("mouseReleased", ...b);
     }
-    async function screenshot(name: string, reveal?: string, crop?: [Point, Point]) {
+    async function screenshot(name: string, reveal?: string, crop?: [Point, Point]): Promise<void> {
         if (!process.env.GROUNDWORK_BROWSER_OUTPUT) return;
         await wait(() => !document.querySelector("#toast")?.textContent?.trim());
         if (reveal) {
@@ -125,14 +125,14 @@ async function checkDrawnCurves(url: string) {
             await paint();
         }
     }
-    const nodeRow = (id: string) => "[data-curve-node=" + JSON.stringify(id) + "]";
-    const ridge = async (i = 0) => {
+    const nodeRow = (id: string): string => "[data-curve-node=" + JSON.stringify(id) + "]";
+    const ridge = async (i = 0): Promise<Curve> => {
         const n = resolveDesign(await authored()).geoNodes.find(n => n.id === "M")!;
         return geometryPath(n, -1 - i)!;
     };
-    const section = async () => resolveDesign(await authored()).sections[0].points;
+    const section = async (): Promise<[Point, Point]> => resolveDesign(await authored()).sections[0].points;
     const ridgeInput = "button.geometry-box[aria-label=山脊线]";
-    async function closedCheckbox(index: number) {
+    async function closedCheckbox(index: number): Promise<{ id: string; checked: boolean; disabled: boolean; }> {
         return await evaluate(({ index, selector }) => {
             const input = document.querySelectorAll(selector)[index]?.closest(".parameter-row")?.nextElementSibling?.querySelector("input");
             if (!input) throw Error("The ridge has no closed checkbox");
@@ -167,7 +167,7 @@ async function checkDrawnCurves(url: string) {
         await paint();
         const id = (await frame()).selected!;
         assert(!["G", "M", "S"].includes(id));
-        const boundary = async () => geometryPath(resolveDesign(await authored()).geoNodes.find(n => n.id === id)!, 0)!;
+        const boundary = async (): Promise<Curve> => geometryPath(resolveDesign(await authored()).geoNodes.find(n => n.id === id)!, 0)!;
         const before = await boundary();
         assert.deepEqual(before.nodes.map((_, i) => segmentType(before, i)), ["line", "line", "line"]);
         await tapVertex(before.nodes[1].p, 1);
@@ -299,7 +299,7 @@ async function checkDrawnCurves(url: string) {
     }
 }
 
-export async function checkCurveEditing(url: string) {
+export async function checkCurveEditing(url: string): Promise<void> {
     await checkDrawnCurves(url);
     await withLayeredMap(url, "boundary-controls", async ({ at, authored, cdp, click, drag, evaluate, fit, key, panel, point, property, saved, screenshot, tap, text, undo, wait }) => {
         const region = "[data-geo-node=A]", status = ".drawing-status";
@@ -453,7 +453,7 @@ export async function checkCurveEditing(url: string) {
 
         await tapLayer([-35, 25], "holder", "M");
         const line = await curve();
-        const strokeAt = async (index: number) => {
+        const strokeAt = async (index: number): Promise<Stroke | undefined> => {
             const f = await frame(), start = pixels(f, line.nodes[index].p, true), end = pixels(f, pathHandle(line, index, "out"), true);
             return (await evaluate(() => window.curveMapProbe.strokes)).find(s => s.width === overlay.controlLine &&
                 s.points.length === 2 && distance(s.points[0], start) < .01 && distance(s.points[1], end) < .01);
@@ -464,7 +464,7 @@ export async function checkCurveEditing(url: string) {
         await screenshot("handle-dashes", { x: left, y: top, width: right - left, height: bottom - top });
         const handle = pathHandle(line, 2, "out"), holderPath = (await frame()).selectionPath;
         assert.equal(holderPath?.at(-1)?.kind, "holder");
-        const assertDraggingHandle = async () => {
+        const assertDraggingHandle = async (): Promise<void> => {
             assert.deepEqual((await frame()).selectionPath, holderPath);
             const dots = await evaluate(() => window.curveMapProbe.dots);
             assert.equal(dots.filter(dot => dot.color === mapColors.light.accent).length, 1);

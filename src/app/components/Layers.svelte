@@ -66,7 +66,7 @@
     let fields = $derived(fieldIds(editor.project.design.fields).map(id => ({ id, name: declarationName(editor.project.design, "field", id)!, builtin: isBuiltin("field", id) })));
     const gridModes = [{ id: "meters", name: i18n.t("layers.fixedMeters") }, { id: "pixels", name: i18n.t("layers.fixedPixels") }];
     const mapLayers = ["geoNodes", "labels", "sections", "marks", "issues", "geometry"] as const;
-    function spacing(value: number) {
+    function spacing(value: number): void {
         if (!Number.isFinite(value) || value <= 0) throw Error(i18n.t("errors.gridSpacing"));
     }
 </script>

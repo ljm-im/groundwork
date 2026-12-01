@@ -23,11 +23,11 @@
     let systemDark = $state(systemTheme.matches);
     let theme = $derived(resolveTheme(appearance, systemDark));
 
-    function contextMenu(event: MouseEvent) {
+    function contextMenu(event: MouseEvent): void {
         if (event.target instanceof Element && event.target.closest("#about-dialog")) return;
         if (!isEditableText(event.target)) event.preventDefault();
     }
-    function chooseAppearance(value: Appearance) {
+    function chooseAppearance(value: Appearance): void {
         appearance = value;
         saveAppearance(value);
     }
@@ -40,7 +40,7 @@
                 return !editor.workPending();
             };
         }
-        function changed(event: MediaQueryListEvent) {
+        function changed(event: MediaQueryListEvent): void {
             systemDark = event.matches;
         }
         systemTheme.addEventListener("change", changed);

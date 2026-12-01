@@ -13,16 +13,16 @@ import { type Selection } from "./types.ts";
 type Graph = ReturnType<typeof curveGraph>;
 type ProfileEdit = { insertAfter?: number; mergeAt?: number; extendFrom?: number; redraw?: (p: Point) => number };
 
-function valueKey(slot: CurveSlot, id: string, q: NodeQuantity) {
+function valueKey(slot: CurveSlot, id: string, q: NodeQuantity): string {
     return slot.holder!.key + "." + nodeQuantityPath(id, q).join(".");
 }
 
-function removedNodes(before: Curve, after: Curve) {
+function removedNodes(before: Curve, after: Curve): string[] {
     const surviving = new Set(after.nodes.map(n => n.id));
     return before.nodes.flatMap(n => surviving.has(n.id) ? [] : [n.id]);
 }
 
-function nodeRemovalUsers(d: Design, graph: Graph, placements: CurveSlot[], ids: string[], path?: Address) {
+function nodeRemovalUsers(d: Design, graph: Graph, placements: CurveSlot[], ids: string[], path?: Address): Slot[] {
     if (!ids.length || !placements.length) return [];
     const dropped = new Set(placements.flatMap(slot => slot.holder ? ids.flatMap(id =>
         nodeQuantities(slot.holder!.kind).map(q => valueKey(slot, id, q))) : []));
@@ -34,23 +34,23 @@ function nodeRemovalUsers(d: Design, graph: Graph, placements: CurveSlot[], ids:
     });
 }
 
-function requireUnusedNodes(uses: Slot[]) {
+function requireUnusedNodes(uses: Slot[]): void {
     if (uses.length) throw new MessageError(message("errors.referenced", { uses: sequence(uses.map(slotName), "\n", true) }));
 }
 
-export function curveNodePointUsers(d: Design, id: string, ids?: readonly string[]) {
+export function curveNodePointUsers(d: Design, id: string, ids?: readonly string[]): PointSlot[] {
     if (ids?.length === 0) return [];
     return (geometryUsers(d).get(id) ?? []).filter((slot): slot is PointSlot =>
         !("kind" in slot) && "node" in slot.value && (!ids || ids.includes(slot.value.node)));
 }
 
-export function curveNodeUsers(d: Design, slot: CurveSlot, index: number, graph = curveGraph(d)) {
+export function curveNodeUsers(d: Design, slot: CurveSlot, index: number, graph = curveGraph(d)): { parameters: Slot[]; points: PointSlot[]; } {
     const { id, curve } = graph.source(slot), ids = [curve.nodes[index].id];
     return { parameters: nodeRemovalUsers(d, graph, graph.curvePlacements(id).map(graph.ofHolder), ids), points: curveNodePointUsers(d, id, ids) };
 }
 
 export function seedProfile(curve: ProfileCurve, quantities: readonly NodeQuantity[], tolerance: number, ease: boolean, height: (p: Point) => number,
-    numberAt?: (i: number, q: NodeQuantity) => number) {
+    numberAt?: (i: number, q: NodeQuantity) => number): ProfileCurve {
     const slopeLine = quantities.length === 1;
     for (const q of quantities) {
         for (const [i, node] of curve.nodes.entries()) {
@@ -65,7 +65,7 @@ export function seedProfile(curve: ProfileCurve, quantities: readonly NodeQuanti
             const span = profile.span(profile.nodeStation(i), ease);
             if (!span) node[q] = q === "slope" ? defaultNodeSlope : 0;
             else {
-                const value = ({ index, value }: typeof span.a) => typeof value === "number" ? value : numberAt?.(index, q) ?? 0;
+                const value = ({ index, value }: typeof span.a): number => typeof value === "number" ? value : numberAt?.(index, q) ?? 0;
                 node[q] = span.a === span.b ? value(span.a) : profileMix(value(span.a), value(span.b), span.t);
             }
         }
@@ -80,15 +80,15 @@ function quantityReader(d: Design, graph: Graph) {
 }
 
 function updateProfile(graph: Graph, slot: CurveSlot, shape: Curve, tolerance: number,
-    read: ReturnType<typeof quantityReader>, edit: ProfileEdit) {
+    read: ReturnType<typeof quantityReader>, edit: ProfileEdit): ProfileCurve {
     const holder = slot.holder!, previous = graph.materialize(slot), offset = graph.offset(slot);
     const curve: ProfileCurve = translateCurve(structuredClone(shape), offset);
     const quantities = nodeQuantities(holder.kind), ease = holder.kind === "line" ? !!graph.holder(holder).value.ease : true;
     const indices = new Map(previous.nodes.map((n, i) => [n.id, i]));
     for (const q of quantities) {
         let profile: ReturnType<typeof lineProfile> | undefined;
-        const current = (i: number) => read(slot, previous.nodes[i].id, q);
-        const insertedValue = (i: number, point: Point) => {
+        const current = (i: number): number => read(slot, previous.nodes[i].id, q);
+        const insertedValue = (i: number, point: Point): number => {
             profile ??= lineProfile(previous, tolerance, q);
             const s = profile.stationOnSegment(i, point), span = profile.span(s, ease)!;
             return profileMix(current(span.a.index), current(span.b.index), span.t);
@@ -123,11 +123,11 @@ function updateProfile(graph: Graph, slot: CurveSlot, shape: Curve, tolerance: n
     return curve;
 }
 
-function sameNodes(a: Curve, b: Curve) {
+function sameNodes(a: Curve, b: Curve): boolean {
     return a.closed === b.closed && a.nodes.length === b.nodes.length && a.nodes.every((n, i) => n.id === b.nodes[i].id);
 }
 
-export function editCurve<T>(d: Design, selection: Selection, index: number, change: (curve: Curve, local: (p: Point) => Point) => T, edit?: ProfileEdit) {
+export function editCurve<T>(d: Design, selection: Selection, index: number, change: (curve: Curve, local: (p: Point) => Point) => T, edit?: ProfileEdit): T | undefined {
     const slot = geometrySlot(d, selection.id, index, selection.kind === "geometry");
     if (slot) return editCurveSource(d, slot.key, change, edit);
 }
@@ -136,7 +136,7 @@ export function localPoint([x, y]: Point, p: Point): Point {
     return x || y ? [p[0] - x, p[1] - y] : p;
 }
 
-export function editCurveSource<T>(d: Design, key: string, change: (curve: Curve, local: (p: Point) => Point) => T, edit: ProfileEdit = {}) {
+export function editCurveSource<T>(d: Design, key: string, change: (curve: Curve, local: (p: Point) => Point) => T, edit: ProfileEdit = {}): T | undefined {
     const graph = curveGraph(d), slot = graph.slots.get(key);
     if (!slot) return;
     const source = graph.source(slot), offset = graph.offset(slot), next = structuredClone(source.curve);
@@ -167,7 +167,7 @@ export function editCurveSource<T>(d: Design, key: string, change: (curve: Curve
     return result;
 }
 
-export function setCurveOverride(d: Design, key: string, index: number, q: NodeQuantity, override: boolean) {
+export function setCurveOverride(d: Design, key: string, index: number, q: NodeQuantity, override: boolean): void {
     const graph = curveGraph(d), slot = graph.slots.get(key);
     if (!slot?.holder) return;
     const holder = graph.holder(slot.holder), owned = graph.ofHolder(holder), curve = graph.shape(owned);
@@ -178,7 +178,7 @@ export function setCurveOverride(d: Design, key: string, index: number, q: NodeQ
     writeCurveProfile(holder.value, curve, nodeQuantities(holder.kind));
 }
 
-export function setCurveReference(d: Design, key: string, name: GeometryName, target?: string) {
+export function setCurveReference(d: Design, key: string, name: GeometryName, target?: string): void {
     const graph = curveGraph(d), slot = graph.slots.get(key), holder = slot?.holder;
     if (!slot || !holder) return;
     const owned = graph.holder(holder), previous = graph.source(slot), quantities = nodeQuantities(holder.kind);
@@ -216,7 +216,7 @@ export function setCurveReference(d: Design, key: string, name: GeometryName, ta
     writeAt(d, holder.path, value);
 }
 
-function copyCurveValues(d: Design, graph: Graph, slot: CurveSlot, previous: ProfileCurve, shape: Curve) {
+function copyCurveValues(d: Design, graph: Graph, slot: CurveSlot, previous: ProfileCurve, shape: Curve): ProfileCurve {
     const curve: ProfileCurve = structuredClone(shape);
     const kind = slot.holder!.kind, quantities = nodeQuantities(kind), read = quantityReader(d, graph);
     const indices = new Map(previous.nodes.map((node, i) => [node.id, i]));

@@ -274,34 +274,34 @@
         help: [{ items: [{ id: "about", name: i18n.t("about.menuItem"), run: () => about = true }] }]
     });
 
-    function closeAbout() {
+    function closeAbout(): void {
         about = false;
         buttons[menuIds.indexOf("help")].focus({ preventScroll: true });
     }
-    function preserveInput(event: PointerEvent) {
+    function preserveInput(event: PointerEvent): void {
         if (event.button === 0 && isEditableText(document.activeElement)) event.preventDefault();
     }
-    function openMenu(id: MenuId, byPointer: boolean, key?: string) {
+    function openMenu(id: MenuId, byPointer: boolean, key?: string): void {
         const focused = document.activeElement;
         retainedInput = byPointer && focused instanceof HTMLElement && isEditableText(focused) ? focused : undefined;
         pointerOpened = byPointer;
         openingKey = key;
         open = id;
     }
-    function close(focus = false, event?: KeyboardEvent) {
+    function close(focus = false, event?: KeyboardEvent): void {
         event?.stopPropagation();
         const index = open ? menuIds.indexOf(open) : -1;
         open = null;
         retainedInput = undefined;
         if (focus && index >= 0) buttons[index].focus({ preventScroll: true });
     }
-    function openWithKey(event: KeyboardEvent, id: MenuId) {
+    function openWithKey(event: KeyboardEvent, id: MenuId): void {
         if (composingKey(event) || !(menuDirection(event) || event.key === "Enter" || event.key === " ")) return;
         event.preventDefault();
         if (open === id && (event.key === "Enter" || event.key === " ")) close(true);
         else if (open !== id) openMenu(id, false, event.key);
     }
-    function switchWithKey(event: KeyboardEvent) {
+    function switchWithKey(event: KeyboardEvent): void {
         if (!open || composingKey(event) || !(event.target instanceof Element) ||
             !(bar.contains(event.target) || event.target.closest(".topbar-menu") || event.target === retainedInput)) return;
         const direction = event.key === "ArrowLeft" ? -1 : event.key === "ArrowRight" ? 1 : 0;
@@ -311,7 +311,7 @@
             openMenu(menuIds[(menuIds.indexOf(open) + direction + menuIds.length) % menuIds.length], false);
         }
     }
-    function choose(id: string) {
+    function choose(id: string): void {
         if (!open) return;
         const command = menus[open].flatMap(group => group.items).find(item => item.id === id);
         if (!command || command.disabled) return;

@@ -85,7 +85,15 @@ test("Saving and reopening the unchanged v5 source preserves every byte", async 
     assert.equal(bytes, legacy);
 });
 
-function gatedFile() {
+function gatedFile(): {
+    bytes: string[];
+    streams: (() => void)[];
+    failNext(error: Error): void;
+    createWritable(): Promise<{
+        write(text: string): Promise<void>;
+        close(): Promise<void>;
+    }>;
+} {
     const bytes: string[] = [], streams: (() => void)[] = [];
     let failure: Error | null = null;
     return {
@@ -109,7 +117,7 @@ function gatedFile() {
 
 test("An active file write coalesces intervening changes into the latest snapshot", async () => {
     const writes = new FileWrites(), file = gatedFile(), saved: string[] = [];
-    const save = (text: string) => writes.request(file, text, result => {
+    const save = (text: string): Promise<void> => writes.request(file, text, result => {
         assert.equal(result.ok, true);
         saved.push(text);
     });
@@ -134,7 +142,7 @@ test("Switching files drops queued work and ignores the old stream's completion"
     for (const fail of [false, true]) {
         const writes = new FileWrites(), oldFile = gatedFile(), newFile = gatedFile();
         let status = "old";
-        const stale = () => assert.fail("Old completion updated the current file");
+        const stale = (): never => assert.fail("Old completion updated the current file");
         const drained = writes.request(oldFile, "A", stale);
         writes.request(oldFile, "B", stale);
         if (fail) oldFile.failNext(new Error("locked"));

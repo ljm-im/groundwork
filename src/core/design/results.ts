@@ -39,7 +39,7 @@ export type Issue = {
     label?: Message;
     location?: Location;
 };
-export function sampleField(t: Terrain, id: string, p: Point) {
+export function sampleField(t: Terrain, id: string, p: Point): number | undefined {
     if (!Object.hasOwn(t.fields, id)) return;
     const { values, defined } = t.fields[id];
     return sampleDefined(t.grid, values, defined, ...p);

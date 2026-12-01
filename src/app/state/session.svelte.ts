@@ -24,7 +24,7 @@ import { addInput, addField, copyGeo, copyGeometry, copyHeldGeometry, defaultFun
 import { movePointGeometry } from "../../core/edit/controls.ts";
 import { canRemoveNode, cleanHandles, editWholeCurve, isEndpoint, retractHandle, segmentRemovalIndex, setNodeMode, setSegment } from "../../core/edit/paths.ts";
 import { drawingReady, drawingTools, finishCurveDraft, finishDraft, geoAt, startCurveDrawing, startDrawing, updatePreview } from "./geoTools.ts";
-import { type DrawTool, type GeoDraft, type PointDraft } from "../../core/edit/types.ts";
+import { type DrawTool, type GeoDraft, type PointDraft, type PointChoice } from "../../core/edit/types.ts";
 import { markParameters } from "../../core/design/functionTable.ts";
 import { revealInPanel } from "./layout.ts";
 import { type SnapGuide } from "../../core/edit/snapping.ts";
@@ -45,8 +45,8 @@ import { DesignFiles, type FileAction, type SaveState } from "./files.ts";
 import { errorText, type Design, type Expression, type Gesture, type Issue, type Layer, type Mark, type Point, type Selection, type Tab, type Tool } from "../types.ts";
 
 const unavailableParameters = i18n.t("dialogs.unavailableParameters");
-const deletionTitle = (name: string) => i18n.t("dialogs.cannotDelete", { name });
-function nextSectionId(d: Design) {
+const deletionTitle = (name: string): string => i18n.t("dialogs.cannotDelete", { name });
+function nextSectionId(d: Design): string {
     const ids = new Set(d.sections.map(section => section.id));
     return [..."ABCDEFGHIJKLMNOPQRSTUVWXYZ"].find(id => !ids.has(id)) ?? nextId(ids, "S");
 }
@@ -163,7 +163,7 @@ export class Editor {
         return this.visibleCurves.flatMap(({ slot, placements }) => slot.id !== id && graph.canUse(from, slot) ? [{ key: slot.key, placements }] : []);
     });
     private pointCurvePlacements = $derived(this.geoDraft?.point?.target ? this.visibleCurves.flatMap(({ placements }) => placements) : []);
-    private curvePlacements(slot: Extract<CurveSlot, { id: string }>, placements = this.curves.curvePlacements(slot.id), ownPosition = !placements.length) {
+    private curvePlacements(slot: Extract<CurveSlot, { id: string }>, placements = this.curves.curvePlacements(slot.id), ownPosition = !placements.length): CurvePlacement[] {
         const graph = this.curves;
         const byOffset = new Map<string, CurvePlacement>();
         if (ownPosition) byOffset.set("0,0", { id: slot.id, curve: slot.value });
@@ -296,21 +296,21 @@ export class Editor {
         this.compute = compute;
     }
 
-    attach(canvas: HTMLCanvasElement, cameraChanged: () => void) {
+    attach(canvas: HTMLCanvasElement, cameraChanged: () => void): void {
         this.map = new ProjectMap(canvas, cameraChanged);
     }
-    dispose() {
+    dispose(): void {
         if (this.frame) cancelAnimationFrame(this.frame);
         this.compute.close();
         this.issueStart = undefined;
         clearTimeout(this.toastTimer);
     }
-    message(text: string, point?: Point) {
+    message(text: string, point?: Point): void {
         this.toast = { text, point };
         clearTimeout(this.toastTimer);
         this.toastTimer = setTimeout(() => this.toast = null, point ? 2000 : 3600);
     }
-    syncHistory(changed = false) {
+    syncHistory(changed = false): void {
         this.canUndo = this.history.canUndo;
         this.canRedo = this.history.canRedo;
         this.files.syncHistory(changed);
@@ -323,11 +323,11 @@ export class Editor {
             if (item && "curve" in item) return item;
         }
     }
-    private curveEditSelection(root: Selection | null) {
+    private curveEditSelection(root: Selection | null): Selection | { readonly kind: "geometry"; readonly id: string; } | null {
         const page = root === this.selection ? this.geometryPage : undefined;
         return page?.point && "node" in page.point ? { kind: "geometry", id: page.id } as const : root;
     }
-    private restoreSelection(path: SelectionPath | null) {
+    private restoreSelection(path: SelectionPath | null): void {
         this.setSelectionPath(path);
         if (this.selectionPath && this.selectionPath.length > 1) this.revealGeometry();
     }
@@ -335,21 +335,21 @@ export class Editor {
         return target.group === "design" ? ["prompt"] :
             [target.group, this.project.design[target.group].findIndex(item => item.id === target.id), "prompt"];
     }
-    description(target: DescriptionTarget) {
+    description(target: DescriptionTarget): string {
         return readAt(this.project.design, this.descriptionAddress(target)) as string | undefined ?? "";
     }
-    describe(target: DescriptionTarget, value: string, group?: symbol) {
+    describe(target: DescriptionTarget, value: string, group?: symbol): void {
         const address = this.descriptionAddress(target);
         if (address[1] === -1) return;
         this.editMetadata(address, value || undefined, group);
     }
-    private editMetadata(address: Address, value: string | undefined, group?: symbol) {
+    private editMetadata(address: Address, value: string | undefined, group?: symbol): void {
         if (this.busy || readAt(this.project.design, address) === value) return;
         this.project = this.project.withPrompt(address, value);
         const selection = this.selectionPath;
         this.syncHistory(this.history.record(this.project.design, { before: selection, after: selection, metadata: address, group }));
     }
-    changePropertyTab(tab: PropertyTab) {
+    changePropertyTab(tab: PropertyTab): void {
         if (!propertyTabs(this.selection).some(([id]) => id === tab)) return;
         const current = this.selectionPath, { holder } = this.layersSelected;
         const depth = holder && tab === holderPropertyTab(holder.group) ? 2 : 1;
@@ -362,10 +362,10 @@ export class Editor {
         if (this.properties) this.properties.scrollTop = 0;
         if (next && next.length > 1) this.revealGeometry();
     }
-    setSelection(selection: Selection | null) {
+    setSelection(selection: Selection | null): void {
         this.setSelectionPath(selection ? [selection] : null);
     }
-    private setSelectionPath(path: SelectionPath | null, fromMapClick = false) {
+    private setSelectionPath(path: SelectionPath | null, fromMapClick = false): void {
         const previous = this.selectionPath, paused = this.pausedHoverPath;
         this.pausedHoverPath = undefined;
         const next = validSelection(this.project.design, this.curves, path);
@@ -380,7 +380,7 @@ export class Editor {
         if ((group === "outlines" || group === "peaks" || group === "ridges" || group === "valleys" || group === "lines") &&
             !this.subitemOpen(root.id, group, index)) this.toggleSubitem(root.id, group, index, true);
     }
-    private shiftSelectedHolder(owner: string, group: HolderGroup, index: number, copy: boolean) {
+    private shiftSelectedHolder(owner: string, group: HolderGroup, index: number, copy: boolean): void {
         const path = this.selectionPath, { root, holder } = this.layersSelected;
         if (!path || root?.id !== owner || holder?.group !== group) return;
         if (!copy && index === holder.index) this.setSelectionPath([root]);
@@ -389,33 +389,33 @@ export class Editor {
             this.setSelectionPath([root, holderLayer(group, holder.index + (copy ? 1 : -1)), ...rest]);
         }
     }
-    private memberGroup(owner: string, group: Exclude<SubitemGroup, "advanced">) {
+    private memberGroup(owner: string, group: Exclude<SubitemGroup, "advanced">): number[] {
         const key = group + ":" + owner;
         let keys = this.memberKeys.get(key);
         if (!keys) this.memberKeys.set(key, keys = []);
         return keys;
     }
-    subitemKey(owner: string, group: SubitemGroup, index?: number) {
+    subitemKey(owner: string, group: SubitemGroup, index?: number): string | number {
         if (group === "advanced") return "advanced:" + owner;
         const keys = this.memberGroup(owner, group);
         return keys[index!] ??= ++this.nextMemberKey;
     }
-    subitemOpen(owner: string, group: SubitemGroup, index?: number) {
+    subitemOpen(owner: string, group: SubitemGroup, index?: number): boolean {
         const open = this.subitemStates.get(this.subitemKey(owner, group, index));
         if (open !== undefined) return open;
         const construction = group === "outlines" ? geoAt(this.project.design, owner)?.construction : undefined;
         return construction?.type === "outline" && construction.outlines.length === 1;
     }
-    toggleSubitem(owner: string, group: SubitemGroup, index?: number, open = !this.subitemOpen(owner, group, index)) {
+    toggleSubitem(owner: string, group: SubitemGroup, index?: number, open = !this.subitemOpen(owner, group, index)): void {
         this.subitemStates = new Map(this.subitemStates).set(this.subitemKey(owner, group, index), open);
     }
-    private discardSubitem(owner: string, group: Exclude<SubitemGroup, "advanced">, index: number) {
+    private discardSubitem(owner: string, group: Exclude<SubitemGroup, "advanced">, index: number): void {
         const next = new Map(this.subitemStates);
         next.delete(this.subitemKey(owner, group, index));
         this.memberGroup(owner, group).splice(index, 1);
         this.subitemStates = next;
     }
-    private clearSubitems(owner: string, includeOutlines = false) {
+    private clearSubitems(owner: string, includeOutlines = false): void {
         const next = new Map(this.subitemStates);
         next.delete(this.subitemKey(owner, "advanced"));
         for (const group of includeOutlines ? ["ridges", "valleys", "lines", "peaks", "outlines"] : ["ridges", "valleys", "lines", "peaks"]) {
@@ -425,7 +425,7 @@ export class Editor {
         }
         this.subitemStates = next;
     }
-    changeMember(owner: string, group: FunctionMember, index: number, copy: boolean) {
+    changeMember(owner: string, group: FunctionMember, index: number, copy: boolean): void | Promise<void> {
         const d = this.project.design, path: [typeof group] = [group];
         if (!copy) {
             const uses = geometryItemCurveUses(d, owner, path, index);
@@ -447,10 +447,10 @@ export class Editor {
             this.shiftSelectedHolder(owner, group, index, copy);
         });
     }
-    select(h: Selection | null, open = true) {
+    select(h: Selection | null, open = true): void {
         this.selectPath(h ? [{ kind: h.kind, id: h.id }] : null, open);
     }
-    selectPath(path: SelectionPath | null, open = true, source?: "map-click") {
+    selectPath(path: SelectionPath | null, open = true, source?: "map-click"): void {
         if (this.tool !== "select") this.cancelDrawing();
         this.menu = null;
         const root = path?.[0], previous = this.selection;
@@ -465,7 +465,7 @@ export class Editor {
         }
         if (path && path.length > 1) this.revealGeometry();
     }
-    selectMapPath(path: SelectionPath | null, fullPath?: SelectionPath) {
+    selectMapPath(path: SelectionPath | null, fullPath?: SelectionPath): void {
         this.selectPath(path, true, "map-click");
         const selected = this.selectionPath;
         if (selected && fullPath && includesSelection(fullPath, selected)) {
@@ -476,15 +476,15 @@ export class Editor {
         }
         this.hoverSelection();
     }
-    readSection(section: string, s: number, source: SectionReading["source"]) {
+    readSection(section: string, s: number, source: SectionReading["source"]): void {
         const reading = this.sectionReading;
         if (reading?.section !== section || reading.s !== s || reading.source !== source) this.sectionReading = { section, s, source };
     }
-    clearSectionReading(source?: SectionReading["source"], section?: string) {
+    clearSectionReading(source?: SectionReading["source"], section?: string): void {
         const reading = this.sectionReading;
         if (reading && (!source || reading.source === source) && (!section || reading.section === section)) this.sectionReading = undefined;
     }
-    setSectionRange(section: string, range?: SectionRange) {
+    setSectionRange(section: string, range?: SectionRange): void {
         const previous = this.sectionRanges.get(section);
         if (previous?.[0] === range?.[0] && previous?.[1] === range?.[1]) return;
         const ranges = new Map(this.sectionRanges);
@@ -492,11 +492,11 @@ export class Editor {
         else ranges.delete(section);
         this.sectionRanges = ranges;
     }
-    stepSelectionOut() {
+    stepSelectionOut(): void {
         const path = this.selectionPath;
         this.selectPath(path && path.length > 1 ? selectionPrefix(path, path.length - 1) : null, false);
     }
-    reconcileProject(reset = false) {
+    reconcileProject(reset = false): void {
         this.hoveredCurveReference = this.hoveredPointReference = undefined;
         const current = this.selectionPath, valid = validSelection(this.project.design, this.curves, current);
         if (current !== valid) this.setSelectionPath(valid);
@@ -519,29 +519,29 @@ export class Editor {
         this.map.frame(this.project.terrain, reset);
         this.refreshViewport();
     }
-    holderSelected(group: HolderGroup, index = 0) {
+    holderSelected(group: HolderGroup, index = 0): boolean {
         return this.selectedHolder?.group === group && this.selectedHolder.index === index;
     }
-    placementPath(holder?: HolderLayer, root = this.selection) {
+    placementPath(holder?: HolderLayer, root = this.selection): SelectionPath | undefined {
         if (root) return placementSelection(this.project.design, this.curves, root, holder);
     }
-    openCurve(slot: CurveSlot) {
+    openCurve(slot: CurveSlot): void {
         if (!slot.holder) return this.select({ kind: "geometry", id: slot.id });
         const root = { kind: "geoNode", id: slot.holder.location.id } as const, index = geometryIndex(slot);
         const holder = holderForTarget(geoAt(this.project.design, root.id), { kind: index < 0 ? "curve" : "outline", index });
         if (holder) this.selectPath(this.placementPath(holder, root)!);
     }
-    openPoint(target: PointTarget) {
+    openPoint(target: PointTarget): void {
         const path = this.placementPath(target.holder, target.root);
         if (path) this.selectPath(path);
     }
-    pointToolActive(target: PointTarget | string) {
+    pointToolActive(target: PointTarget | string): boolean {
         const point = this.geoDraft?.point;
         if (typeof target === "string") return point?.id === target;
         return !!point?.target && point.target.root.kind === target.root.kind && point.target.root.id === target.root.id &&
             point.target.holder?.group === target.holder?.group && point.target.holder?.index === target.holder?.index;
     }
-    movePointOnMap(target: PointTarget | string) {
+    movePointOnMap(target: PointTarget | string): void {
         const design = this.project.design;
         let point: PointDraft;
         if (typeof target === "string") {
@@ -558,13 +558,13 @@ export class Editor {
         this.geoDraft = { ...startDrawing(this, "pointPlacement"), point };
         this.map.canvas.focus({ preventScroll: true });
     }
-    pickPoint(at: Point) {
+    pickPoint(at: Point): PointChoice | undefined {
         const target = this.geoDraft?.point?.target, view = this.mapView;
         if (!target || !view || !this.mapCurrent) return;
         const slot = pointSlotForSelection(this.project.design, target);
         if (slot) return this.map.pickPoint(view, this.pointCurvePlacements, at, slot.value);
     }
-    finishPointPlacement(at: Point, reference?: PointHolder) {
+    finishPointPlacement(at: Point, reference?: PointHolder): Promise<void> | undefined {
         const move = this.geoDraft?.point;
         if (!move) return;
         this.cancelDrawing();
@@ -574,11 +574,11 @@ export class Editor {
             if (holder) movePointGeometry(d, holder, at);
         });
     }
-    hoverPointReference(id?: string) {
+    hoverPointReference(id?: string): void {
         if (id) this.hoverSelection();
         this.hoveredPointReference = id;
     }
-    changePointReference(target: PointTarget, reference?: PointHolder | string) {
+    changePointReference(target: PointTarget, reference?: PointHolder | string): Promise<void> | undefined {
         const slot = pointSlotForSelection(this.project.design, target);
         if (!slot) return;
         const reopen = this.geometryPage?.point === slot.value;
@@ -588,46 +588,46 @@ export class Editor {
             if (selected) setPointReference(d, selected.path, newGeometryName, typeof reference === "string" ? pointMenuReference(d, reference) : reference);
         }, reopen ? () => this.openPoint(target) : undefined);
     }
-    focusCurveHolder(key: string) {
+    focusCurveHolder(key: string): void {
         const holder = this.curves.holders.get(key);
         if (!holder) return;
         const index = geometryIndex(holder);
         this.focus("geoNode", holder.location.id);
         this.focusGeometry({ kind: index < 0 ? "curve" : "outline", index });
     }
-    redrawGeometry(id: string) {
+    redrawGeometry(id: string): void {
         const slot = this.geometryPage?.slot;
         if (slot) this.pickOrRedrawCurve(slot.key, i18n.t(placementRedrawLabel(slot)));
         else this.drawCurve(curveKey(id), undefined, true);
     }
-    duplicateGeometry(id: string) {
+    duplicateGeometry(id: string): Promise<void> | undefined {
         return this.edit(d => ({ kind: "geometry", id: copyGeometry(d, id, newGeometryName, true) }), () => this.focusNewDeclaration());
     }
-    setGeometryIndependent(id: string, independent: boolean) {
+    setGeometryIndependent(id: string, independent: boolean): Promise<void> | undefined {
         return this.edit(d => {
             setGeometryIndependent(d, id, independent);
             if (!independent && this.selection?.kind === "geometry" && this.selection.id === id && !this.geometryUses.has(id)) return null;
         });
     }
-    addGeometry(tool: "geometryPoint" | "geometryCurve" | "geometryClosed") {
+    addGeometry(tool: "geometryPoint" | "geometryCurve" | "geometryClosed"): void {
         this.setTool(tool);
         this.map.canvas.focus({ preventScroll: true });
     }
-    hoverCurveReference(key?: string) {
+    hoverCurveReference(key?: string): void {
         if (key) this.hoverSelection();
         this.hoveredCurveReference = key;
     }
-    focusGeometry(target: GeometryTarget) {
+    focusGeometry(target: GeometryTarget): void {
         const root = this.selection;
         if (root?.kind !== "geoNode") return;
         const holder = holderForTarget(geoAt(this.project.design, root.id), target);
         if (holder) this.selectPath([root, holder], false);
     }
-    selectControl(control: GeoControl) {
+    selectControl(control: GeoControl): void {
         const path = this.curvePartPath(control);
         if (path) this.selectPath(path, false);
     }
-    private curvePartPath(control: GeoControl, root = this.selection) {
+    private curvePartPath(control: GeoControl, root = this.selection): SelectionPath | undefined {
         const editable = this.curveEditSelection(root), owner = this.geometryOwner(editable);
         if (!root || !editable || !owner) return;
         const curve = geometryPath(owner, control.path);
@@ -642,7 +642,7 @@ export class Editor {
         const path = holder && this.placementPath(holder, root);
         if (path) return withCurvePart(path, curve, control);
     }
-    private revealGeometry() {
+    private revealGeometry(): void {
         const { selectionPath, propertyTab } = this;
         this.revealProperties?.();
         void tick().then(() => {
@@ -654,17 +654,17 @@ export class Editor {
             revealInPanel(pane, visible ?? pane.querySelector(".subitem.selected > .subitem-heading, .geometry-box[aria-pressed=true]"));
         });
     }
-    toolActive(mode: Tool, owner?: string, member?: number) {
+    toolActive(mode: Tool, owner?: string, member?: number): boolean {
         return this.tool === mode && this.drawing?.owner === owner && this.drawing?.member === member;
     }
-    choosePenNode(mode: PenNodeMode) {
+    choosePenNode(mode: PenNodeMode): void {
         const group = this.penGroup, draft = this.geoDraft;
         if (!group || !draft || this.penNodes[group] === mode) return;
         this.penNodes = { ...this.penNodes, [group]: mode };
         savePenNodes(this.penNodes);
         updatePreview(this, draft);
     }
-    setTool(mode: Tool, owner?: string, member?: number) {
+    setTool(mode: Tool, owner?: string, member?: number): void {
         if (owner && (this.selection?.kind !== "geoNode" || this.selection.id !== owner)) this.select({ kind: "geoNode", id: owner });
         this.menu = null;
         this.geoDraft = undefined;
@@ -681,13 +681,13 @@ export class Editor {
         if (mode === "textMark" || mode === "scaleMark") this.layer("marks", true);
         if (mode === "section") this.layer("sections", true);
     }
-    curveToolActive(key: string) {
+    curveToolActive(key: string): boolean {
         return this.geoDraft?.tool === "redrawCurve" && this.geoDraft.curve?.key === key;
     }
-    pickOrRedrawCurve(key: string, label: string) {
+    pickOrRedrawCurve(key: string, label: string): void {
         this.drawCurve(key, undefined, false, label);
     }
-    blockCurveRedraw(key: string) {
+    blockCurveRedraw(key: string): boolean {
         const graph = this.curves, slot = graph.slots.get(key);
         if (!slot) return false;
         const { id, slot: source } = graph.source(slot), pointUsers = curveNodePointUsers(this.project.design, id);
@@ -696,7 +696,7 @@ export class Editor {
         this.blockRemoval(i18n.t("geometry.cannotRedraw", { name: source.name }), pointUsers.map(slot => this.removalItem({ kind: "geometry", slot })));
         return true;
     }
-    drawCurve(key: string, endpoint?: number, ownPage = false, pickLabel?: string) {
+    drawCurve(key: string, endpoint?: number, ownPage = false, pickLabel?: string): void {
         const slot = this.curves.slots.get(key);
         if (!slot || endpoint === undefined && !pickLabel && this.blockCurveRedraw(key)) return;
         const mode = endpoint === undefined ? "redrawCurve" : "continueCurve";
@@ -710,11 +710,11 @@ export class Editor {
         updatePreview(this, this.geoDraft);
         this.map.canvas.focus({ preventScroll: true });
     }
-    continueCurve(control: GeoControl) {
+    continueCurve(control: GeoControl): void {
         const h = this.curveEditSelection(this.selection), slot = h && geometrySlot(this.project.design, h.id, control.path, h.kind === "geometry");
         if (slot) this.drawCurve(slot.key, control.index);
     }
-    changeCurveReference(slot: CurveSlot, target?: string, useSource = false) {
+    changeCurveReference(slot: CurveSlot, target?: string, useSource = false): Promise<void> | undefined {
         const graph = this.curves, onGeometryPage = this.geometryPage?.slot?.key === slot.key;
         const edited = useSource && slot.holder ? graph.ofHolder(graph.holder(slot.holder)) : slot;
         return this.edit(d => {
@@ -724,15 +724,15 @@ export class Editor {
             else this.focusGeometry({ kind: geometryIndex(slot) >= 0 ? "outline" : "curve", index: geometryIndex(slot) });
         });
     }
-    chooseCurveFromMap(key: string, target: string) {
+    chooseCurveFromMap(key: string, target: string): Promise<void> | undefined {
         const slot = this.curves.slots.get(key);
         this.cancelDrawing();
         if (slot) return this.changeCurveReference(slot, target, true);
     }
-    cancelDrawing() {
+    cancelDrawing(): void {
         this.setTool("select");
     }
-    changeTab(tab: Tab) {
+    changeTab(tab: Tab): void {
         if (this.tool !== "select") this.cancelDrawing();
         if (tab === this.tab) return;
         this.menu = null;
@@ -740,12 +740,12 @@ export class Editor {
         this.tab = tab;
         if (this.panel) this.panel.scrollTop = 0;
     }
-    layer(key: Layer, value: boolean) {
+    layer(key: Layer, value: boolean): void {
         if (this.layers[key] === value) return;
         this.layers[key] = value;
         saveDisplaySettings(this.layers, this.displayGrid);
     }
-    setGrid(key: keyof GridDisplay, value: string | number) {
+    setGrid(key: keyof GridDisplay, value: string | number): boolean {
         if (key === "mode") {
             if (value !== "meters" && value !== "pixels") return false;
             this.displayGrid.mode = value;
@@ -758,7 +758,7 @@ export class Editor {
         saveDisplaySettings(this.layers, this.displayGrid);
         return true;
     }
-    private refreshViewport() {
+    private refreshViewport(): void {
         const through = this.viewport, project = this.displayProject;
         if (!through || !project) {
             this.pendingView = this.belowView = undefined;
@@ -774,7 +774,7 @@ export class Editor {
             if (this.pendingView === request) this.message(errorText(error));
         });
     }
-    fieldReading(owner: string, field: string) {
+    fieldReading(owner: string, field: string): number | undefined {
         const project = this.project;
         // This read subscribes every numeric expression to completed samples.
         void this.readingVersion;
@@ -792,7 +792,7 @@ export class Editor {
             if (this.project.id === project.id) this.message(errorText(error));
         });
     }
-    private scheduleNumber() {
+    private scheduleNumber(): void {
         if (this.frame || this.previewRunning || !this.pendingNumber) return;
         this.frame = requestAnimationFrame(() => {
             this.frame = 0;
@@ -806,7 +806,7 @@ export class Editor {
             });
         });
     }
-    private async previewChange({ source, change, version }: NonNullable<Editor["pendingNumber"]>) {
+    private async previewChange({ source, change, version }: NonNullable<Editor["pendingNumber"]>): Promise<void> {
         try {
             let design = copyAt(source.design, change.address, change.value);
             let resolved = change.resolved.reduce((d, { address, value }) => copyAt(d, address, value), source.resolved);
@@ -833,7 +833,7 @@ export class Editor {
             if (version === this.numberVersion && source.id === this.project.id) this.message(errorText(error));
         }
     }
-    clearNumberPreview(keepView = false) {
+    clearNumberPreview(keepView = false): void {
         if (this.frame) cancelAnimationFrame(this.frame);
         this.frame = 0;
         this.numberVersion++;
@@ -848,7 +848,7 @@ export class Editor {
     working(label: string | null, fn: () => void | Promise<void>, report = (error: unknown) => {
         this.message(errorText(error));
         console.error(error);
-    }) {
+    }): Promise<void> | undefined {
         if (this.busy) return;
         this.busy = true;
         this.busyText = label;
@@ -872,24 +872,24 @@ export class Editor {
         if (this.busy) this.activeWork = work;
         return work;
     }
-    finishWork() {
+    finishWork(): Promise<void> | undefined {
         return this.activeWork;
     }
-    workPending() {
+    workPending(): boolean {
         return this.busy || !!this.frame || this.previewRunning || this.compute.hasPendingRequests();
     }
-    rememberPendingEdit() {
+    rememberPendingEdit(): void {
         if (this.pendingDesign === undefined) return;
         this.files.remember(this.pendingDesign);
         this.wrotePendingDraft = true;
     }
-    private generate(design: Design | string, reset = false, immediate = false) {
+    private generate(design: Design | string, reset = false, immediate = false): Promise<ProjectModel> {
         return this.compute.generate(design, reset, missing => {
             if (immediate) return;
             this.busyText = missing === "base" ? i18n.t("inspector.generating") : missing === "natural" ? i18n.t("inspector.updating") : null;
         });
     }
-    async replace(design: Design | string, reset = false, state = reset ? null : this.selectionPath) {
+    async replace(design: Design | string, reset = false, state = reset ? null : this.selectionPath): Promise<ProjectModel> {
         const ownsBusy = !this.busy;
         if (ownsBusy) this.busy = true;
         try {
@@ -920,12 +920,12 @@ export class Editor {
             }
         }
     }
-    previewNumber(change: NumberChange) {
+    previewNumber(change: NumberChange): void {
         if (this.busy) return;
         this.pendingNumber = { source: this.project, change, version: ++this.numberVersion };
         this.scheduleNumber();
     }
-    commitNumber(address: Address, value: Expression) {
+    commitNumber(address: Address, value: Expression): Promise<void> | undefined {
         if (this.busy) return;
         const changed = readAt(this.project.design, address) !== value;
         this.clearNumberPreview(changed);
@@ -939,7 +939,7 @@ export class Editor {
                 focus.focus({ preventScroll: true });
         });
     }
-    navigate(forward: boolean) {
+    navigate(forward: boolean): Promise<void> | undefined {
         if (this.busy || this.gesture) return;
         if (this.tool !== "select") this.cancelDrawing();
         const target = this.history.target(forward);
@@ -960,7 +960,7 @@ export class Editor {
             this.syncHistory(true);
         });
     }
-    edit(fn: (d: Design) => Selection | null | void, after?: () => void, immediate = false) {
+    edit(fn: (d: Design) => Selection | null | void, after?: () => void, immediate = false): Promise<void> | undefined {
         if (this.busy) return;
         return this.working(null, async () => {
             const before = this.selectionPath, draft = structuredClone(this.project.design), selected = fn(draft);
@@ -978,12 +978,12 @@ export class Editor {
             if (!(error instanceof DesignError)) console.error(error);
         });
     }
-    editNode(id: string, fn: (n: GeoNode) => void) {
+    editNode(id: string, fn: (n: GeoNode) => void): Promise<void> | undefined {
         return this.edit(d => {
             fn(geoAt(d, id));
         });
     }
-    completeDrawing() {
+    completeDrawing(): Promise<void> | undefined {
         if (!this.geoDraft) return;
         const draft = $state.snapshot(this.geoDraft);
         if (draft.tool === "strip" && !this.drawingReady) {
@@ -1049,7 +1049,7 @@ export class Editor {
                 this.focusGeometry({ kind: "outline", index: n.construction.outlines.length - 1 });
         });
     }
-    switchFunction(n: GeoNode, type: GeoFunction["type"], slope: "path" | "radial" = "path") {
+    switchFunction(n: GeoNode, type: GeoFunction["type"], slope: "path" | "radial" = "path"): void | Promise<void> {
         const f = geoAt(this.project.design, n.id).function, form = type === "slope" && f.type === "slope";
         if (type === f.type && (!form || f.kind === slope)) return;
         const uses = parameterRemovalUses(this.project.design, at => at.kind === "geo" && at.id === n.id && at.path[0] === "function" &&
@@ -1074,51 +1074,51 @@ export class Editor {
             else if (type === "slope" && slope === "radial") this.focusGeometry({ kind: "parameter", index: 0 });
         });
     }
-    hoverSelection(root?: Selection) {
+    hoverSelection(root?: Selection): void {
         this.hoverSelectionPath(root && [root]);
     }
-    hoverSelectionPath(path?: SelectionPath, handle?: "in" | "out" | "arc") {
+    hoverSelectionPath(path?: SelectionPath, handle?: "in" | "out" | "arc"): void {
         if (path && (this.tool !== "select" || this.gesture || this.busy)) return;
         const previous = this.hoverPath;
         if (!path || !previous || path.length !== previous.length || !includesSelection(path, previous)) this.hoverPath = path;
         this.hoverHandle = handle;
     }
-    hoverHolder(group: HolderGroup, index: number, geometry = false) {
+    hoverHolder(group: HolderGroup, index: number, geometry = false): void {
         const holder = holderLayer(group, index), path = this.placementPath(holder);
         if (path) this.hoverSelectionPath(geometry ? path : selectionPrefix(path, 2));
     }
-    hoverCurvePart(control: GeoControl) {
+    hoverCurvePart(control: GeoControl): void {
         this.hoverSelectionPath(this.curvePartPath(control));
     }
-    hover(ids: string[]) {
+    hover(ids: string[]): void {
         this.hoverRefs = ids;
     }
-    showField(field: string) {
+    showField(field: string): void {
         this.displayField = field;
     }
-    showThrough(id: string | null) {
+    showThrough(id: string | null): void {
         if (this.tool !== "select") this.cancelDrawing();
         this.viewport = id;
         this.issueStart = undefined;
         this.reconcileProject();
     }
-    locateGeo(id: string) {
+    locateGeo(id: string): void {
         const b = this.project.terrain.regions.get(id)?.shape.box;
         if (b?.every(Number.isFinite)) {
             this.map.focusBounds(b);
             this.hover([id]);
         }
     }
-    duplicate(id: string) {
+    duplicate(id: string): void {
         this.edit(d => ({ kind: "geoNode", id: copyGeo(d, geoAt(d, id), copyName, newGeometryName).id }));
     }
-    toggle(id: string) {
+    toggle(id: string): void {
         this.editNode(id, n => enableGeo(n, !!n.disabled));
     }
-    addDeclaration(kind: "input" | "field") {
+    addDeclaration(kind: "input" | "field"): Promise<void> | undefined {
         return this.edit(d => ({ kind, id: kind === "input" ? addInput(d, newInputName) : addField(d, newFieldName) }), () => this.focusNewDeclaration());
     }
-    private focusNewDeclaration() {
+    private focusNewDeclaration(): void {
         const selection = this.selection, work = this.finishWork() ?? Promise.resolve();
         this.revealProperties?.();
         void work.then(tick).then(() => {
@@ -1128,24 +1128,24 @@ export class Editor {
             label?.select();
         });
     }
-    openMenu(h: Selection, event: MouseEvent) {
+    openMenu(h: Selection, event: MouseEvent): void {
         this.select(h);
         this.menu = contextMenuPoint(event);
     }
-    openMapMenu(path: SelectionPath, event: MouseEvent, control?: GeoControl) {
+    openMapMenu(path: SelectionPath, event: MouseEvent, control?: GeoControl): void {
         this.selectPath(path);
         this.menu = { ...contextMenuPoint(event), map: true, control };
     }
-    openIssueMenu(issue: Issue, event: MouseEvent) {
+    openIssueMenu(issue: Issue, event: MouseEvent): void {
         this.menu = { ...contextMenuPoint(event), issue };
     }
-    private selectNode(root: Selection, path: number, nodeId: string) {
+    private selectNode(root: Selection, path: number, nodeId: string): void {
         const owner = this.geometryOwner(root), curve = owner && geometryPath(owner, path);
         const control = curve && partControl(curve, { kind: "vertex", nodeId }, path);
         const selected = control && this.curvePartPath(control, root);
         if (selected) this.selectPath(selected, false);
     }
-    stepCurvePart(direction: -1 | 1, control = this.vertex) {
+    stepCurvePart(direction: -1 | 1, control = this.vertex): void {
         const selection = this.curveEditSelection(this.selection);
         const owner = this.geometryOwner(selection);
         if (!owner || control?.role !== "vertex" && control?.role !== "segment") return;
@@ -1154,7 +1154,7 @@ export class Editor {
         const index = curve && step(curve, control.index, direction);
         if (curve && index !== undefined) this.selectControl({ ...control, index, point: curve.nodes[index].p });
     }
-    readPosition(point?: Point) {
+    readPosition(point?: Point): void {
         this.pointerPosition = point;
     }
     private referenceItem(slot: Slot): RemovalItem {
@@ -1195,7 +1195,7 @@ export class Editor {
             this.revealProperties?.();
         } };
     }
-    private removalItem(use: RemovalUse) {
+    private removalItem(use: RemovalUse): RemovalItem {
         if (use.kind === "parameter") return this.referenceItem(use.slot);
         if (use.kind === "curve") {
             const slot = use.slot, index = geometryIndex(slot);
@@ -1234,16 +1234,16 @@ export class Editor {
         const { id, label } = use.node;
         return use.kind === "strip" ? this.geoReference(id, label, i18n.t("common.edge"), "region") : this.geoReference(id, label, i18n.t("common.outputTo"), "function");
     }
-    private blockRemoval(title: string, items: RemovalItem[], detail = i18n.t("dialogs.references")) {
+    private blockRemoval(title: string, items: RemovalItem[], detail = i18n.t("dialogs.references")): void {
         this.removal = { title, detail, items };
     }
-    removeOutline(id: string, index: number) {
+    removeOutline(id: string, index: number): void {
         const d = this.project.design, c = geoAt(d, id).construction;
         if (c.type !== "outline" || c.outlines.length < 2 || !c.outlines[index]) return;
         const uses = geometryItemCurveUses(d, id, ["construction", "outlines"], index);
         if (uses.length) return this.blockRemoval(deletionTitle(i18n.t("common.indexedName", { name: i18n.t("common.outline"), index: index + 1 })), uses.map(use => this.removalItem(use)));
         const affected = rangeUsers(d, id, geometryPath(geoAt(this.project.resolved, id), index)!.nodes.map(v => v.id));
-        const perform = () => {
+        const perform = (): void => {
             this.edit(draft => {
                 removeGeometryItem(draft, geoAt(draft, id), ["construction", "outlines"], index);
             }, () => {
@@ -1254,7 +1254,7 @@ export class Editor {
         this.removal = { title: i18n.t("dialogs.confirmOutline"), detail: affected.length ? i18n.t("dialogs.outlineUsedByStrip") : "",
             items: affected.map(v => this.geoReference(v.id, v.label, i18n.t("common.edge"), "region")), action: i18n.t("inspector.deleteOutline"), perform };
     }
-    removeGeo(id: string) {
+    removeGeo(id: string): void | Promise<void> {
         const d = this.project.design, n = geoAt(d, id);
         const items = removalUses(d, "geo", id).map(use => this.removalItem(use));
         if (isLastInitializer(d, id)) return this.blockRemoval(deletionTitle(n.label), items, i18n.t("dialogs.requiredInitializer"));
@@ -1264,7 +1264,7 @@ export class Editor {
             if (this.selection?.kind === "geoNode" && this.selection.id === id) return null;
         }, () => this.clearSubitems(id, true));
     }
-    removeCurvePart(h: Selection, control: GeoControl) {
+    removeCurvePart(h: Selection, control: GeoControl): void | Promise<void> {
         h = this.curveEditSelection(h)!;
         const owner = this.geometryOwner(h), curve = owner && geometryPath(owner, control.path), segment = control.role === "segment";
         if (!curve || !canRemoveNode(curve)) return;
@@ -1280,7 +1280,7 @@ export class Editor {
         for (const candidate of graph.slots.values()) if (candidate.location.kind === "geo" && candidate.location.path[0] === "construction" &&
             graph.source(candidate).slot.key === source)
             for (const n of rangeUsers(d, candidate.location.id, [curve.nodes[index].id])) affected.set(n.id, n);
-        const perform = () => {
+        const perform = (): Promise<void> | undefined => {
             let next: CurveNode | undefined;
             return this.edit(draft => {
                 if (segment) next = removeCurveSegment(draft, h, control);
@@ -1294,7 +1294,7 @@ export class Editor {
             action, items: [...affected.values()].map(r => this.geoReference(r.id, r.label, i18n.t("common.edge"), "region")), perform };
         else return perform();
     }
-    setLineEase(key: string, ease: boolean) {
+    setLineEase(key: string, ease: boolean): Promise<void> | undefined {
         return this.edit(d => {
             const graph = curveGraph(d), slot = graph.slots.get(key);
             if (slot?.holder?.kind !== "line") return;
@@ -1303,10 +1303,10 @@ export class Editor {
             else delete value.ease;
         });
     }
-    setNodeOverride(key: string, index: number, quantity: NodeQuantity, override: boolean) {
+    setNodeOverride(key: string, index: number, quantity: NodeQuantity, override: boolean): Promise<void> | undefined {
         return this.edit(d => setCurveOverride(d, key, index, quantity, override));
     }
-    setCurveClosed(id: string, index: number, closed: boolean) {
+    setCurveClosed(id: string, index: number, closed: boolean): Promise<void> | undefined {
         const h = this.selection;
         if (!h || h.id !== id) return;
         return this.edit(d => {
@@ -1317,33 +1317,33 @@ export class Editor {
             });
         });
     }
-    private editSelectedCurve(control: GeoControl, change: (curve: Curve) => void) {
+    private editSelectedCurve(control: GeoControl, change: (curve: Curve) => void): Promise<void> | undefined {
         const h = this.curveEditSelection(this.selection);
         if (h) return this.edit(d => {
             editCurve(d, h, control.path, change);
         });
     }
-    pathNodeMode(control: GeoControl, mode?: CurveNode["mode"]) {
+    pathNodeMode(control: GeoControl, mode?: CurveNode["mode"]): Promise<void> | undefined {
         return this.editSelectedCurve(control, path => setNodeMode(path, control.index, mode ?? (path.nodes[control.index].mode === "auto" ? "corner" : "auto")));
     }
-    retractHandle(control: GeoControl, side: "in" | "out") {
+    retractHandle(control: GeoControl, side: "in" | "out"): Promise<void> | undefined {
         return this.editSelectedCurve(control, path => retractHandle(path, control.index, side));
     }
-    segment(control: GeoControl, type: SegmentType | "tangent") {
+    segment(control: GeoControl, type: SegmentType | "tangent"): Promise<void> | undefined {
         return this.editSelectedCurve(control, path => setSegment(path, control.index, type));
     }
-    segmentAngle(control: GeoControl, angle: number) {
+    segmentAngle(control: GeoControl, angle: number): Promise<void> | undefined {
         return this.editSelectedCurve(control, path => {
             const node = path.nodes[control.index];
             if (node.bulge !== undefined) node.bulge = bulgeFromDegrees(angle);
         });
     }
-    wholeCurve(control: GeoControl, action: "auto" | "line") {
+    wholeCurve(control: GeoControl, action: "auto" | "line"): Promise<void> | undefined {
         return this.editSelectedCurve(control, path => {
             editWholeCurve(path, action);
         });
     }
-    insertNode(id: string, control: GeoControl) {
+    insertNode(id: string, control: GeoControl): Promise<void> | undefined {
         const current = this.curveEditSelection(this.selection);
         const h = current?.id === id ? current : { kind: "geoNode" as const, id };
         let node: CurveNode | undefined;
@@ -1353,7 +1353,7 @@ export class Editor {
             if (node) this.selectNode(h, control.path, node.id);
         });
     }
-    moveLabel(target: LabelTarget, offset: Point) {
+    moveLabel(target: LabelTarget, offset: Point): Promise<void> | undefined {
         return this.edit(d => {
             const item = target.kind === "geoNode" ? geoAt(d, target.id) : d.sections.find(section => section.id === target.id)!;
             if (offset[0] || offset[1]) item.labelOffset = offset;
@@ -1361,7 +1361,7 @@ export class Editor {
             return target;
         });
     }
-    focus(kind: Selection["kind"], id: string) {
+    focus(kind: Selection["kind"], id: string): void {
         this.select({ kind, id });
         if (kind === "mark") {
             const mark = this.project.resolved.marks.find(m => m.id === id)!;
@@ -1382,7 +1382,7 @@ export class Editor {
             this.revealSections?.();
         }
     }
-    showInView({ kind, id }: Selection) {
+    showInView({ kind, id }: Selection): void {
         const offsets: Box = [-5, -5, 5, 5];
         if (kind === "geoNode") {
             const box = this.project.terrain.regions.get(id)?.shape.box;
@@ -1397,7 +1397,7 @@ export class Editor {
             if (mark.follow === "map") this.map.revealMark(mark, this.mapView ?? undefined);
         }
     }
-    private scrollToIssues(issues: Issue[]) {
+    private scrollToIssues(issues: Issue[]): void {
         void tick().then(() => {
             const indices = new Set(issues.map(issue => this.project.issues.indexOf(issue)));
             const row = Array.from(this.panel?.querySelectorAll<HTMLElement>("[data-issue]") ?? [])
@@ -1405,7 +1405,7 @@ export class Editor {
             revealInPanel(this.panel, row);
         });
     }
-    private selectIssues(issues: Issue[]) {
+    private selectIssues(issues: Issue[]): void {
         const [issue] = issues;
         if (!issue) return;
         if (this.tool !== "select") this.cancelDrawing();
@@ -1447,15 +1447,15 @@ export class Editor {
             }
         }
     }
-    issueAt(issue: Issue) {
+    issueAt(issue: Issue): void {
         this.selectIssues([issue]);
         this.map.revealBounds([...issue.point, ...issue.point]);
     }
-    pickMarkers(hits: Issue[]) {
+    pickMarkers(hits: Issue[]): void {
         this.changeTab("issues");
         this.selectIssues(hits);
     }
-    addMark(kind: Mark["kind"], screen: Point) {
+    addMark(kind: Mark["kind"], screen: Point): Promise<void> | undefined {
         return this.edit(d => {
             const id = nextId(d.marks.map(m => m.id), "mark-");
             const follow = defaultFollow(kind), [x, y] = this.map.world(...screen);
@@ -1465,7 +1465,7 @@ export class Editor {
             return { kind: "mark", id };
         });
     }
-    setMarkFollow(id: string, follow: Mark["follow"]) {
+    setMarkFollow(id: string, follow: Mark["follow"]): void | Promise<void> {
         const design = this.project.design, current = design.marks.find(m => m.id === id);
         if (!current || current.follow === follow) return;
         if (current.kind === "scale" && follow === "screen") {
@@ -1487,7 +1487,7 @@ export class Editor {
             if (follow === "screen") this.map.keepMarkScreenPosition?.(id, point);
         });
     }
-    copyMark(id: string) {
+    copyMark(id: string): Promise<void> | undefined {
         return this.edit(d => {
             const copy = structuredClone(d.marks.find(m => m.id === id)!);
             copy.id = nextId(d.marks.map(m => m.id), "mark-");
@@ -1497,7 +1497,7 @@ export class Editor {
             return { kind: "mark", id: copy.id };
         });
     }
-    copySection(id: string) {
+    copySection(id: string): Promise<void> | undefined {
         return this.edit(d => {
             const copy = structuredClone(d.sections.find(s => s.id === id)!);
             copy.id = nextSectionId(d);
@@ -1507,10 +1507,10 @@ export class Editor {
             return { kind: "section", id: copy.id };
         }, () => this.revealSections?.());
     }
-    canRemove(h: Selection) {
+    canRemove(h: Selection): boolean {
         return h.kind !== "input" && h.kind !== "field" || !isBuiltin(h.kind, h.id);
     }
-    removeSelected() {
+    removeSelected(): void | Promise<void> {
         const { root, leaf, holder } = this.layersSelected;
         if (!root || !leaf) return;
         if (leaf.kind === "vertex" || leaf.kind === "segment") {
@@ -1529,7 +1529,7 @@ export class Editor {
         }
         return this.removeElement(root);
     }
-    removeElement(h: Selection) {
+    removeElement(h: Selection): void | Promise<void> {
         if (!this.canRemove(h) || !existsSelection(this.project.design, h)) return;
         if (h.kind === "geoNode") return this.removeGeo(h.id);
         if (h.kind === "input" || h.kind === "field" || h.kind === "geometry") {

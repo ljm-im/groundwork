@@ -35,13 +35,13 @@ test("The rendered strip reaches beyond the sample grid and clipped traces are s
     class CanvasPath {
         points: Point[] = [];
         rings = 0;
-        moveTo(x: number, y: number) {
+        moveTo(x: number, y: number): void {
             this.points.push([x, y]);
         }
-        lineTo(x: number, y: number) {
+        lineTo(x: number, y: number): void {
             this.points.push([x, y]);
         }
-        closePath() {
+        closePath(): void {
             this.rings++;
         }
     }
@@ -59,7 +59,7 @@ test("The rendered strip reaches beyond the sample grid and clipped traces are s
     assert(actual.every((value, i) => Math.abs(value - expected[i]) < step / 1000));
     assert.equal(outline.rings, 2);
 
-    const boundary = () => trace(shape, tolerance, [-15, -15, 0, 15]);
+    const boundary = (): import("../src/core/design/path.ts").Segment[][] => trace(shape, tolerance, [-15, -15, 0, 15]);
     const clipped = regionOutline({ ...region, shape: { ...shape, boundary } }, grid.step);
     assert(!clipped.closed);
     assert((clipped.path as unknown as CanvasPath).points.length);

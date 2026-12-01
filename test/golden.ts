@@ -10,9 +10,9 @@ import { parseDesign, serializeDesign } from "../src/core/design/model.ts";
 import { exportProject } from "../src/core/export.ts";
 import { decodePreview, readZip } from "./exportFiles.ts";
 
-const digest = (bytes: string | Uint8Array) => createHash("sha256").update(bytes).digest("hex");
-const values = (value: unknown) => digest(JSON.stringify(value));
-const bytes = (field: Float32Array | Uint8Array) => digest(new Uint8Array(field.buffer, field.byteOffset, field.byteLength));
+const digest = (bytes: string | Uint8Array): string => createHash("sha256").update(bytes).digest("hex");
+const values = (value: unknown): string => digest(JSON.stringify(value));
+const bytes = (field: Float32Array | Uint8Array): string => digest(new Uint8Array(field.buffer, field.byteOffset, field.byteLength));
 
 type Snapshot = {
     fields: Record<string, { values: string; defined: string }>;
@@ -21,7 +21,7 @@ type Snapshot = {
     exported: string;
 };
 
-export async function snapshots(previous?: Record<string, Snapshot>) {
+export async function snapshots(previous?: Record<string, Snapshot>): Promise<Record<string, Snapshot>> {
     const { exportCommit } = await readRegressions();
     const inputs = {
         coast: await readFixture("round14-coast.json"),
@@ -58,13 +58,13 @@ export async function snapshots(previous?: Record<string, Snapshot>) {
     })));
 }
 
-export async function captureSnapshots() {
+export async function captureSnapshots(): Promise<void> {
     await writeGolden(await snapshots());
 }
 
 if (import.meta.main) await captureSnapshots();
 
-export async function checkSnapshots() {
+export async function checkSnapshots(): Promise<void> {
     const expected: Record<string, Snapshot> = JSON.parse(await readFixture("golden.json"));
     assert.deepEqual(await snapshots(expected), expected);
 }

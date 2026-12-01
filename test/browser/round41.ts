@@ -6,7 +6,7 @@ import { distance } from "../../src/core/math/geometry.ts";
 import { fixtureMark, addLayer, literalCurve, openCurve, rect, syntheticDesign, fixtureCurve } from "../scenarios.ts";
 import { withCurveMap } from "./curveMapFixture.ts";
 
-export function checkProfilesAndLabels(url: string) {
+export function checkProfilesAndLabels(url: string): Promise<void> {
     const d: Design = syntheticDesign();
     const ridge: Point[] = [[-34, 12], [-24, 12], [-14, 12]];
     const mountain = defaultFunction(d, "mountain", newGeometryName), slope = defaultFunction(d, "slope", newGeometryName, { center: [0, -14] });
@@ -19,7 +19,7 @@ export function checkProfilesAndLabels(url: string) {
     d.marks.push(fixtureMark(d, { id: "R", kind: "scale", label: "比例尺 A", follow: "screen", point: [18, 42], length: 25 }));
     return withCurveMap(url, "round41-profiles-and-labels", async page => {
         const { authored, click, evaluate, frame, key, paint, pixels, saved, screenshot, tap, text, undo, wait } = page;
-        const search = async (value: string) => {
+        const search = async (value: string): Promise<void> => {
             await evaluate(value => {
                 const input = document.querySelector<HTMLInputElement>("#terrain-search")!;
                 input.value = value;
@@ -31,12 +31,12 @@ export function checkProfilesAndLabels(url: string) {
         assert.deepEqual(await evaluate(() => [...document.querySelectorAll<HTMLElement>("[data-geo-node]")].map(n => n.dataset.geoNode)), ["M"]);
         assert.equal(await text("[data-stack-row='n:M'] .list-detail"), "山脉");
         await search("");
-        const inspect = async (id: string) => {
+        const inspect = async (id: string): Promise<void> => {
             await click("[data-geo-node=" + id + "]");
             await click("[data-property-tab=function]");
         };
         await inspect("M");
-        const titleAction = (label: string) => "#properties .property-title button[aria-label=" + JSON.stringify(label) + "]";
+        const titleAction = (label: string): string => "#properties .property-title button[aria-label=" + JSON.stringify(label) + "]";
         for (const action of ["复制地件", "删除地件", "禁用地件"])
             assert.equal(await evaluate(s => document.querySelector<HTMLElement>(s)?.dataset.tip, titleAction(action)), action);
         await click(titleAction("禁用地件"));
@@ -53,7 +53,7 @@ export function checkProfilesAndLabels(url: string) {
         const input = "#properties [data-curve-node] .numeric-face[aria-label=高度]";
         const output = "#properties [data-curve-node] [data-output-value]";
         const checkbox = "#properties [data-curve-node] label";
-        const override = async () => {
+        const override = async (): Promise<void> => {
             const id = await evaluate(s => [...document.querySelectorAll<HTMLLabelElement>(s)]
                 .find(label => label.textContent === "覆盖高度插值")!.htmlFor, checkbox);
             const selector = "input[id=" + JSON.stringify(id) + "]";
@@ -75,9 +75,9 @@ export function checkProfilesAndLabels(url: string) {
 
         await inspect("F");
         const token = "#properties .ref-chip[data-ref='geo:M.ridges.0.h.ridge-1'] svg path";
-        const chipIcon = async () => evaluate(s => document.querySelector(s)?.getAttribute("d"), token);
+        const chipIcon = async (): Promise<string | null | undefined> => evaluate(s => document.querySelector(s)?.getAttribute("d"), token);
         assert.equal(await chipIcon(), outputIcon);
-        const option = (id: string) => ".reference-menu[aria-label=可用变量] [data-option=" + JSON.stringify(id) + "]";
+        const option = (id: string): string => ".reference-menu[aria-label=可用变量] [data-option=" + JSON.stringify(id) + "]";
         await click("button[aria-label=为增量插入变量]");
         assert.equal(await evaluate(s => !!document.querySelector(s), option("mark:R")), false);
         await click(option("geo:M"));
@@ -121,7 +121,7 @@ export function checkProfilesAndLabels(url: string) {
 
         await inspect("M");
         const at: Point = [10.5, 8.5];
-        const height = () => evaluate(async at => {
+        const height = (): Promise<number | undefined> => evaluate(async at => {
             const module = "/src/core/design/results.ts";
             const { sampleField } = await import(module) as typeof import("../../src/core/design/results.ts");
             return sampleField(window.curveMapProbe.editor!.project.terrain, "height", at);

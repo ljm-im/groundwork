@@ -22,7 +22,7 @@ type FieldImageData = {
     unit?: string;
 };
 
-export function exportFieldImage(data: FieldImageData, options: FieldImageOptions) {
+export function exportFieldImage(data: FieldImageData, options: FieldImageOptions): Promise<Uint8Array<ArrayBuffer>> {
     const { field, min, max, bitDepth, undefined: missing } = options;
     if (!Number.isFinite(min) || !Number.isFinite(max) || max <= min) throw new MessageError("errors.invertedImageRange");
     const { width, height, step, origin, label, unit, values, defined } = data, size = width * height;

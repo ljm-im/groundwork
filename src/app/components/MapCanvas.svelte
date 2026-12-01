@@ -311,7 +311,7 @@
     let chips = $derived([hintChip, positionChip, zoomChip].filter(el => el !== undefined));
     let zoom = $state(1);
     let frame = 0;
-    function draw() {
+    function draw(): void {
         frame = 0;
         if (!drawView) return;
         const { view, theme } = drawView;
@@ -323,7 +323,7 @@
         editor.map.draw(view, theme);
         if (editor.map.textAnimating || view.issueStart !== undefined && performance.now() - view.issueStart < 1500) requestDraw();
     }
-    function requestDraw() {
+    function requestDraw(): void {
         frame ||= requestAnimationFrame(draw);
     }
     $effect(() => {
@@ -341,7 +341,7 @@
             requestDraw();
         });
         const detach = attachController(editor, canvas);
-        function resize() {
+        function resize(): void {
             const { width, height } = canvas.getBoundingClientRect();
             if (!editor.map.resize(width, height, window.devicePixelRatio || 1)) return;
             cancelAnimationFrame(frame);

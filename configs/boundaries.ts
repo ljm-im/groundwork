@@ -27,7 +27,7 @@ const allowed: Record<string, string[]> = {
 };
 const testTools = new Set(["read-fixture", "fixtureSchema", "register-svelte", "boundaries"].map(name => resolve(root, "configs", name + ".ts")));
 
-function checkDirectory(directory: string, graph: Map<string, Set<string>>) {
+function checkDirectory(directory: string, graph: Map<string, Set<string>>): void {
     for (const entry of readdirSync(directory, { recursive: true, withFileTypes: true })) {
         if (!entry.isFile() || !/\.[cm]?[jt]s$/.test(entry.name)) continue;
         const path = resolve(entry.parentPath, entry.name);
@@ -42,7 +42,7 @@ function checkDirectory(directory: string, graph: Map<string, Set<string>>) {
             const line = file.getLineAndCharacterOfPosition(node.getStart()).line + 1;
             assert.fail(`${relative(root, path)}:${line} ${reason}`);
         }
-        function dependency(node: ts.Expression, dynamic = false, typeOnly = false) {
+        function dependency(node: ts.Expression, dynamic = false, typeOnly = false): void {
             // CDP callbacks import the running app by its Vite URL and type it with a local import.
             if (inBrowser && dynamic && ts.isIdentifier(node)) return;
             if (!ts.isStringLiteral(node)) fail(node, "Use a literal module specifier.");
@@ -69,7 +69,7 @@ function checkDirectory(directory: string, graph: Map<string, Set<string>>) {
         (target.startsWith(resolve(root, "src") + sep) && /\.(?:ts|svelte)$/.test(target)))) return;
             fail(node, "Unexpected file dependency " + name);
         }
-        function visit(node: ts.Node) {
+        function visit(node: ts.Node): void {
             if (ts.isImportDeclaration(node)) {
                 const clause = node.importClause, named = clause?.namedBindings;
                 const typeOnly = !!clause?.isTypeOnly || !clause?.name && !!named && ts.isNamedImports(named) &&
@@ -101,11 +101,11 @@ function checkDirectory(directory: string, graph: Map<string, Set<string>>) {
     }
 }
 
-export function checkBoundaries() {
+export function checkBoundaries(): void {
     const graph = new Map<string, Set<string>>();
     checkDirectory(core, graph);
     const visited = new Set<string>(), active = new Set<string>();
-    function checkCycles(path: string) {
+    function checkCycles(path: string): void {
         assert(!active.has(path), "Circular dependency: " + [...active, path].map(p => relative(core, p)).join(" -> "));
         if (visited.has(path)) return;
         assert(graph.has(path), "Missing core module: " + relative(core, path));
@@ -120,7 +120,7 @@ export function checkBoundaries() {
     checkMapState();
 }
 
-function checkMapState() {
+function checkMapState(): void {
     const state = "selection|draft|vertex|geometry|objectGeometry|displayField|hovered|drag\\w*|layers|gridDisplay|referencedGeo";
     const field = new RegExp("^(?:" + state + ")$");
     const map = resolve(render, "map.ts");
@@ -144,7 +144,7 @@ function checkMapState() {
     }
 }
 
-export function checkEditorSource() {
+export function checkEditorSource(): void {
     const tracked = execFileSync("git", ["ls-files", "-z", "--", "src"], { cwd: root, encoding: "utf8" }).split("\0").filter(Boolean);
     assert(tracked.length);
     for (const file of tracked) {
@@ -165,7 +165,7 @@ export function checkEditorSource() {
     }
 }
 
-export function checkLocalization() {
+export function checkLocalization(): void {
     const cjk = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]/u;
     const manifest = resolve(root, "public/manifest.json");
     const used = new Set<string>(), prefixes = new Set<string>();
@@ -194,7 +194,7 @@ export function checkLocalization() {
 
     const catalog = readFileSync(resolve(root, "locales/zh-CN.json"), "utf8");
     assert.doesNotMatch(catalog, /[「」·]/u, "locales/zh-CN.json");
-    function check(node: Record<string, unknown>, parent: string) {
+    function check(node: Record<string, unknown>, parent: string): void {
         for (const [name, value] of Object.entries(node)) {
             const key = parent + name;
             if (value && typeof value === "object" && !Array.isArray(value)) check(value as Record<string, unknown>, key + ".");
@@ -204,7 +204,7 @@ export function checkLocalization() {
     check(JSON.parse(catalog), "");
 }
 
-export function checkDesignTokens() {
+export function checkDesignTokens(): void {
     const colors = /#[0-9a-f]{3,8}\b|\b(?:rgba?|hsla?|oklch|oklab|lch|lab|hwb)\s*\(/iu;
     const pixelFont = /\bfont-size\s*:\s*[^;{}\n]*\b\d+(?:\.\d+)?px\b/i;
     const legacy = /--(?:ink|muted|line|paper|panel|teal|light|red|status-h)\s*[:)]/u;
@@ -225,7 +225,7 @@ export function checkDesignTokens() {
     }
 
     const blocks = [...readFileSync(tokens, "utf8").matchAll(/([^{}]+)\{([^{}]*)\}/g)];
-    function definitions(selector: string) {
+    function definitions(selector: string): Map<string, string> {
         const matching = blocks.filter(([, rule]) => rule.trim() === selector);
         assert.equal(matching.length, 1, "Expected one token block for " + selector);
         const pairs = [...matching[0][2].matchAll(/([\w-]+)\s*:\s*([^;]+);/g)].map(([, name, value]) => [name, value.trim()] as const);
@@ -240,7 +240,7 @@ export function checkDesignTokens() {
     assert.deepEqual(new Set(dark.keys()), colorNames, "Dark mode overrides every color token and the popup shadow only");
     for (const [name, value] of dark) assert.match(value, colors, name);
 
-    const tokenName = (key: string) => "--" + key.replace(/[A-Z]/g, letter => "-" + letter.toLowerCase());
+    const tokenName = (key: string): string => "--" + key.replace(/[A-Z]/g, letter => "-" + letter.toLowerCase());
     for (const key of ["bgApp", "textSecondary", "border"] as const) {
         const token = tokenName(key);
         assert.equal(interfaceColors.light[key], light.get(token), "Light canvas " + token);
@@ -262,7 +262,7 @@ export function checkDesignTokens() {
     assert.equal(startup.match(/\blocalStorage\.getItem\("([^"]+)"\)/u)?.[1], key, "The initial appearance uses the same storage key");
 }
 
-export function checkParameterSource() {
+export function checkParameterSource(): void {
     const retired = /\b(?:functionDefaults|ridgeNoiseDefaults|randomFunctions|fieldFunctions|advancedErosion|displayExpression)\b/u;
     const keyBased = /(?:\.at\(-1\)|\.includes\([^\n]*(?:address|key|path)[^\n]*\)|\bheight)\s*(?:===\s*"[^"]+"\s*)?\?\s*(?:["']m(?:\/m)?["']|\.?\d)\s*:/u;
     for (const entry of readdirSync(resolve(root, "src"), { recursive: true, withFileTypes: true })) {

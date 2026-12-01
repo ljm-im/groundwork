@@ -4,7 +4,7 @@ import { hasMessage, renderMessage } from "./localization.ts";
 import { newGeometryName } from "../src/app/state/defaultNames.ts";
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { evaluate, fieldValue, sampleValue } from "../src/core/design/expression.ts";
+import { evaluate, fieldValue, sampleValue, type Value } from "../src/core/design/expression.ts";
 import { canReference, expressionGraph, referenceSlots, resolveDesign, slotName, type Owner } from "../src/core/design/parameters.ts";
 import { DesignError, problemPath, quotedLocation } from "../src/core/design/problems.ts";
 import { parseDesign, serializeDesign } from "../src/core/design/model.ts";
@@ -17,16 +17,16 @@ import { TerrainCache } from "../src/core/terrain/cache.ts";
 import { generateTerrain } from "../src/core/terrain/terrain.ts";
 import { fixtureMark, withNodeSlope, literalCurve, addLayer, rect, syntheticDesign, openCurve, fixtureFunction } from "./scenarios.ts";
 
-function referenceUses(d: Design, kind: Owner, id: string) {
+function referenceUses(d: Design, kind: Owner, id: string): string[] {
     return referenceSlots(d, kind, id).map(s => renderMessage(slotName(s)) + "（" + problemPath(s.location) + "）");
 }
 
 test("Arithmetic and linear fields observe precedence, signed scalars and undefined samples", () => {
-    const ref = (k: string) => k === "input:a" ? 3 : fieldValue(k.slice(6));
+    const ref = (k: string): Value => k === "input:a" ? 3 : fieldValue(k.slice(6));
     assert.equal(evaluate("-(2 + 3) * -4 / 2 - .5", ref), 9.5);
     assert.equal(evaluate("{input:a} + 0.5", ref), 3.5);
     assert.equal(evaluate("1.5e-2", ref), .015);
-    const read = (id: string) => ({ rock: 4, height: 2 })[id];
+    const read = (id: string): number | undefined => ({ rock: 4, height: 2 })[id];
     assert.equal(sampleValue(evaluate("{field:rock} * 0.75 + 0.3", ref), read), 3.3);
     assert.equal(sampleValue(evaluate("2 * ({field:rock} - {field:height}) + {field:height} / 2", ref), read), 5);
     assert.equal(sampleValue(evaluate("{field:height} * 0 + 4", ref), () => undefined), undefined);
@@ -100,7 +100,7 @@ test("Field parameters can feed numeric slots until their transitive value conta
     const before = resolveDesign(d);
     assert.equal(expressionGraph(d).get("geo:B.feather"), 9);
     const changed = ["geoNodes", 1, "function", "amount"];
-    const badReader = (error: unknown) => {
+    const badReader = (error: unknown): boolean => {
         assert(error instanceof DesignError);
         assert.deepEqual(error.problems, [{
             location: { kind: "geo", id: "B", index: 3, path: ["function", "feather"] },

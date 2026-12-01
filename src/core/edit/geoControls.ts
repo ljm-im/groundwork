@@ -1,7 +1,7 @@
 import { copyAt } from "../design/address.ts";
-import { parameters, readAt, writeAt, type Address } from "../design/parameters.ts";
-import { type Curve, type CurveGeometry, type Design, type GeoNode, type GeometryObject, type PlacedGeoNode, type ResolvedDesign, type Held, type Point, type PointHolder } from "../design/v5.ts";
-import { curveGraph, geoPointSlots, geometryAt, geometryIndex, geometrySlot, geometryUsers, offsetPoint, placedPoint, pointGeometryId, profileGroupsFor, profileIndex, resolvedCurvePath, translateCurve, type FunctionMember, type PointSlot } from "../design/curveReferences.ts";
+import { parameters, readAt, writeAt, type Address, type Slot } from "../design/parameters.ts";
+import { type Curve, type CurveGeometry, type Design, type GeoNode, type GeometryObject, type PlacedGeoNode, type ResolvedDesign, type Held, type Point, type PointHolder, type CurveHolder, type NodeRecords, type CurveNode } from "../design/v5.ts";
+import { curveGraph, geoPointSlots, geometryAt, geometryIndex, geometrySlot, geometryUsers, offsetPoint, placedPoint, pointGeometryId, profileGroupsFor, profileIndex, resolvedCurvePath, translateCurve, type FunctionMember, type PointSlot, type HolderSlot } from "../design/curveReferences.ts";
 import { editCurve, localPoint } from "./curveEdits.ts";
 import { movePointGeometry, translateHolder } from "./controls.ts";
 import { type Selection } from "./types.ts";
@@ -9,7 +9,7 @@ import { arcHandle, canRemoveNode, insertPathNode, moveHandle, nearestSegment, r
     setBulge } from "./paths.ts";
 import { flattenPath, neighbor, pathHandle } from "../design/path.ts";
 import { distance } from "../math/geometry.ts";
-import { copyHeldGeometry, nodeIds, parameterRemovalUses, requireUnused, retargetCopiedReferences, type GeometryName } from "./geoNodes.ts";
+import { copyHeldGeometry, nodeIds, parameterRemovalUses, requireUnused, retargetCopiedReferences, type GeometryName, type RemovalUse } from "./geoNodes.ts";
 
 export type GeometryTarget = {
     kind: "outline" | "curve" | "parameter";
@@ -38,7 +38,7 @@ export function geometryPath(n: CurveOwner, index: number): Curve | undefined {
     if (f.type === "coast" && index === -1) return f.shore;
 }
 
-export function curveMember(f: PlacedGeoNode["function"] | GeoNode["function"], path: number) {
+export function curveMember(f: PlacedGeoNode["function"] | GeoNode["function"], path: number): { group: "ridges" | "valleys" | "lines"; index: number; } | undefined {
     for (const group of profileGroupsFor(f)) {
         const index = profileIndex(f, group, 0) - path;
         const size = f.type === "mountain" ? (group === "valleys" ? f.valleys.length : f.ridges.length) : f.type === "slope" ? f.lines.length : 0;
@@ -70,7 +70,7 @@ export function pathEntries(n: CurveOwner): [number, Curve][] {
 const vertexControl = (path: number, index: number, point: Point): GeoControl => ({ role: "vertex", path, index, point });
 const pointControl = (path: number, point: Point): GeoControl => ({ role: "parameter", path, index: 0, point });
 
-export function geoControls(n: CurveOwner, target?: GeometryTarget) {
+export function geoControls(n: CurveOwner, target?: GeometryTarget): GeoControl[] {
     const controls: GeoControl[] = [];
     for (const [path, p] of editablePaths(n, target)) for (const [index, v] of p.nodes.entries()) {
         controls.push(vertexControl(path, index, v.p));
@@ -88,16 +88,16 @@ export function geoControls(n: CurveOwner, target?: GeometryTarget) {
     return controls;
 }
 
-function editablePaths(n: CurveOwner, target?: GeometryTarget) {
+function editablePaths(n: CurveOwner, target?: GeometryTarget): [number, Curve][] {
     return pathEntries(n).filter(([i]) => target ? target.kind !== "parameter" && i === target.index : i >= 0 || "curve" in n);
 }
 export const pointHandleHitRadius = 7;
 const segmentRadius = 5;
-export function hitPointHandle(point: Point, pointer: Point, scale: number, radius = pointHandleHitRadius) {
+export function hitPointHandle(point: Point, pointer: Point, scale: number, radius = pointHandleHitRadius): boolean {
     return distance(point, pointer) * scale <= radius;
 }
 
-function hitGeoHandle(controls: GeoControl[], p: Point, scale: number) {
+function hitGeoHandle(controls: GeoControl[], p: Point, scale: number): GeoControl | undefined {
     let best: GeoControl | undefined, gap = pointHandleHitRadius;
     for (const control of controls) {
         const distancePx = distance(p, control.point) * scale;
@@ -108,7 +108,7 @@ function hitGeoHandle(controls: GeoControl[], p: Point, scale: number) {
     return best;
 }
 
-export const displayCurveTolerance = (tolerance: number, scale: number) => Math.min(tolerance, .5 / scale);
+export const displayCurveTolerance = (tolerance: number, scale: number): number => Math.min(tolerance, .5 / scale);
 
 function hitSegments(paths: [number, Curve][], p: Point, scale: number, tolerance: number): GeoControl | undefined {
     for (const [index, path] of paths.toReversed()) {
@@ -118,25 +118,25 @@ function hitSegments(paths: [number, Curve][], p: Point, scale: number, toleranc
     }
 }
 
-export function hitControl(n: CurveOwner, p: Point, scale: number, tolerance: number, target?: GeometryTarget) {
+export function hitControl(n: CurveOwner, p: Point, scale: number, tolerance: number, target?: GeometryTarget): GeoControl | undefined {
     return hitGeoControl(n, p, scale, target) ?? hitPathSegment(n, p, scale, tolerance, target);
 }
-export function hitGeoControl(n: CurveOwner, p: Point, scale: number, target?: GeometryTarget) {
+export function hitGeoControl(n: CurveOwner, p: Point, scale: number, target?: GeometryTarget): GeoControl | undefined {
     return hitGeoHandle(geoControls(n, target), p, scale);
 }
-export function hitCurveVertex(curve: Curve, p: Point, scale: number, excluded?: string) {
+export function hitCurveVertex(curve: Curve, p: Point, scale: number, excluded?: string): GeoControl | undefined {
     return hitGeoHandle(curve.nodes.flatMap(({ p: point, id }, index): GeoControl[] =>
         id === excluded ? [] : [{ role: "vertex", path: -1, index, point }]), p, scale);
 }
 
-export function hitPathSegment(n: CurveOwner, p: Point, scale: number, tolerance: number, target?: GeometryTarget) {
+export function hitPathSegment(n: CurveOwner, p: Point, scale: number, tolerance: number, target?: GeometryTarget): GeoControl | undefined {
     return hitSegments(editablePaths(n, target), p, scale, tolerance);
 }
-function movesPlacement({ role }: GeoControl) {
+function movesPlacement({ role }: GeoControl): boolean {
     return role === "body" || role === "outline" || role === "curve";
 }
 
-function movedHolders(graph: ReturnType<typeof curveGraph>, id: string, control: GeoControl) {
+function movedHolders(graph: ReturnType<typeof curveGraph>, id: string, control: GeoControl): Set<HolderSlot & { value: CurveHolder<NodeRecords & { ease?: boolean; }>; }> {
     return new Set([...graph.holders.values()].filter(slot => slot.location.id === id &&
         (control.role === "body" || geometryIndex(slot) === control.path)).map(graph.holder));
 }
@@ -149,14 +149,14 @@ function addOffset(a: Point, b: Point): Point {
     return [a[0] + b[0], a[1] + b[1]];
 }
 
-function parameterHolder(n: GeoNode, path: number) {
+function parameterHolder(n: GeoNode, path: number): PointHolder | undefined {
     const f = n.function;
     if (f.type === "mountain") return f.peaks[path - f.ridges.length]?.at;
     if (f.type === "coast") return f.harbor.center;
     if (f.type === "slope" && f.kind === "radial") return f.center;
 }
 
-function moveCurveControl(path: Curve, h: GeoControl, at: Point, independent: boolean, delta: Point) {
+function moveCurveControl(path: Curve, h: GeoControl, at: Point, independent: boolean, delta: Point): void {
     if (h.role === "curve") {
         for (const node of path.nodes) node.p = offsetPoint(node.p, delta);
         return;
@@ -191,7 +191,7 @@ export type ControlPreview = {
     curve?: { id: string; curve: Curve };
 };
 
-export function previewPoint(holder: PointHolder, preview: Pick<ControlPreview, "point" | "curve">) {
+export function previewPoint(holder: PointHolder, preview: Pick<ControlPreview, "point" | "curve">): Point | undefined {
     const point = "point" in holder ? preview.point?.id === holder.point ? preview.point.point : undefined :
         preview.curve?.id === holder.curve ? preview.curve.curve.nodes.find(node => node.id === holder.node)?.p : undefined;
     return point && offsetPoint(point, holder.offset ?? [0, 0]);
@@ -220,7 +220,7 @@ export function controlPreview(d: Design, resolved: ResolvedDesign, graph: Retur
     });
     return at => {
         const nodes = new Map<string, { node: PlacedGeoNode; paths: Set<number> }>();
-        function update(owner: string, index: number, path: Address, value: unknown, curve?: number) {
+        function update(owner: string, index: number, path: Address, value: unknown, curve?: number): void {
             const entry = nodes.get(owner) ?? { node: resolved.geoNodes[index], paths: new Set<number>() };
             entry.node = copyAt(entry.node, path, value);
             if (curve !== undefined) entry.paths.add(curve);
@@ -250,7 +250,7 @@ export function controlPreview(d: Design, resolved: ResolvedDesign, graph: Retur
     };
 }
 
-export function commitControl(d: Design, selection: Selection, control: GeoControl, at: Point, independent: boolean, offset?: Point) {
+export function commitControl(d: Design, selection: Selection, control: GeoControl, at: Point, independent: boolean, offset?: Point): void {
     const { id } = selection, standalone = selection.kind === "geometry";
     if (control.role === "parameter" || control.role === "pointHolder") {
         const holder = draggedPoint(d, selection, control, d.geoNodes.findIndex(n => n.id === id), offset);
@@ -270,21 +270,21 @@ export function commitControl(d: Design, selection: Selection, control: GeoContr
         editCurve(d, selection, control.path, (curve, local) => moveCurveControl(curve, control, offset ? localPoint(offset, at) : local(at), independent, dragDelta(control, at)));
 }
 
-export function geometryItemCurveUses(d: Design, id: string, path: Address, index: number) {
+export function geometryItemCurveUses(d: Design, id: string, path: Address, index: number): RemovalUse[] {
     const prefix = path[0] === "construction" ? [...path, index] : ["function", ...path, index];
-    const matches = (location: { kind: string; id?: string; path: Address }) =>
+    const matches = (location: { kind: string; id?: string; path: Address }): boolean =>
         location.kind === "geo" && location.id === id && prefix.every((part, i) => location.path[i] === part);
     return parameterRemovalUses(d, matches);
 }
 
-export function removeGeometryItem(d: Design, n: GeoNode, path: Address, index: number) {
+export function removeGeometryItem(d: Design, n: GeoNode, path: Address, index: number): void {
     const items = readAt(path[0] === "construction" ? n : n.function, path);
     if (!Array.isArray(items) || !items[index]) return;
     requireUnused(geometryItemCurveUses(d, n.id, path, index));
     shiftGeometryReferences(d, n, path, index, -1);
     items.splice(index, 1);
 }
-export function copyGeometryItem(d: Design, n: GeoNode, path: [FunctionMember], index: number, name: GeometryName) {
+export function copyGeometryItem(d: Design, n: GeoNode, path: [FunctionMember], index: number, name: GeometryName): void {
     const items = readAt(n.function, path);
     if (!Array.isArray(items) || !items[index]) return;
     const { prefix, slots, belongs } = shiftGeometryReferences(d, n, path, index, 1);
@@ -302,14 +302,18 @@ export function copyGeometryItem(d: Design, n: GeoNode, path: [FunctionMember], 
     }
     items.splice(index + 1, 0, copy);
 }
-function shiftGeometryReferences(d: Design, n: GeoNode, path: Address, index: number, offset: -1 | 1) {
+function shiftGeometryReferences(d: Design, n: GeoNode, path: Address, index: number, offset: -1 | 1): {
+    prefix: string;
+    slots: Map<string, Slot>;
+    belongs: (key: string) => boolean;
+} {
     const graph = curveGraph(d), slots = parameters(d, undefined, graph, true), prefix = "geo:" + n.id + "." + path.join(".") + ".";
-    function belongs(key: string) {
+    function belongs(key: string): boolean {
         const location = (slots.get(key) ?? graph.parameterHolder(key))?.location;
         return location?.kind === "geo" && location.id === n.id;
     }
     const edits: [Address, string][] = [];
-    const shifted = (key: string) => key.replace(/^(\d+)(?=\.|$)/, at => Number(at) > index ? String(Number(at) + offset) : at);
+    const shifted = (key: string): string => key.replace(/^(\d+)(?=\.|$)/, at => Number(at) > index ? String(Number(at) + offset) : at);
     for (const s of slots.values()) {
         const formula = readAt(d, s.path);
         if (typeof formula !== "string") continue;
@@ -331,16 +335,16 @@ function selectedOwner(n: GeoNode | Selection): Selection {
     return "kind" in n ? n : { kind: "geoNode", id: n.id };
 }
 
-export function removeCurveNode(d: Design, n: GeoNode | Selection, h: GeoControl) {
+export function removeCurveNode(d: Design, n: GeoNode | Selection, h: GeoControl): void | undefined {
     return editCurve(d, selectedOwner(n), h.path, path => {
         if (path.nodes[h.index] && canRemoveNode(path)) removePathNode(path, h.index);
     });
 }
 
-export function removeCurveSegment(d: Design, n: GeoNode | Selection, control: GeoControl) {
+export function removeCurveSegment(d: Design, n: GeoNode | Selection, control: GeoControl): CurveNode | undefined {
     return editCurve(d, selectedOwner(n), control.path, path => removePathSegment(path, control.index), { mergeAt: control.index });
 }
 
-export function insertCurveNode(d: Design, n: GeoNode | Selection, h: GeoControl) {
+export function insertCurveNode(d: Design, n: GeoNode | Selection, h: GeoControl): CurveNode | undefined {
     return editCurve(d, selectedOwner(n), h.path, (path, local) => insertPathNode(path, h.index, local(h.point), nodeIds(d)()), { insertAfter: h.index });
 }

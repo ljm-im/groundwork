@@ -1,6 +1,6 @@
 const reloadKey = "groundwork/isolation-reload-v1";
 
-export async function reloadForIsolation() {
+export async function reloadForIsolation(): Promise<boolean> {
     try {
         const { serviceWorker } = navigator;
         const needsIsolation = !globalThis.crossOriginIsolated && !serviceWorker.controller;
@@ -21,6 +21,6 @@ export async function reloadForIsolation() {
     }
 }
 
-function report(error: unknown) {
+function report(error: unknown): void {
     console.warn("Service worker registration failed", error);
 }

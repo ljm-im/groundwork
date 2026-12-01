@@ -19,13 +19,13 @@ export function sectionHandlePoint(section: Section<"resolved">, index: number, 
     if (shared || distance(point, section.points[1 - index]) >= 1) return point;
 }
 
-export function translateHolder(holder: { offset?: Point }, delta: Point) {
+export function translateHolder(holder: { offset?: Point }, delta: Point): void {
     const offset = offsetPoint(holder.offset ?? [0, 0], delta);
     if (offset.some(Boolean)) holder.offset = offset;
     else delete holder.offset;
 }
 
-export function movePointGeometry(d: Design, holder: PointHolder, point: Point) {
+export function movePointGeometry(d: Design, holder: PointHolder, point: Point): void {
     const item = geometryAt(d, pointGeometryId(holder)), local = localPoint(holder.offset ?? [0, 0], point);
     if (item && "point" in item) item.point = local;
     else if (item && "node" in holder) {
@@ -34,12 +34,12 @@ export function movePointGeometry(d: Design, holder: PointHolder, point: Point) 
     }
 }
 
-export function moveSection(d: Design, id: string, delta: Point) {
+export function moveSection(d: Design, id: string, delta: Point): void {
     const section = d.sections.find(s => s.id === id)!;
     for (const holder of new Set(section.points)) translateHolder(holder, delta);
 }
 
-export function moveHandle(d: Design, h: Handle, p: Point, movePoint = true) {
+export function moveHandle(d: Design, h: Handle, p: Point, movePoint = true): void {
     if (h.kind === "mark") {
         const mark = d.marks.find(m => m.id === h.id)!;
         if (mark.follow === "screen") mark.screen = roundedPoint(p);

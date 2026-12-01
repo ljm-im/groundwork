@@ -22,25 +22,25 @@ export class History {
         this.limit = limit;
         this.reset(design);
     }
-    reset(design: Design) {
+    reset(design: Design): void {
         this.states = [serializeDesign(design)];
         this.edits = [];
         this.index = 0;
         this.saved = this.states[0];
     }
-    get dirty() {
+    get dirty(): boolean {
         return this.states[this.index] !== this.saved;
     }
-    get canUndo() {
+    get canUndo(): boolean {
         return this.index > 0;
     }
-    get canRedo() {
+    get canRedo(): boolean {
         return this.index + 1 < this.states.length;
     }
     editStep(forward: boolean): EditStep | undefined {
         return this.edits[forward ? this.index : this.index - 1];
     }
-    record(design: Design, edit: EditStep = {}) {
+    record(design: Design, edit: EditStep = {}): boolean {
         const state = serializeDesign(design);
         if (state === this.states[this.index]) return false;
         const previous = this.edits[this.index - 1];
@@ -66,18 +66,18 @@ export class History {
         this.index = this.states.length - 1;
         return true;
     }
-    target(forward: boolean) {
+    target(forward: boolean): string | null {
         if (forward ? !this.canRedo : !this.canUndo) return null;
         return this.states[this.index + (forward ? 1 : -1)];
     }
-    peek(forward: boolean) {
+    peek(forward: boolean): Design | null {
         const target = this.target(forward);
         return target ? parseDesign(target, true) : null;
     }
-    advance(forward: boolean) {
+    advance(forward: boolean): void {
         if (forward ? this.canRedo : this.canUndo) this.index += forward ? 1 : -1;
     }
-    step(forward: boolean) {
+    step(forward: boolean): Design | null {
         const restored = this.peek(forward);
         if (restored) this.advance(forward);
         return restored;

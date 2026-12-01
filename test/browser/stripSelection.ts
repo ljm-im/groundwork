@@ -5,18 +5,18 @@ import { shapePath } from "../../src/core/edit/paths.ts";
 import { Project } from "../../src/core/project.ts";
 import { mapColors } from "../../src/render/palette.ts";
 import { addLayer, rect, syntheticDesign } from "../scenarios.ts";
-import { withCurveMap } from "./curveMapFixture.ts";
+import { withCurveMap, type Stroke } from "./curveMapFixture.ts";
 import { withLayeredMap } from "./layeredMapFixture.ts";
 
-export async function checkStripSelection(url: string) {
+export async function checkStripSelection(url: string): Promise<void> {
     await withLayeredMap(url, "strip-selection", async ({ at, authored, click, evaluate, key, paint, saved, screenshot, tap, text, undo }) => {
         const status = ".drawing-status";
-        const hintActions = () => evaluate(() => [...document.querySelectorAll("[data-mode-hint-details] .hint-text")].map(el => el.textContent));
-        async function stripTool() {
+        const hintActions = (): Promise<string[]> => evaluate(() => [...document.querySelectorAll("[data-mode-hint-details] .hint-text")].map(el => el.textContent));
+        async function stripTool(): Promise<void> {
             await click("button[aria-label=新建地件]");
             await click(".creation-menu [data-option=strip]");
         }
-        async function selectedPixels(p: Point) {
+        async function selectedPixels(p: Point): Promise<boolean> {
             const screen = await at(p);
             return evaluate(([x, y]) => {
                 const canvas = document.querySelector<HTMLCanvasElement>("#map")!, box = canvas.getBoundingClientRect();
@@ -27,7 +27,7 @@ export async function checkStripSelection(url: string) {
                 return false;
             }, screen);
         }
-        async function assertStrip(ids: string[], common = false) {
+        async function assertStrip(ids: string[], common = false): Promise<void> {
             const doc = await authored();
             const node = doc.geoNodes.find(n => n.construction.type === "strip")!;
             assert(node.construction.type === "strip");
@@ -85,7 +85,7 @@ export async function checkStripSelection(url: string) {
     await checkStripOverlay(url);
 }
 
-async function checkStripOverlay(url: string) {
+async function checkStripOverlay(url: string): Promise<void> {
     const design = syntheticDesign("empty");
     let index = 0;
     const circle = shapePath("circle", [0, 0], [9, 0], () => String(index++));
@@ -124,7 +124,7 @@ async function checkStripOverlay(url: string) {
         const view = await frame(), points = world.map(p => pixels(view, p, true));
         await evaluate(points => window.curveMapProbe.pathChecks = points, points);
         const samples = ([[0, 10], [0, 9]] satisfies Point[]).map(point => pixels(view, point, true));
-        const pixelsAt = () => evaluate(points => {
+        const pixelsAt = (): Promise<number[][]> => evaluate(points => {
             const map = window.curveMapProbe.editor!.map;
             return points.map(([x, y]) => [...map.ctx.getImageData(Math.floor(x * map.dpr), Math.floor(y * map.dpr), 1, 1).data]);
         }, samples);
@@ -134,7 +134,7 @@ async function checkStripOverlay(url: string) {
         const base = await pixelsAt();
         await click("[data-geo-node=B]");
         await paint();
-        const boundary = () => evaluate(color => window.curveMapProbe.pathStrokes.find(s => s.color === color && s.hits?.every(Boolean)), mapColors.light.accent);
+        const boundary = (): Promise<(Omit<Stroke, "points"> & { hits?: boolean[]; }) | undefined> => evaluate(color => window.curveMapProbe.pathStrokes.find(s => s.color === color && s.hits?.every(Boolean)), mapColors.light.accent);
         assert.equal((await boundary())?.alpha, 1);
         assert.deepEqual(await pixelsAt(), base, "Selection leaves the interior and source edge pixel unchanged");
         await screenshot("round46-strip-selected");

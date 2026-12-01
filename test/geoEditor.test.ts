@@ -27,7 +27,7 @@ import { exportProject } from "../src/core/export.ts";
 import { readProject, readZip } from "./exportFiles.ts";
 import { distance, mixPoint } from "../src/core/math/geometry.ts";
 
-function historyEdit(d: Design, edit: () => void) {
+function historyEdit(d: Design, edit: () => void): void {
     const original = structuredClone(d), before = serializeDesign(d), history = new History(d);
     edit();
     removeUnusedGeometry(original, d);
@@ -138,7 +138,7 @@ test("Declarations report all writers, nested inputs and marks, and bindings ret
     historyEdit(d, () => {
         n.function = { type: "flat", amount: bindHeight(variable, -2) };
     });
-    const fieldInput = (field: string) => new Project(d).inputAt(n.id, field, [0, 0]);
+    const fieldInput = (field: string): number | undefined => new Project(d).inputAt(n.id, field, [0, 0]);
     historyEdit(d, () => {
         assert(n.function.type === "flat");
         n.function.amount = resolved(n.function.amount, d, fieldInput);
@@ -300,7 +300,7 @@ test("Disabled layers match deletion byte for byte and active strips can still u
     const extra = addLayer(d, "X", rect(1, 3, 6, 8), { type: "ground", value: 9 });
     d.geoNodes.push(extra);
     d.fields.f = { label: "F" };
-    function same(a: ReturnType<typeof generateTerrain>, b: ReturnType<typeof generateTerrain>) {
+    function same(a: ReturnType<typeof generateTerrain>, b: ReturnType<typeof generateTerrain>): void {
         assert.deepEqual(a.fields.height.defined, b.fields.height.defined);
         for (const field of Object.keys(a.fields)) {
             assert.deepEqual(new Uint8Array(a.fields[field].values.buffer), new Uint8Array(b.fields[field].values.buffer));

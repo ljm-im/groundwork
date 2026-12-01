@@ -1,6 +1,6 @@
 import { newGeometryName, newTerrainName } from "./defaultNames.ts";
 import * as i18n from "../i18n.svelte.ts";
-import { type Design, type NodeRecords, type Point, type ProfileCurve, type ResolvedDesign } from "../../core/design/v5.ts";
+import { type Design, type NodeRecords, type Point, type ProfileCurve, type ResolvedDesign, type ResolvedGeoNode, type CurveNode, type GeoNode } from "../../core/design/v5.ts";
 import { heightId } from "../../core/design/defaults.ts";
 import { fillFunctionParameters } from "../../core/design/functionTable.ts";
 import { movePointGeometry } from "../../core/edit/controls.ts";
@@ -51,7 +51,7 @@ export function startCurveDrawing(e: Editor, tool: "redrawCurve" | "continueCurv
     return draft;
 }
 
-export function drawingReady(draft: GeoDraft) {
+export function drawingReady(draft: GeoDraft): boolean {
     const { tool, nodes, ids, anchors } = draft;
     if (tool === "strip") return ids.length > 0 && anchors.length !== 1;
     if (tool === "continueCurve") return !!nodes.length || !!draft.closed;
@@ -60,15 +60,15 @@ export function drawingReady(draft: GeoDraft) {
     if (pointTools.includes(tool)) return !!nodes.length;
     return true;
 }
-function stripSource(d: ResolvedDesign, draft: GeoDraft) {
+function stripSource(d: ResolvedDesign, draft: GeoDraft): ResolvedGeoNode | undefined {
     return d.geoNodes.findLast(n => draft.ids.includes(n.id));
 }
-function stripPreview(e: Editor, draft: GeoDraft) {
+function stripPreview(e: Editor, draft: GeoDraft): import("../../core/design/path.ts").Segment[] | undefined {
     const d = e.project.design, c = stripConstruction(d, draft.ids, draft.anchors.length === 2 ? stripRange(draft.anchors, draft.reverse) : undefined);
     const shapes = new Map([...e.project.terrain.regions].map(([id, r]) => [id, r.shape]));
     return makeShape({ id: "", label: "", field: heightId, construction: c, function: { type: "blend" } }, shapes, d.grid.step / 8).spine;
 }
-export function updatePreview(e: Editor, draft: GeoDraft) {
+export function updatePreview(e: Editor, draft: GeoDraft): void {
     const { tool, cursor, start, radius, nodes } = draft;
     draft.path = undefined;
     if (tool === "strip") {
@@ -99,14 +99,20 @@ export function updatePreview(e: Editor, draft: GeoDraft) {
     }
 }
 
-function drawingNode(e: Editor, point: Point, drag?: Point) {
+type DrawingNode = CurveNode | {
+    readonly id: "";
+    readonly p: Point;
+    readonly mode: import("./penNodes.ts").PenNodeMode;
+};
+
+function drawingNode(e: Editor, point: Point, drag?: Point): DrawingNode {
     if (drag && distance(point, drag)) return penNode("", point, drag);
     return { id: "", p: point, mode: e.penNodeMode ?? "corner" } as const;
 }
 
-function pickStripPoint(e: Editor, draft: GeoDraft, at: Point, alt: boolean) {
+function pickStripPoint(e: Editor, draft: GeoDraft, at: Point, alt: boolean): void {
     const canPickSource = !draft.owner && !draft.anchors.length && draft.ids.length < 2;
-    const pickSource = () => {
+    const pickSource = (): boolean => {
         const node = e.map.pickGeo(e.mapProject, at, alt ? draft.ids.at(-1) : undefined, draft.ids);
         if (!node) return false;
         draft.ids.push(node.id);
@@ -138,7 +144,7 @@ function drawingSnap(e: Editor, draft: GeoDraft) {
 }
 
 const draftSnaps = new WeakMap<GeoDraft, ReturnType<typeof drawingSnap>>();
-function snapDraft(e: Editor, draft: GeoDraft, raw: Point, draggingHandle: boolean, ev: SnapModifiers) {
+function snapDraft(e: Editor, draft: GeoDraft, raw: Point, draggingHandle: boolean, ev: SnapModifiers): import("../../core/edit/snapping.ts").SnapResult {
     const { tool, down, nodes, curve, start } = draft;
     if (tool === "strip") return { point: raw };
     const pen = doubleClickTools.includes(tool);
@@ -155,7 +161,7 @@ function snapDraft(e: Editor, draft: GeoDraft, raw: Point, draggingHandle: boole
     return snap(raw, alignmentPoints);
 }
 
-export function finishCurveDraft(d: Design, draft: GeoDraft, terrain?: Terrain) {
+export function finishCurveDraft(d: Design, draft: GeoDraft, terrain?: Terrain): string | undefined {
     const id = nodeIds(d);
     const nodes = draft.nodes.map(v => ({ ...v, id: id() }));
     if (draft.tool === "geometryPoint") return addGeometry(d, { point: nodes[0].p }, newGeometryName, true);
@@ -173,7 +179,7 @@ export function finishCurveDraft(d: Design, draft: GeoDraft, terrain?: Terrain) 
     return nodes.at(-1)?.id;
 }
 
-export function finishDraft(d: Design, terrain: Terrain, draft: GeoDraft) {
+export function finishDraft(d: Design, terrain: Terrain, draft: GeoDraft): GeoNode {
     const { tool, owner, member } = draft, n = d.geoNodes.find(n => n.id === owner);
     if (tool === "strip") {
         const range = stripRange(draft.anchors, draft.reverse);
@@ -191,7 +197,7 @@ export function finishDraft(d: Design, terrain: Terrain, draft: GeoDraft) {
         if (draft.nodes.length < (closed ? 3 : 2)) throw Error(closed ? i18n.t("errors.closedNodes") : i18n.t("errors.openNodes"));
         const id = nodeIds(d), line = penPath(draft.nodes.map(v => ({ ...v, id: id() })), closed);
         const slot = member === undefined ? undefined : geometrySlot(d, n.id, profileIndex(f, group, member));
-        const height = (p: Point) => tenth(sampleField(terrain, heightId, p));
+        const height = (p: Point): number => tenth(sampleField(terrain, heightId, p));
         if (slot) editCurveSource(d, slot.key, (curve, local) => {
             for (const v of line.nodes) v.p = local(v.p);
             Object.assign(curve, line);
@@ -240,7 +246,7 @@ export function finishDraft(d: Design, terrain: Terrain, draft: GeoDraft) {
     }
     return createOutline(d, path, newTerrainName, newGeometryName, draft.ids[0]);
 }
-function closingPoint(draft: GeoDraft, at: Point, scale: number) {
+function closingPoint(draft: GeoDraft, at: Point, scale: number): boolean {
     const { curve, nodes } = draft;
     if (draft.tool === "geometryCurve" || curve?.openOnly) return false;
     if (curve?.endpoint !== undefined) {
@@ -250,7 +256,7 @@ function closingPoint(draft: GeoDraft, at: Point, scale: number) {
     return nodes.length >= 3 && distance(at, nodes[0].p) * scale < 7;
 }
 
-export function draftPointer(e: Editor, phase: "down" | "move" | "up", raw: Point, ev: SnapModifiers & { altKey: boolean }) {
+export function draftPointer(e: Editor, phase: "down" | "move" | "up", raw: Point, ev: SnapModifiers & { altKey: boolean }): boolean {
     const draft = e.geoDraft;
     if (!draft) return false;
     if (draft.point) {

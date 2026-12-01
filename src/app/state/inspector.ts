@@ -21,7 +21,9 @@ export function holderPropertyTab(group: HolderGroup): PropertyTab {
     return "function";
 }
 
-export function propertyTabs(selection: Selection | null, mark?: "scale" | "text") {
+type PropertyTabs = (typeof tabs)[keyof typeof tabs] | typeof single | readonly [readonly ["general", string, "textMark" | "scaleMark"]];
+
+export function propertyTabs(selection: Selection | null, mark?: "scale" | "text"): PropertyTabs {
     switch (selection?.kind) {
         case "geoNode": return tabs.geoNode;
         case "section": return tabs.section;
@@ -35,12 +37,12 @@ export function tabForSelection(selection: Selection | null, current: PropertyTa
     return available.some(([tab]) => tab === current) ? current : available[0][0];
 }
 
-export const geometryIcon = (item: GeometryObject) => "point" in item ? "point" : item.curve.closed ? "closedPath" : "curve";
+export const geometryIcon = (item: GeometryObject): "curve" | "point" | "closedPath" => "point" in item ? "point" : item.curve.closed ? "closedPath" : "curve";
 
 export const nodeModes = [["corner", i18n.t("geometry.corner"), "nodeCorner"], ["auto", i18n.t("geometry.auto"), "nodeAuto"], ["manual", i18n.t("geometry.manual"), "nodeManual"]] as const;
 export const segmentTypes = [["line", i18n.t("geometry.straight"), "segmentLine"], ["curve", i18n.t("common.curve"), "segmentCurve"], ["arc", i18n.t("geometry.arc"), "segmentArc"]] as const;
 
-export function matchesSearch(query: string, ...terms: (string | undefined)[]) {
+export function matchesSearch(query: string, ...terms: (string | undefined)[]): boolean {
     const text = query.trim().toLowerCase();
     return !text || terms.some(term => term?.toLowerCase().includes(text));
 }

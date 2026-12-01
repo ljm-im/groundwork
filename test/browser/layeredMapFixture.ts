@@ -33,7 +33,7 @@ type LayeredMapProbe = {
 declare global {
     interface Window { layeredMapProbe: LayeredMapProbe }
 }
-async function observeLayeredMap() {
+async function observeLayeredMap(): Promise<void> {
     const probe: LayeredMapProbe = { drag: [], resized: [], terrain: 0, plots: { ticks: [], fills: 0, clears: 0 } };
     window.layeredMapProbe = probe;
     const mapModule = "/src/render/map.ts", cacheModule = "/src/core/terrain/cache.ts";
@@ -87,7 +87,7 @@ async function observeLayeredMap() {
     };
 }
 
-function sampleDesign() {
+function sampleDesign(): Design {
     const d: Design = syntheticDesign();
     d.grid.step = .25;
     d.inputs.A.label = "基数";
@@ -117,76 +117,100 @@ function sampleDesign() {
     return d;
 }
 
-function layeredMap(browser: Chromium, d: Design, filename: string) {
+type LayeredMap = Chromium & {
+    d: Design;
+    panel: (id: string) => Promise<void>;
+    property: (id: string) => Promise<void>;
+    text: (selector: string) => Promise<string>;
+    paint: () => Promise<void>;
+    disk: () => Promise<string>;
+    authored: () => Promise<Design>;
+    frame: () => Promise<Frame>;
+    fit: () => Promise<void>;
+    undo: () => Promise<void>;
+    point: (selector: string, fraction?: number) => Promise<Point>;
+    at: (p: Point) => Promise<Point>;
+    tap: ([x, y]: Point, modifiers?: number, button?: string) => Promise<void>;
+    drag: (from: Point, to: Point) => Promise<void>;
+    menuFor: (selector: string) => Promise<void>;
+    show: (selector: string) => Promise<void>;
+    panAway: () => Promise<void>;
+    inMap: (world: Point) => Promise<boolean>;
+    pickField: (id: string) => Promise<void>;
+    openDesign: (name: string, design: Design) => Promise<void>;
+
+};
+
+function layeredMap(browser: Chromium, d: Design, filename: string): LayeredMap {
     const { cdp, click, evaluate, mouse, wait, saved, fileAction } = browser;
-    const panel = (id: string) => click("[data-tab=" + id + "]");
-    const property = (id: string) => click("[data-property-tab=" + id + "]");
-    const text = (selector: string) => evaluate(s => document.querySelector<HTMLElement>(s)?.innerText.trim() ?? "", selector);
-    const paint = () => evaluate(() => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
-    const disk = () => evaluate(name => window.disk(name), filename);
-    const authored = async () => parseDesign(await disk(), true);
-    const frame = () => evaluate(() => window.layeredMapProbe.frame!);
-    const fit = async () => {
+    const panel = (id: string): Promise<void> => click("[data-tab=" + id + "]");
+    const property = (id: string): Promise<void> => click("[data-property-tab=" + id + "]");
+    const text = (selector: string): Promise<string> => evaluate(s => document.querySelector<HTMLElement>(s)?.innerText.trim() ?? "", selector);
+    const paint = (): Promise<void> => evaluate(() => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
+    const disk = (): Promise<string> => evaluate(name => window.disk(name), filename);
+    const authored = async (): Promise<Design> => parseDesign(await disk(), true);
+    const frame = (): Promise<Frame> => evaluate(() => window.layeredMapProbe.frame!);
+    const fit = async (): Promise<void> => {
         await click("#fit");
         await paint();
     };
-    const undo = async () => {
+    const undo = async (): Promise<void> => {
         await click("#undo");
         await saved();
         await paint();
     };
-    const point = (selector: string, fraction = .5) => evaluate(({ selector, fraction }): Point => {
+    const point = (selector: string, fraction = .5): Promise<Point> => evaluate(({ selector, fraction }): Point => {
         const element = document.querySelector(selector)!;
         const box = element.getBoundingClientRect();
         return [box.left + box.width * fraction, box.top + box.height / 2];
     }, { selector, fraction });
-    function at(p: Point) {
+    function at(p: Point): Promise<Point> {
         return evaluate(([x, y]): Point => {
             const { center, scale, width, height } = window.layeredMapProbe.frame!;
             const box = document.querySelector("#map")!.getBoundingClientRect();
             return [box.left + (x - center[0]) * scale + width / 2, box.top + (center[1] - y) * scale + height / 2 + 9];
         }, p);
     }
-    async function tap([x, y]: Point, modifiers = 0, button = "left") {
+    async function tap([x, y]: Point, modifiers = 0, button = "left"): Promise<void> {
         for (const type of ["mousePressed", "mouseReleased"])
             await cdp("Input.dispatchMouseEvent", { type, x, y, button, modifiers, clickCount: 1 });
     }
-    async function drag(from: Point, to: Point) {
+    async function drag(from: Point, to: Point): Promise<void> {
         await mouse("mousePressed", ...from);
         await mouse("mouseMoved", ...to);
         await mouse("mouseReleased", ...to);
     }
-    async function menuFor(selector: string) {
+    async function menuFor(selector: string): Promise<void> {
         await evaluate(s => document.querySelector(s)!.scrollIntoView({ block: "nearest" }), selector);
         await tap(await point(selector), 0, "right");
         await wait(() => !!document.querySelector(".context-menu"));
     }
-    async function show(selector: string) {
+    async function show(selector: string): Promise<void> {
         await menuFor(selector);
         assert.equal(await text(".context-menu [data-option=show-in-view]"), "在视野中显示");
         await click(".context-menu [data-option=show-in-view]");
         await saved();
         await paint();
     }
-    async function panAway() {
+    async function panAway(): Promise<void> {
         const [x, y] = await point("#map");
         for (const [type, dx, buttons] of [["mousePressed", 0, 4], ["mouseMoved", 420, 4], ["mouseReleased", 420, 0]] as const)
             await cdp("Input.dispatchMouseEvent", { type, x: x + dx, y, button: "middle", buttons, clickCount: 1 });
         await paint();
     }
-    async function inMap(world: Point) {
+    async function inMap(world: Point): Promise<boolean> {
         const [x, y] = await at(world);
         return evaluate(([x, y]) => {
             const box = document.querySelector("#map")!.getBoundingClientRect();
             return box.left <= x && x <= box.right && box.top <= y && y <= box.bottom;
         }, [x, y]);
     }
-    const pickField = async (id: string) => {
+    const pickField = async (id: string): Promise<void> => {
         await click("button[aria-label=显示的场]");
         await click(".choices[aria-label=显示的场] [data-option=" + id + "]");
         await paint();
     };
-    async function openDesign(name: string, design: Design) {
+    async function openDesign(name: string, design: Design): Promise<void> {
         await evaluate(async ({ name, bytes }) => {
             window.probe.openName = name;
             const file = await (await navigator.storage.getDirectory()).getFileHandle(name, { create: true });
@@ -202,7 +226,7 @@ function layeredMap(browser: Chromium, d: Design, filename: string) {
     return { ...browser, d, panel, property, text, paint, saved, disk, authored, frame, fit, undo, point, at, tap, drag, menuFor, show, panAway, inMap, pickField, openDesign };
 }
 
-export async function withLayeredMap(url: string, scene: string, check: (page: ReturnType<typeof layeredMap>) => Promise<void>) {
+export async function withLayeredMap(url: string, scene: string, check: (page: ReturnType<typeof layeredMap>) => Promise<void>): Promise<void> {
     const browser = await startChromium(), d = sampleDesign(), filename = scene + ".json";
     const page = layeredMap(browser, d, filename), { cdp, click, evaluate, wait, panel, fit, openDesign } = page;
     try {

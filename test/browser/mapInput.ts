@@ -5,7 +5,7 @@ import { type Point } from "../../src/core/design/v5.ts";
 import { coveredLandformPoints, overlappingLandforms } from "../scenarios.ts";
 import { withCurveMap } from "./curveMapFixture.ts";
 
-export async function checkLayeredHits(url: string) {
+export async function checkLayeredHits(url: string): Promise<void> {
     await withCurveMap(url, "layered-hits", async ({ click, evaluate, frame, key, paint, pixels, pointer, tap }) => {
         await click("[data-tab=layers]");
         await click("input[data-layer=geoNodes]");
@@ -48,20 +48,20 @@ export async function checkLayeredHits(url: string) {
     }, overlappingLandforms());
 }
 
-export async function checkSpacePan(url: string) {
+export async function checkSpacePan(url: string): Promise<void> {
     await withCurveMap(url, "space-pan", async ({ cdp, click, disk, evaluate, frame, key, paint, pixels, pointer, saved, tap, text, tool }) => {
-        const space = (type: "keyDown" | "keyUp") => cdp("Input.dispatchKeyEvent", {
+        const space = (type: "keyDown" | "keyUp"): Promise<unknown> => cdp("Input.dispatchKeyEvent", {
             type, key: " ", code: "Space", windowsVirtualKeyCode: 32, ...(type === "keyDown" && { text: " " })
         });
-        const camera = () => evaluate(() => {
+        const camera = (): Promise<{ center: Point; scale: number; }> => evaluate(() => {
             const { center, scale } = window.curveMapProbe.editor!.map;
             return { center, scale };
         });
-        const cursor = () => evaluate(() => getComputedStyle(document.querySelector("#map")!).cursor);
-        const draftNodes = () => evaluate(() => window.curveMapProbe.editor!.geoDraft?.nodes.length);
-        const at = async (point: Point) => pixels(await frame(), point);
-        const move = async (point: Point) => pointer("mouseMoved", await at(point), 0, "none");
-        async function pan(point: Point, dx: number, dy: number) {
+        const cursor = (): Promise<string> => evaluate(() => getComputedStyle(document.querySelector("#map")!).cursor);
+        const draftNodes = (): Promise<number | undefined> => evaluate(() => window.curveMapProbe.editor!.geoDraft?.nodes.length);
+        const at = async (point: Point): Promise<Point> => pixels(await frame(), point);
+        const move = async (point: Point): Promise<void> => pointer("mouseMoved", await at(point), 0, "none");
+        async function pan(point: Point, dx: number, dy: number): Promise<void> {
             const before = await camera(), [x, y] = await at(point), to: Point = [x + dx, y + dy];
             await pointer("mousePressed", [x, y]);
             await pointer("mouseMoved", to);

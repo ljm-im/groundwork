@@ -29,7 +29,7 @@ type Writer = {
     revision: number;
 };
 
-function inputs(node: ResolvedGeoNode) {
+function inputs(node: ResolvedGeoNode): Set<string> {
     const fields = new Set<string>(), f = node.function;
     if (functionTable[f.type].reading !== "none") fields.add(node.field);
     for (const expression of fieldExpressions(f))
@@ -60,7 +60,7 @@ export class TerrainCache {
     layerTimings = new Map<string, number>();
     makeShapeTime = 0;
 
-    clear() {
+    clear(): void {
         this.geometry.clear();
         this.layers.clear();
         this.designKey = this.gridKey = "";
@@ -70,20 +70,20 @@ export class TerrainCache {
         this.makeShapeTime = 0;
     }
 
-    missing(d: Design) {
+    missing(d: Design): "base" | "natural" | null {
         return this.missingResolved(resolveDesign(d));
     }
 
-    missingResolved(d: ResolvedDesign) {
+    missingResolved(d: ResolvedDesign): "base" | "natural" | null {
         if (!this.gridKey) return "base";
         return this.designKey === this.terrainKey(d) ? null : "natural";
     }
 
-    private terrainKey(d: ResolvedDesign) {
+    private terrainKey(d: ResolvedDesign): string {
         return JSON.stringify([d.grid.step, Object.keys(d.fields), d.inputs, d.geoNodes.map(n => [n.id, n.disabled, n.construction, n.field, n.function])]);
     }
 
-    inputAt(d: ResolvedDesign, terrain: Terrain, owner: string, field: string, p: Point) {
+    inputAt(d: ResolvedDesign, terrain: Terrain, owner: string, field: string, p: Point): number | undefined {
         if (!fieldSettings(d.fields, field)) return;
         const { grid } = terrain, samples = emptyField(grid);
         const state = { grid, fields: { [field]: samples } };
@@ -95,11 +95,11 @@ export class TerrainCache {
         return sampleDefined(grid, samples.values, samples.defined, ...p);
     }
 
-    preview(d: ResolvedDesign, pool?: WorkPool) {
+    preview(d: ResolvedDesign, pool?: WorkPool): Terrain {
         return this.fork().generateResolved(d, pool);
     }
 
-    fork() {
+    fork(): TerrainCache {
         const copy = new TerrainCache();
         copy.geometry = new Map(this.geometry);
         copy.layers = this.layers;
@@ -109,11 +109,11 @@ export class TerrainCache {
         return copy;
     }
 
-    generate(d: Design) {
+    generate(d: Design): Terrain {
         return this.generateResolved(resolveDesign(d));
     }
 
-    generateResolved(d: ResolvedDesign, pool?: WorkPool) {
+    generateResolved(d: ResolvedDesign, pool?: WorkPool): Terrain {
         pool?.begin();
         const shapes = new Map<string, RegionShape>(), current = new Map<string, Geometry>();
         const regions = new Map<string, Region>(), times = new Map<string, number>(), layerTimes = new Map<string, number>();

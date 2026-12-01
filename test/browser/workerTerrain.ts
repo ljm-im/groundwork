@@ -13,7 +13,7 @@ declare global {
     interface Window { terrainRun: Run }
 }
 
-function terrainForBrowser() {
+function terrainForBrowser(): Omit<import("../../src/app/types.ts").Design, "inputs"> & Pick<import("../../src/core/design/v5.ts").ResolvedDesign, "inputs"> {
     const design = syntheticDesign(), area = rect(-120, -90, 120, 90);
     design.grid.step = .5;
     design.fields.F = { label: "F" };
@@ -25,10 +25,10 @@ function terrainForBrowser() {
     return design;
 }
 
-const digest = (array: Float32Array | Uint8Array) =>
+const digest = (array: Float32Array | Uint8Array): string =>
     createHash("sha256").update(new Uint8Array(array.buffer, array.byteOffset, array.byteLength)).digest("hex");
 
-export async function checkWorkerTerrain(url: string) {
+export async function checkWorkerTerrain(url: string): Promise<void> {
     const design = terrainForBrowser(), step = .1;
     await withCurveMap(url, "worker-terrain", async ({ cdp, click, evaluate, wait, idle, paint }) => {
         const initial = await evaluate(async () => ({ isolated: crossOriginIsolated, ...await window.terrainFieldHashes!() }));
@@ -60,7 +60,7 @@ export async function checkWorkerTerrain(url: string) {
         const changed = await evaluate(step => {
             const editor = window.curveMapProbe.editor!, started = performance.now(), index = editor.history.index;
             const run: Run = window.terrainRun = {}, frames: number[] = [];
-            const frame = (time: number) => {
+            const frame = (time: number): void => {
                 if (!editor.busy) return;
                 frames.push(time);
                 requestAnimationFrame(frame);

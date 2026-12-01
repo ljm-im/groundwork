@@ -16,12 +16,19 @@ import { decodePreview, readNpy, readProject, readZip } from "./exportFiles.ts";
 
 const commit = "a".repeat(40), text = new TextDecoder();
 const prompt = "  外观保留原样。\n[\n  1,\n  2\n]\t\"门\"  ";
-const digest = (bytes: Uint8Array) => createHash("sha256").update(bytes).digest("hex");
-const bytesOf = (array: Float32Array | Uint8Array) => new Uint8Array(array.buffer, array.byteOffset, array.byteLength);
+const digest = (bytes: Uint8Array): string => createHash("sha256").update(bytes).digest("hex");
+const bytesOf = (array: Float32Array | Uint8Array): Uint8Array => new Uint8Array(array.buffer, array.byteOffset, array.byteLength);
 const littleEndian = new Uint8Array(Uint32Array.of(1).buffer)[0] === 1;
-const millimeters = (value: number) => Number(value.toFixed(3)) || 0;
+const millimeters = (value: number): number => Number(value.toFixed(3)) || 0;
 
-async function loadExample() {
+type Example = {
+    project: Project;
+    zip: Uint8Array<ArrayBuffer>;
+    files: Map<string, Uint8Array>;
+    info: GroundworkExport;
+};
+
+async function loadExample(): Promise<Example> {
     const design = syntheticDesign();
     design.prompt = prompt;
     design.grid.step = 1.00049;
@@ -44,7 +51,7 @@ async function loadExample() {
 }
 
 let sample: ReturnType<typeof loadExample>;
-const example = () => sample ??= loadExample();
+const example = (): Promise<Example> => sample ??= loadExample();
 
 test("Export includes a deterministic ZIP32, fixed instructions and the exact authored source", async () => {
     const { project, zip, files, info } = await example();
@@ -105,7 +112,7 @@ test("NumPy grids carry the original Float32 bits and terrain surface types", as
 });
 
 // Reconstruct the selected triangle in world coordinates using only the package.
-function ground([x, y]: Point, info: GroundworkExport, heights: DataView) {
+function ground([x, y]: Point, info: GroundworkExport, heights: DataView): number | null {
     const { origin: [west, north], step, width, height } = info.terrain;
     if (x < west || x > west + (width - 1) * step || y > north || y < north - (height - 1) * step) return null;
     const left = Math.min(Math.floor((x - west) / step), width - 2);
@@ -120,7 +127,7 @@ function ground([x, y]: Point, info: GroundworkExport, heights: DataView) {
     }
     const b = east > south ? corner(left + 1, top) : corner(left, top + 1);
     if ([a, b, c].some(v => Number.isNaN(v[2]))) return null;
-    const cross = (ux: number, uy: number, vx: number, vy: number) => ux * vy - uy * vx;
+    const cross = (ux: number, uy: number, vx: number, vy: number): number => ux * vy - uy * vx;
     const area = cross(b[0] - a[0], b[1] - a[1], c[0] - a[0], c[1] - a[1]);
     const m = cross(x - a[0], y - a[1], c[0] - a[0], c[1] - a[1]) / area;
     const n = cross(b[0] - a[0], b[1] - a[1], x - a[0], y - a[1]) / area;
@@ -190,7 +197,7 @@ test("Only map text marks with terrain are included and issue records keep their
     }
 });
 
-function checkPreview(project: Project, files: ReturnType<typeof readZip>, stride: number) {
+function checkPreview(project: Project, files: ReturnType<typeof readZip>, stride: number): void {
     const { terrain } = project, { width, height, size } = terrain.grid;
     const { preview } = readProject(files), image = decodePreview(files.get(preview.file)!);
     assert.deepEqual([preview.cellsPerPixel, preview.width, preview.height],

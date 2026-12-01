@@ -1,7 +1,7 @@
 export const defaults = { right: 360, bottom: .3, upper: .5, bottomClosed: false, propertiesClosed: false };
 export type Layout = typeof defaults;
 const key = "groundwork/editor-layout-v1";
-export function revealInPanel(panel: HTMLElement | undefined, target: Element | null | undefined) {
+export function revealInPanel(panel: HTMLElement | undefined, target: Element | null | undefined): void {
     if (!panel || !target) return;
     const area = panel.getBoundingClientRect();
     if (area.bottom <= 0 || area.top >= window.innerHeight || area.right <= 0 || area.left >= window.innerWidth) return;
@@ -25,7 +25,7 @@ export function readLayout(): Layout {
     catch { /* Storage may be unavailable in a private session. */ }
     return { ...defaults };
 }
-export function saveLayout(layout: Layout) {
+export function saveLayout(layout: Layout): void {
     try {
         localStorage.setItem(key, JSON.stringify(layout));
     }

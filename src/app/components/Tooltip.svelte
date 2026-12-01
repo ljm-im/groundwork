@@ -29,16 +29,16 @@
         const watch = new MutationObserver(() => {
             if (owner && (!owner.isConnected || owner.dataset.tip !== message)) hide();
         });
-        function hide() {
+        function hide(): void {
             clearTimeout(timer);
             watch.disconnect();
             owner = null;
             tip.hidePopover();
         }
-        function target(el: EventTarget | null) {
+        function target(el: EventTarget | null): HTMLElement | null {
             return el instanceof Element ? el.closest<HTMLElement>("[data-tip]") : null;
         }
-        function hover(e: PointerEvent) {
+        function hover(e: PointerEvent): void {
             const next = target(e.target);
             if (next === owner) return;
             hide();
@@ -55,7 +55,7 @@
                 tip.style.top = (b.bottom + h + 6 <= innerHeight ? b.bottom + 4 : Math.max(2, b.top - h - 4)) + "px";
             }, 500);
         }
-        function leave(e: PointerEvent) {
+        function leave(e: PointerEvent): void {
             if (owner && target(e.relatedTarget) !== owner) hide();
         }
         const controller = new AbortController(), options = { capture: true, signal: controller.signal };

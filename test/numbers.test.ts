@@ -84,7 +84,7 @@ test("Offsetting an expression without numeric literals removes the added term a
 test("Large drag events do not accumulate before, during or after pointer lock", () => {
     const drag = new NumberDrag();
     let value = 2.3;
-    function move(dx: number, dy = 0) {
+    function move(dx: number, dy = 0): number {
         const steps = drag.move(dx, dy, false, false);
         value = adjustNumber(value, steps, .1) as number;
         return steps;
@@ -178,9 +178,9 @@ test("Camera framing survives empty and changing canvases and the viewport hides
     map.fit(m.terrain, false);
     map.zoomAt(1.7);
     map.center = [2, -3];
-    const camera = () => [...map.center, map.scale, map.referenceScale], original = camera();
+    const camera = (): number[] => [...map.center, map.scale, map.referenceScale], original = camera();
     d.geoNodes[0].disabled = true;
-    const update = () => {
+    const update = (): import("../src/core/design/results.ts").Terrain => {
         const next = new Project(d);
         map.frame(next.terrain);
         assert.deepEqual(camera(), original);
@@ -260,7 +260,7 @@ test("Numeric drafts and committed edits agree on resolution and error wording",
         [["fields", "F", "precision"], 0, "必须是正的有限数"], [["grid", "step"], -1, "无效"], [["grid", "step"], .5, undefined],
         [["marks", 0, "length"], -2, "无效"], [path(1), 6, undefined], [path(1), "{geo:U.lines.0.h.node-2}", "引用成环"]
     ];
-    const outcome = <T>(work: () => T) => {
+    const outcome = <T>(work: () => T): { result: T; message: string; detail: string; } | { message: string; detail: string; result?: undefined; } => {
         try {
             return { result: work(), message: "", detail: "" };
         }

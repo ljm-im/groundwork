@@ -81,7 +81,16 @@ export default defineConfig(
     {
         files: ["**/*.{ts,svelte}"],
         plugins: { "@typescript-eslint": ts.plugin },
-        rules: { "@typescript-eslint/no-unused-vars": "error", "@typescript-eslint/no-explicit-any": "error" }
+        rules: {
+            "@typescript-eslint/no-unused-vars": "error",
+            "@typescript-eslint/no-explicit-any": "error",
+            "@typescript-eslint/explicit-function-return-type": ["error", {
+                allowExpressions: true,
+                allowTypedFunctionExpressions: true,
+                allowHigherOrderFunctions: true,
+                allowIIFEs: true
+            }]
+        }
     },
     // Preserve the four original getters that form part of the JavaScript engine's public API.
     ...Object.entries({ "src/core/edit/history.ts": "dirty|canUndo|canRedo", "src/render/map.ts": "scale" }).map(([file, names]) => ({

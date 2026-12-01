@@ -80,7 +80,7 @@
         reading?: number;
     };
 
-    function plot(canvas: HTMLCanvasElement, data: PlotData) {
+    function plot(canvas: HTMLCanvasElement, data: PlotData): { update(next: PlotData): void; destroy(): void; } {
         const ctx = canvas.getContext("2d")!;
         const listeners = new AbortController(), signal = listeners.signal, wheel = wheelInput();
         const radius = parseFloat(getComputedStyle(canvas).getPropertyValue("--radius"));
@@ -88,11 +88,11 @@
         let layout: SectionPlot | undefined;
         let drag: { pointer: number; x: number; range: SectionRange; scale: number } | undefined;
 
-        function cursor() {
+        function cursor(): void {
             const zoomed = layout && (layout.range[0] > 0 || layout.range[1] < layout.length);
             canvas.style.cursor = drag ? "grabbing" : zoomed ? "grab" : "";
         }
-        function draw() {
+        function draw(): void {
             frame = 0;
             const w = canvas.clientWidth, h = canvas.clientHeight, dpr = window.devicePixelRatio || 1;
             if (w < 20 || h < 20) {
@@ -110,20 +110,20 @@
             if (layout) drawSection(ctx, layout, data.theme, data.reading, radius);
             else ctx.clearRect(0, 0, w, h);
         }
-        function schedule() {
+        function schedule(): void {
             frame ||= requestAnimationFrame(draw);
         }
         const observer = new ResizeObserver(schedule);
         observer.observe(canvas);
         schedule();
 
-        function activeRange(chart: SectionPlot) {
+        function activeRange(chart: SectionPlot): SectionRange {
             return visibleSectionRange(chart.length, editor.sectionRanges.get(data.section.id));
         }
-        function fraction(event: MouseEvent, chart: SectionPlot, left = canvas.getBoundingClientRect().left) {
+        function fraction(event: MouseEvent, chart: SectionPlot, left = canvas.getBoundingClientRect().left): number {
             return clamp((event.clientX - left - chart.left) / (chart.right - chart.left));
         }
-        function read(event: MouseEvent, range?: SectionRange) {
+        function read(event: MouseEvent, range?: SectionRange): void {
             if (layout && editor.tool === "select" && !editor.gesture && !editor.busy) {
                 const box = canvas.getBoundingClientRect(), x = event.clientX - box.left, y = event.clientY - box.top;
                 if (x >= layout.left && x <= layout.right && y >= layout.top && y <= layout.bottom) {
@@ -134,13 +134,13 @@
             }
             editor.clearSectionReading("plot", data.section.id);
         }
-        function changeRange(chart: SectionPlot, start: number, span: number, event: MouseEvent) {
+        function changeRange(chart: SectionPlot, start: number, span: number, event: MouseEvent): void {
             const left = clamp(start, 0, chart.length - span);
             const range: SectionRange = [left, Math.min(chart.length, left + span)];
             editor.setSectionRange(data.section.id, span === chart.length ? undefined : range);
             read(event, range);
         }
-        function zoom(chart: SectionPlot, event: MouseEvent, factor: number) {
+        function zoom(chart: SectionPlot, event: MouseEvent, factor: number): void {
             const [start, end] = activeRange(chart), span = end - start, t = fraction(event, chart);
             const next = clamp(span / factor, Math.min(1, chart.length), chart.length);
             changeRange(chart, start + (span - next) * t, next, event);
@@ -189,7 +189,7 @@
             else read(event);
         }, { signal });
         canvas.addEventListener("pointerleave", () => editor.clearSectionReading("plot", data.section.id), { signal });
-        function finish(event: PointerEvent) {
+        function finish(event: PointerEvent): void {
             if (drag?.pointer !== event.pointerId) return;
             drag = undefined;
             cursor();

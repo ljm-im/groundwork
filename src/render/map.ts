@@ -1,4 +1,4 @@
-import { type PlacedGeoNode, type Curve, type Design, type GeometryObject, type Mark, type TextMark, type Point, type Section } from "../core/design/v5.ts";
+import { type PlacedGeoNode, type Curve, type Design, type GeometryObject, type Mark, type TextMark, type Point, type Section, type ResolvedGeoNode } from "../core/design/v5.ts";
 import { geometryAt, samePointSource, type curveGraph } from "../core/design/curveReferences.ts";
 import { displaySteps, markParameters } from "../core/design/functionTable.ts";
 import { fieldPrecision, fieldSettings, heightId } from "../core/design/defaults.ts";
@@ -14,7 +14,7 @@ import { displayCurveTolerance, hitCurveVertex, hitGeoControl, hitPointHandle, p
 import { nearestSegment } from "../core/edit/paths.ts";
 import { commonSelectionLength, geometrySelectionPath, holderForTarget, holderLayer, holderTarget, includesSelection, placementSelection, selectionLayers, selectionPlacement, selectionPrefix,
     withCurvePart, type HolderLayer, type SelectionPath } from "../core/edit/selection.ts";
-import { flattenPath } from "../core/design/path.ts";
+import { flattenPath, type Segment } from "../core/design/path.ts";
 import { insidePolygon, polygonArea } from "../core/math/polygon.ts";
 import { contourLabels, fieldContours } from "./fieldContours.ts";
 import { constrainGeoLabel, constrainSectionLabel, geoLabelPoint } from "./labelLayout.ts";
@@ -50,7 +50,7 @@ export type CurveChoice = { key: string; placements: readonly CurvePlacement[] }
 const sectionHitRadius = 5, endpointHitRadius = 9, curveHitRadius = 5;
 const textFadeDuration = 150;
 
-function sectionLineHit(points: Section<"resolved">["points"], point: Point, scale: number) {
+function sectionLineHit(points: Section<"resolved">["points"], point: Point, scale: number): { distance: number; segment: number; t: number; } | undefined {
     const hit = nearest(...point, points);
     if (hit.distance * scale <= sectionHitRadius && points.every(end => distance(end, point) * scale >= endpointHitRadius))
         return hit;
@@ -58,11 +58,17 @@ function sectionLineHit(points: Section<"resolved">["points"], point: Point, sca
 
 const hitCurves = new WeakMap<Curve, { tolerance: number; edges: ReturnType<typeof flattenPath>; points: Point[]; box: Box; area?: number }>();
 
-function nearBox([x, y]: Point, [left, bottom, right, top]: Box, margin: number) {
+function nearBox([x, y]: Point, [left, bottom, right, top]: Box, margin: number): boolean {
     return x >= left - margin && x <= right + margin && y >= bottom - margin && y <= top + margin;
 }
 
-function hitCurve(curve: Curve, point: Point, scale: number, tolerance: number, pixels = curveHitRadius) {
+type CurveHit = {
+    edge: { edge: Segment; point: Point; distance: number; } | undefined;
+    fill: boolean;
+    area: () => number;
+};
+
+function hitCurve(curve: Curve, point: Point, scale: number, tolerance: number, pixels = curveHitRadius): CurveHit | undefined {
     tolerance = displayCurveTolerance(tolerance, scale);
     let cached = hitCurves.get(curve);
     if (cached?.tolerance !== tolerance) {
@@ -83,12 +89,12 @@ function segmentControl(curve: Curve, index: number, edge: NonNullable<ReturnTyp
     if (edge) return { role: "segment", path: index, index: curve.nodes.findIndex(node => node.id === edge.edge.from), point: edge.point };
 }
 
-export function hitsCurveControl(hit: MapHit) {
+export function hitsCurveControl(hit: MapHit): boolean {
     const role = hit.control?.role;
     return role === "vertex" || role === "in" || role === "out" || role === "arc";
 }
 
-function hitFaceOutlines(shape: RegionShape | undefined, point: Point) {
+function hitFaceOutlines(shape: RegionShape | undefined, point: Point): number[] | undefined {
     if (!shape) return;
     if (!shape.containingOutlines) return shape.contains(point) ? [] : undefined;
     const [left, bottom, right, top] = shape.box, [x, y] = point;
@@ -113,7 +119,7 @@ export function nextMapHit(hits: Iterable<MapHit>, selection: SelectionPath | nu
     if (first) return { path: selectionPrefix(first.path, 1), fullPath: first.path, normalPath };
 }
 
-export function mapHoverHit(hits: Iterable<MapHit>, selection: SelectionPath | null, paused: SelectionPath | undefined, alternate = false) {
+export function mapHoverHit(hits: Iterable<MapHit>, selection: SelectionPath | null, paused: SelectionPath | undefined, alternate = false): { hit: ClickHit | undefined; paused: undefined; } | { hit: ClickHit | undefined; paused: SelectionPath; } {
     const hit = nextMapHit(hits, selection, alternate);
     const path = alternate ? hit?.normalPath : hit?.path;
     if (!hit || !paused || !path || path.length !== paused.length || !includesSelection(path, paused) ||
@@ -121,7 +127,7 @@ export function mapHoverHit(hits: Iterable<MapHit>, selection: SelectionPath | n
     return { hit: alternate ? hit : undefined, paused };
 }
 
-export function dragMapHit(hits: Iterable<MapHit>, selection: SelectionPath | null) {
+export function dragMapHit(hits: Iterable<MapHit>, selection: SelectionPath | null): MapHit | undefined {
     let first: MapHit | undefined;
     for (const hit of hits) {
         first ??= hit;
@@ -187,16 +193,16 @@ export type MapView = Readonly<{
     issueStart?: number;
 }>;
 
-const labelFont = (bold = false) => (bold ? canvasText.semibold : canvasText.regular) + " " + canvasText.sm + "px " + canvasText.font;
-const issueColor = (colors: MapColors, issue: Issue) => issue.severity === "error" ? colors.danger : colors.warning;
-const line = (ctx: Context, points: Point[], closed = false) => {
+const labelFont = (bold = false): string => (bold ? canvasText.semibold : canvasText.regular) + " " + canvasText.sm + "px " + canvasText.font;
+const issueColor = (colors: MapColors, issue: Issue): MapColors["danger" | "warning"] => issue.severity === "error" ? colors.danger : colors.warning;
+const line = (ctx: Context, points: Point[], closed = false): void => {
     ctx.beginPath();
     ctx.moveTo(...points[0]);
     for (let i = 1; i < points.length; i++) ctx.lineTo(...points[i]);
     if (closed) ctx.closePath();
 };
 
-function stroke(ctx: Context, points: Point[], color: string, width: number, dash: number[] = []) {
+function stroke(ctx: Context, points: Point[], color: string, width: number, dash: number[] = []): void {
     line(ctx, points);
     ctx.strokeStyle = color;
     ctx.lineWidth = width!;
@@ -205,7 +211,7 @@ function stroke(ctx: Context, points: Point[], color: string, width: number, das
     ctx.setLineDash([]);
 }
 
-function previewOutline(c: PlacedGeoNode["construction"], tolerance: number) {
+function previewOutline(c: PlacedGeoNode["construction"], tolerance: number): Path2D | undefined {
     if (c.type !== "outline") return;
     const outline = new Path2D();
     for (const path of c.outlines) {
@@ -218,14 +224,14 @@ function previewOutline(c: PlacedGeoNode["construction"], tolerance: number) {
     return outline;
 }
 
-function drawRegionArea(ctx: Context, { path, closed }: ReturnType<typeof regionOutline>, color: string) {
+function drawRegionArea(ctx: Context, { path, closed }: ReturnType<typeof regionOutline>, color: string): void {
     if (closed) {
         ctx.fillStyle = color;
         ctx.fill(path, "evenodd");
     }
 }
 
-function circle(ctx: Context, x: number, y: number, r: number, fill: string | null, outline?: string | null, width = 1) {
+function circle(ctx: Context, x: number, y: number, r: number, fill: string | null, outline?: string | null, width = 1): void {
     ctx.beginPath();
     ctx.arc(x, y, r, 0, 2 * Math.PI);
     if (fill) {
@@ -239,7 +245,7 @@ function circle(ctx: Context, x: number, y: number, r: number, fill: string | nu
     }
 }
 
-function mapText(ctx: Context, colors: MapColors, text: string, x: number, y: number, bold = false, maxWidth?: number) {
+function mapText(ctx: Context, colors: MapColors, text: string, x: number, y: number, bold = false, maxWidth?: number): void {
     ctx.font = labelFont(bold);
     ctx.lineJoin = "round";
     ctx.lineWidth = overlay.labelHalo;
@@ -249,7 +255,7 @@ function mapText(ctx: Context, colors: MapColors, text: string, x: number, y: nu
     ctx.fillText(text, x, y, maxWidth);
 }
 
-function textOpacity(fade: TextFade, now: number) {
+function textOpacity(fade: TextFade, now: number): number {
     const fraction = clamp((now - fade.start) / textFadeDuration);
     return fade.from + (Number(fade.visible) - fade.from) * fraction;
 }
@@ -259,7 +265,7 @@ function offsetBox([left, top, right, bottom]: Box, [x, y]: Point): Box {
 }
 
 const sampledTerrains = new WeakMap<Terrain, boolean>();
-export function hasSamples(terrain: Terrain) {
+export function hasSamples(terrain: Terrain): boolean {
     const known = sampledTerrains.get(terrain);
     if (known !== undefined) return known;
     const sampled = Object.values(terrain.fields).some(field => field.defined.some(Boolean));
@@ -267,17 +273,17 @@ export function hasSamples(terrain: Terrain) {
     return sampled;
 }
 
-export function showsGeoBoundary(node: PlacedGeoNode, layers: MapView["layers"], empty: boolean) {
+export function showsGeoBoundary(node: PlacedGeoNode, layers: MapView["layers"], empty: boolean): boolean {
     return empty || !node.disabled && !!(layers.geoNodes || node.outline);
 }
 
-export function showsGeoRegion(node: PlacedGeoNode, layers: MapView["layers"], empty: boolean) {
+export function showsGeoRegion(node: PlacedGeoNode, layers: MapView["layers"], empty: boolean): boolean {
     return showsGeoBoundary(node, layers, empty) || !node.disabled && !!node.fill;
 }
 
 export function clampMarkPoint([x, y]: Point, [left, top, right, bottom]: Box, width: number, height: number, obstacles: readonly Box[] = []): Point {
-    const fit = (value: number, low: number, high: number) => low <= high ? clamp(value, low, high) : (low + high) / 2;
-    const fitX = (v: number) => fit(v, -left, width - right), fitY = (v: number) => fit(v, -top, height - bottom);
+    const fit = (value: number, low: number, high: number): number => low <= high ? clamp(value, low, high) : (low + high) / 2;
+    const fitX = (v: number): number => fit(v, -left, width - right), fitY = (v: number): number => fit(v, -top, height - bottom);
     let best: Point = [fitX(x), fitY(y)];
     // Expand the obstacles by the mark's footprint so placement can compare anchor positions.
     const blocked = obstacles.map(([l, t, r, b]): Box => [l - right, t - bottom, r - left, b - top]);
@@ -324,14 +330,14 @@ export class ProjectMap {
         this.ctx = canvas.getContext("2d")!;
         this.cameraChanged = cameraChanged;
     }
-    frame(terrain: Terrain, reset = false) {
+    frame(terrain: Terrain, reset = false): void {
         if (reset) {
             this.markHandoffs?.clear();
             this.textField = undefined;
         }
         if (reset || !this.center) this.fit(terrain);
     }
-    resize(width: number, height: number, dpr: number) {
+    resize(width: number, height: number, dpr: number): boolean {
         if (width === this.width && height === this.height && dpr === this.dpr) return false;
         this.markHandoffs?.clear();
         this.width = width;
@@ -341,7 +347,7 @@ export class ProjectMap {
         this.canvas.height = Math.round(height * dpr);
         return true;
     }
-    fit(terrain: Terrain, notify = true) {
+    fit(terrain: Terrain, notify = true): void {
         const g = terrain.grid;
         let box: Box = [g.xMin, g.yMin, g.xMax, g.yMax];
         if (!hasSamples(terrain)) {
@@ -354,7 +360,7 @@ export class ProjectMap {
             Math.max(1, this.height - 84) / Math.max(g.step, box[3] - box[1]));
         if (notify) this.cameraChanged();
     }
-    zoomFactor() {
+    zoomFactor(): number {
         return this.scale / this.referenceScale;
     }
     screen(p: Point): Point {
@@ -363,7 +369,7 @@ export class ProjectMap {
     world(x: number, y: number): Point {
         return [this.center[0] + (x - this.width / 2) / this.scale, this.center[1] - (y - this.height / 2 - 9) / this.scale];
     }
-    zoomAt(factor: number, x = this.width / 2, y = this.height / 2) {
+    zoomAt(factor: number, x = this.width / 2, y = this.height / 2): void {
         const before = this.world(x, y);
         this.scale = this.referenceScale * clamp(this.zoomFactor() * factor, .05, 30);
         const after = this.world(x, y);
@@ -371,7 +377,7 @@ export class ProjectMap {
         this.center[1] += before[1] - after[1];
         this.cameraChanged();
     }
-    revealBounds([left, bottom, right, top]: Box, offsets?: Box) {
+    revealBounds([left, bottom, right, top]: Box, offsets?: Box): void {
         if (![left, bottom, right, top].every(Number.isFinite)) return;
         const [x0, y0] = this.screen([left, top]), [x1, y1] = this.screen([right, bottom]);
         if (offsets) {
@@ -389,22 +395,22 @@ export class ProjectMap {
             this.cameraChanged();
         }
     }
-    focusBounds([left, bottom, right, top]: Box) {
+    focusBounds([left, bottom, right, top]: Box): void {
         const base = this.referenceScale;
         this.center = [(left + right) / 2, (bottom + top) / 2];
         this.scale = base * clamp(Math.min(this.width * .80 / (base * Math.max(1, right - left)),
             this.height * .72 / (base * Math.max(1, top - bottom))), .5, 5);
         this.cameraChanged();
     }
-    panTo(center: Point) {
+    panTo(center: Point): void {
         this.center = center;
         this.cameraChanged();
     }
-    issueHits(view: MapView, screen: Point) {
+    issueHits(view: MapView, screen: Point): Issue[] {
         return view.layers.issues ? view.project.issues.filter(i => distance(this.screen(i.point), screen) <= 12)
             .sort((a, b) => distance(this.screen(a.point), screen) - distance(this.screen(b.point), screen)) : [];
     }
-    private drawIssueShapes(ctx: Context, view: MapView, colors: MapColors) {
+    private drawIssueShapes(ctx: Context, view: MapView, colors: MapColors): void {
         const chosen = view.selectedIssues?.filter(issue => view.project.issues.includes(issue)) ?? [], scale = this.scale;
         const related = objectIssues(view.project, view.selectionPath?.[0] ?? null);
         for (const issue of [...related.filter(i => !chosen.includes(i)), ...chosen]) {
@@ -421,7 +427,7 @@ export class ProjectMap {
         if (selected || stripSource) return "selected";
         if (view.hoverPath?.length === 1 && view.hoverPath[0].kind === kind && view.hoverPath[0].id === id) return "hovered";
     }
-    sectionLineReading(view: MapView, screen: Point, sections: readonly Section<"resolved">[]) {
+    sectionLineReading(view: MapView, screen: Point, sections: readonly Section<"resolved">[]): { section: string; s: number; } | undefined {
         if (!sections.length) return;
         const point = this.world(...screen), active = view.selectionPath?.[0];
         for (let i = sections.length - 1; i >= 0; i--) {
@@ -485,7 +491,7 @@ export class ProjectMap {
             if (!pickingPoint && sectionLineHit(section.points, p, scale)) yield { path: [root] };
         }
         const empty = !hasSamples(terrain), tolerance = design.grid.step / 8;
-        const curveHit = (curve: Curve) => {
+        const curveHit = (curve: Curve): CurveHit | undefined => {
             const hit = hitCurve(curve, p, scale, tolerance, purpose === "menu" ? pointHandleHitRadius : curveHitRadius);
             if (purpose !== "menu" || !hit?.edge || hit.edge.distance * scale <= curveHitRadius || hitCurveVertex(curve, p, scale)) return hit;
             if (hit.fill) return { ...hit, edge: undefined };
@@ -520,7 +526,7 @@ export class ProjectMap {
                 continue;
             }
             let parameter: MapHit | undefined, selectedHolder: MapHit | undefined;
-            function matches(holder: HolderLayer) {
+            function matches(holder: HolderLayer): boolean {
                 return selected && active.holder?.group === holder.group && active.holder.index === holder.index;
             }
             if (showsParameterGeometry(view, node)) {
@@ -662,7 +668,7 @@ export class ProjectMap {
         }
         return best;
     }
-    pickCurve(choices: readonly CurveChoice[], point: Point, tolerance: number) {
+    pickCurve(choices: readonly CurveChoice[], point: Point, tolerance: number): string | undefined {
         let key: string | undefined, faceArea = Infinity, gap = Infinity;
         for (const choice of choices) for (const { curve } of choice.placements) {
             const hit = hitCurve(curve, point, this.scale, tolerance, curve.closed ? 5 : 8);
@@ -681,7 +687,7 @@ export class ProjectMap {
         }
         return key;
     }
-    pickGeo(project: ProjectView, point: Point, after?: string, excluded: readonly string[] = []) {
+    pickGeo(project: ProjectView, point: Point, after?: string, excluded: readonly string[] = []): ResolvedGeoNode | undefined {
         const empty = !hasSamples(project.terrain);
         const hits = project.design.geoNodes.filter(n => (!n.disabled || empty) && hitFaceOutlines(project.terrain.regions.get(n.id)?.shape, point)).reverse();
         const start = after ? hits.findIndex(n => n.id === after) + 1 : 0;
@@ -690,7 +696,7 @@ export class ProjectMap {
             if (!excluded.includes(hit.id)) return hit;
         }
     }
-    draw(view: MapView, theme: Theme) {
+    draw(view: MapView, theme: Theme): void {
         if (!this.width || !this.center) return;
         const colors = mapColors[theme], base = baseMap[theme], contourColors = contourStyle[theme];
         const ctx = this.ctx,
@@ -823,7 +829,7 @@ export class ProjectMap {
             return { key: "contour:" + text + ":" + id, text, at: point };
         });
     }
-    private drawMapText(ctx: Context, view: MapView, colors: MapColors, contours?: ReturnType<typeof fieldContours>) {
+    private drawMapText(ctx: Context, view: MapView, colors: MapColors, contours?: ReturnType<typeof fieldContours>): void {
         const reset = this.textField !== view.displayField;
         if (this.textField === undefined) this.labelMetrics.clear();
         this.textField = view.displayField;
@@ -848,7 +854,7 @@ export class ProjectMap {
         const instant = new Set(candidates.filter(entry => entry.priority === 0).map(entry => entry.key));
         for (const entry of fixed) this.textFades.delete(entry.key);
         const now = performance.now();
-        const paint = (entry: ScreenText, at: Point, alpha: number) => {
+        const paint = (entry: ScreenText, at: Point, alpha: number): void => {
             ctx.textAlign = entry.left ? "left" : "center";
             ctx.textBaseline = entry.bold ? "alphabetic" : "middle";
             ctx.globalAlpha = alpha;
@@ -888,11 +894,11 @@ export class ProjectMap {
         for (const entry of fixed) paint(entry, entry.at, 1);
         ctx.restore();
     }
-    private drawGrid(ctx: Context, view: MapView, scale: number, colors: typeof baseMap[Theme]) {
+    private drawGrid(ctx: Context, view: MapView, scale: number, colors: typeof baseMap[Theme]): void {
         const { mode, meters, pixels } = view.grid;
         const step = mode === "meters" ? meters : pixelGridSpacing(scale, pixels);
         const [left, bottom] = this.world(0, this.height), [right, top] = this.world(this.width, 0);
-        const lines = (spacing: number, color: string, fine = false) => {
+        const lines = (spacing: number, color: string, fine = false): void => {
             // Subpixel lines cannot show useful spacing and could require millions of strokes.
             if (spacing * scale < 2 || !Number.isFinite(spacing)) return;
             const firstX = Math.ceil(left / spacing), lastX = Math.floor(right / spacing);
@@ -916,7 +922,7 @@ export class ProjectMap {
         if (view.layers.fineGrid) lines(step / 5, colors.fineGrid, true);
         lines(step, colors.mainGrid);
     }
-    private measureLabel(text: string) {
+    private measureLabel(text: string): { box: Box; width: number; } {
         const known = this.labelMetrics.get(text);
         if (known) return known;
         const ctx = this.ctx, halo = overlay.labelHalo / 2;
@@ -930,10 +936,10 @@ export class ProjectMap {
         this.labelMetrics.set(text, measure);
         return measure;
     }
-    private collectLabels(view: MapView) {
+    private collectLabels(view: MapView): MapTextCandidate[] {
         const { design: d, terrain } = view.project;
         const entries: MapTextCandidate[] = [], active = view.selectionPath?.[0];
-        const add = (target: LabelTarget, name: string, point: Point, dragging: boolean) => {
+        const add = (target: LabelTarget, name: string, point: Point, dragging: boolean): void => {
             if (!name) return;
             const [x, y] = this.screen(point);
             const section = target.kind === "section", at: Point = section ? [x + 7, y - 8] : [x, y];
@@ -962,7 +968,7 @@ export class ProjectMap {
         }
         return entries;
     }
-    hitLabel(x: number, y: number) {
+    hitLabel(x: number, y: number): LabelHit | undefined {
         return this.labelBoxes.findLast(({ box: [left, top, right, bottom] }) => x >= left && x <= right && y >= top && y <= bottom);
     }
     labelOffset({ terrain, design }: ProjectView, target: LabelTarget, at: Point): LabelPreview | undefined {
@@ -1008,7 +1014,7 @@ export class ProjectMap {
     }
     private markHandoffs?: Map<string, Point>;
 
-    keepMarkScreenPosition(id: string, point: Point) {
+    keepMarkScreenPosition(id: string, point: Point): void {
         (this.markHandoffs ??= new Map()).set(id, point);
     }
     visibleMarkPoint(mark: Mark<number, "resolved">, point = mark.point, box?: Box): Point {
@@ -1017,14 +1023,14 @@ export class ProjectMap {
         if (handoff && distance(point, handoff) === 0) return point;
         return clampMarkPoint(point, box ?? this.markLayout(mark).box, this.width, this.height, this.markObstacles);
     }
-    revealMark(mark: Mark<number, "resolved">, view?: Pick<MapView, "project" | "displayField">) {
+    revealMark(mark: Mark<number, "resolved">, view?: Pick<MapView, "project" | "displayField">): void {
         const { box, ruler = 0 } = this.markLayout(mark, view);
         const [x, y] = mark.point, [l, t, r, b] = box;
         const right = mark.kind === "scale" ? x + (mark.length ?? Number(markParameters.scale.default)) : x;
         this.revealBounds([x, y, right, y], [l, t, r - ruler, b]);
     }
 
-    private drawMarks(ctx: Context, view: MapView, colors: MapColors, candidates: MapTextCandidate[], obstacles: Box[], fixed: ScreenText[]) {
+    private drawMarks(ctx: Context, view: MapView, colors: MapColors, candidates: MapTextCandidate[], obstacles: Box[], fixed: ScreenText[]): void {
         const texts: MapTextCandidate[] = [];
         for (const [id, point] of this.markHandoffs ?? []) {
             const mark = view.project.design.marks.find(m => m.id === id);
@@ -1076,11 +1082,11 @@ export class ProjectMap {
         }
         candidates.push(...texts.reverse());
     }
-    *markHits(x: number, y: number) {
+    *markHits(x: number, y: number): Generator<Handle, void, unknown> {
         for (const { mark, box: [l, t, r, b], anchor } of this.markBoxes.toReversed())
             if (x >= l && x <= r && y >= t && y <= b || anchor && hitPointHandle(anchor, [x, y], 1)) yield mark;
     }
-    private drawOverlays(view: MapView, colors: MapColors) {
+    private drawOverlays(view: MapView, colors: MapColors): void {
         const ctx = this.ctx, active = selectionLayers(view.selectionPath), hover = selectionLayers(view.hoverPath);
         if (view.layers.issues)
             for (const problem of view.project.issues) {
@@ -1097,7 +1103,7 @@ export class ProjectMap {
         for (const h of this.sectionControls(view)) {
             const [x, y] = this.screen(h.point);
             if (x < -12 || y < -12 || x > this.width + 12 || y > this.height + 12) continue;
-            const matches = (layers: typeof active) => layers.root?.kind === "section" && layers.root.id === h.id && layers.holder?.index === h.index;
+            const matches = (layers: typeof active): boolean => layers.root?.kind === "section" && layers.root.id === h.id && layers.holder?.index === h.index;
             const selected = matches(active) || view.dragSection?.id === h.id && view.dragSection.index === h.index;
             const hovered = matches(hover);
             const hoverSection = hover.leaf?.kind === "section" && hover.leaf.id === h.id && this.outlineState(view, "section", h.id) === "hovered";
@@ -1109,7 +1115,7 @@ export class ProjectMap {
             circle(ctx, x, y, 10, null, issueColor(colors, issue), overlay.selectedWidth);
         }
     }
-    private sectionControls(view: MapView) {
+    private sectionControls(view: MapView): Handle[] {
         const active = view.selectionPath?.[0], hover = view.hoverPath?.[0];
         const focusses = [active, hover].filter(root => root?.kind === "section");
         if (view.layers.sections) return sectionHandles(view.project.design, true);
@@ -1121,7 +1127,7 @@ function addOffset([x, y]: Point, [dx, dy]: Point): Point {
     return [x + dx, y + dy];
 }
 
-function markReading(mark: TextMark<"resolved">, view: Pick<MapView, "project" | "displayField"> | undefined, point: Point) {
+function markReading(mark: TextMark<"resolved">, view: Pick<MapView, "project" | "displayField"> | undefined, point: Point): string {
     if (!view || !mark.showValue || mark.follow === "screen") return mark.label;
     const { project, displayField } = view, field = fieldSettings(project.design.fields, displayField);
     return displayReading(sampleField(project.terrain, displayField, point), fieldPrecision(field), field?.unit);

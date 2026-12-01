@@ -29,7 +29,7 @@ class TerrainReceiver {
         if (this.regions.get(revision) === ref) this.regions.delete(revision);
     });
 
-    retain() {
+    retain(): { known: KnownRegions; retained: Map<number, Region>; } {
         const known: KnownRegions = [], retained = new Map<number, Region>();
         for (const [revision, ref] of this.regions) {
             const region = ref.deref();
@@ -83,7 +83,7 @@ export class TerrainClient {
         this.factory = factory;
     }
 
-    private receive(reply: Reply) {
+    private receive(reply: Reply): void {
         const request = this.pending.get(reply.id);
         if (!request) return;
         if (reply.kind === "started") {
@@ -95,7 +95,7 @@ export class TerrainClient {
         else request.done(reply.kind === "dropped" ? undefined : reply);
     }
 
-    private fail(error: Error) {
+    private fail(error: Error): void {
         this.failure = error;
         for (const request of this.pending.values()) request.error(error);
         this.pending.clear();
@@ -103,7 +103,7 @@ export class TerrainClient {
         this.channel = undefined;
     }
 
-    private request(body: RequestBody, started?: (missing: Missing) => void) {
+    private request(body: RequestBody, started?: (missing: Missing) => void): Promise<Outcome | undefined> {
         const id = ++this.lastId;
         return new Promise<Outcome | undefined>((done, error) => {
             if (this.failure) return error(this.failure);
@@ -119,60 +119,60 @@ export class TerrainClient {
         });
     }
 
-    private model(id: number, project: ProjectData, retained: ReadonlyMap<number, Region>) {
+    private model(id: number, project: ProjectData, retained: ReadonlyMap<number, Region>): ProjectModel {
         return new ProjectModel(project.design, this.terrain.view(project.view, retained), this, id, project.helpers);
     }
 
-    async generate(design: Design | string, reset: boolean, started: (missing: Missing) => void) {
+    async generate(design: Design | string, reset: boolean, started: (missing: Missing) => void): Promise<ProjectModel> {
         const { known, retained } = this.terrain.retain();
         const reply = await this.request({ kind: "generate", design, reset, known }, started);
         if (reply?.kind !== "project") throw Error("Missing terrain worker result");
         return this.model(reply.id, reply.project, retained);
     }
 
-    async preview(source: number, design: Design, resolved: ResolvedDesign, coarse: boolean) {
+    async preview(source: number, design: Design, resolved: ResolvedDesign, coarse: boolean): Promise<ProjectModel | undefined> {
         const { known, retained } = this.terrain.retain();
         const reply = await this.request({ kind: coarse ? "coarse" : "number", source, design, resolved, known });
         if (reply?.kind === "project") return this.model(reply.id, reply.project, retained);
     }
 
-    async below(source: number, through: string) {
+    async below(source: number, through: string): Promise<ProjectView | undefined> {
         const { known, retained } = this.terrain.retain();
         const reply = await this.request({ kind: "below", source, through, known });
         if (reply?.kind === "view") return this.terrain.view(reply.view, retained);
     }
 
-    async reading(source: number, owner: string, field: string, point?: Point) {
+    async reading(source: number, owner: string, field: string, point?: Point): Promise<number | undefined> {
         const reply = await this.request({ kind: "reading", source, owner, field, point });
         if (reply?.kind === "reading") return reply.value;
     }
 
-    async fieldRange(source: number, field: string) {
+    async fieldRange(source: number, field: string): Promise<[number, number]> {
         const reply = await this.request({ kind: "fieldRange", source, field });
         if (reply?.kind !== "fieldRange") throw Error("Missing field range response");
         return reply.range;
     }
 
-    async export(source: number, design: Design, image?: ImageExport) {
+    async export(source: number, design: Design, image?: ImageExport): Promise<Uint8Array<ArrayBuffer>> {
         const locale = i18n.getLocale();
         const reply = await this.request(image ? { kind: "image", source, design, image, locale } : { kind: "export", source, design, locale });
         if (reply?.kind !== "export") throw Error("Missing export response");
         return reply.bytes;
     }
 
-    hasPendingRequests() {
+    hasPendingRequests(): boolean {
         return this.pending.size > 0;
     }
 
-    clearPreviews() {
+    clearPreviews(): void {
         this.channel?.send({ kind: "clearPreviews" });
     }
 
-    release(source: number) {
+    release(source: number): void {
         this.channel?.send({ kind: "release", source });
     }
 
-    close() {
+    close(): void {
         this.fail(Error("Terrain worker closed"));
     }
 }
@@ -196,7 +196,7 @@ export class ProjectModel {
         this.helpers = helpers;
     }
 
-    withPrompt(path: Address, value: string | undefined) {
+    withPrompt(path: Address, value: string | undefined): ProjectModel {
         return new ProjectModel(copyAt(this.design, path, value), {
             ...this.view(), design: copyAt(this.resolved, path, value)
         }, this.client, this.id, this.helpers);
@@ -206,19 +206,19 @@ export class ProjectModel {
         return { design: this.resolved, terrain: this.terrain, issues: this.issues };
     }
 
-    fieldRange(field: string) {
+    fieldRange(field: string): Promise<[number, number]> {
         return this.client.fieldRange(this.id, field);
     }
 
-    export(image?: ImageExport) {
+    export(image?: ImageExport): Promise<Uint8Array<ArrayBuffer>> {
         return this.client.export(this.id, this.design, image);
     }
 
-    viewBelow(id: string) {
+    viewBelow(id: string): Promise<ProjectView | undefined> {
         return this.client.below(this.id, id);
     }
 
-    inputAt(owner: string, field: string, point?: Point) {
+    inputAt(owner: string, field: string, point?: Point): Promise<number | undefined> {
         return this.client.reading(this.id, owner, field, point);
     }
 }

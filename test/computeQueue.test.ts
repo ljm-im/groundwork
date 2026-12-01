@@ -16,8 +16,8 @@ test("Pending previews coalesce by kind and a generation drops the entire previe
     }, task => {
         tasks.push(task);
     });
-    const generate = (id: number) => queue.receive({ kind: "generate", id, design, known, reset: false });
-    async function run() {
+    const generate = (id: number): void => queue.receive({ kind: "generate", id, design, known, reset: false });
+    async function run(): Promise<void> {
         assert.equal(tasks.length, 1);
         tasks.shift()!();
         await Promise.resolve();

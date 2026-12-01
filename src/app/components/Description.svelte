@@ -47,15 +47,15 @@
     let { editor, target }: { editor: session.Editor; target: session.DescriptionTarget } = $props();
     let field: HTMLTextAreaElement, group: symbol | undefined, composing = false, beforeComposition = "";
     let timer: ReturnType<typeof setTimeout> | undefined;
-    function commit() {
+    function commit(): void {
         clearTimeout(timer);
         if (field) editor.describe(target, composing ? beforeComposition : field.value, group);
     }
-    function schedule() {
+    function schedule(): void {
         clearTimeout(timer);
         timer = setTimeout(commit, 500);
     }
-    function input(e: Event) {
+    function input(e: Event): void {
         if (!composing && !(e instanceof InputEvent && e.isComposing)) schedule();
     }
     onDestroy(() => clearTimeout(timer));

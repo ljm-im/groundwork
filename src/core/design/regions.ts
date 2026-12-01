@@ -52,18 +52,18 @@ export type ShapeReference = {
 const geometry = new WeakMap<RegionShape, { reference: ShapeReference; below: RegionShape[] }>();
 let shapeRevision = 0;
 
-export function shapeData(shape: RegionShape) {
+export function shapeData(shape: RegionShape): ShapeData | undefined {
     return geometry.get(shape)?.reference.data;
 }
 
-export function shapeWork(shape: RegionShape) {
+export function shapeWork(shape: RegionShape): { revision: number; references(): ShapeReference[]; } | undefined {
     const root = geometry.get(shape);
     if (!root) return;
     return {
         revision: root.reference.revision,
         references() {
             const refs = new Map<number, ShapeReference>();
-            function add(entry: NonNullable<typeof root>) {
+            function add(entry: NonNullable<typeof root>): void {
                 if (refs.has(entry.reference.revision)) return;
                 for (const parent of entry.below) add(geometry.get(parent)!);
                 const ref = entry.reference;
@@ -77,10 +77,10 @@ export function shapeWork(shape: RegionShape) {
     };
 }
 
-export const intersects = (a: Box, b: Box) => a[0] <= b[2] && a[2] >= b[0] && a[1] <= b[3] && a[3] >= b[1];
+export const intersects = (a: Box, b: Box): boolean => a[0] <= b[2] && a[2] >= b[0] && a[1] <= b[3] && a[3] >= b[1];
 const expand = (b: Box, w: number): Box => [b[0] - w, b[1] - w, b[2] + w, b[3] + w];
 
-function rangeOf(paths: Segment[][], range: Strip["range"]) {
+function rangeOf(paths: Segment[][], range: Strip["range"]): Segment[] {
     if (!range) return paths.flat();
     const path = paths.find(parts => [range.from, range.to].every(id => parts.some(s => s.from === id)));
     if (!path) return [];
@@ -124,7 +124,7 @@ function commonEdge(segment: Segment, lower: RegionShape, lowerEdges: Segment[],
 type ColumnRange = { start: number; end: number };
 
 // Intersect the capsule around a segment with the current scanline.
-function traceColumns(entry: IndexedSegment<Segment>, reach: number, y: number, xMin: number, step: number, nx: number, ranges: ColumnRange[]) {
+function traceColumns(entry: IndexedSegment<Segment>, reach: number, y: number, xMin: number, step: number, nx: number, ranges: ColumnRange[]): void {
     const { segment: { a, b }, dx, dy, length, padding } = entry, radius = reach + step + padding;
     if (y < Math.min(a[1], b[1]) - radius || y > Math.max(a[1], b[1]) + radius) return;
     const previous = ranges[ranges.length - 1];
@@ -161,7 +161,7 @@ function traceColumns(entry: IndexedSegment<Segment>, reach: number, y: number, 
     else ranges.push({ start, end });
 }
 
-function mergeColumns(ranges: ColumnRange[]) {
+function mergeColumns(ranges: ColumnRange[]): void {
     if (ranges.length < 2) return;
     ranges.sort((a, b) => a.start - b.start);
     let length = 0;
@@ -180,7 +180,7 @@ type TraceSamples = {
 };
 export type TraceTask = TraceSamples & { kind: "trace"; shape: number };
 
-export function sampleTraceRows({ box, step, top, rows, spans, samples }: TraceSamples, shape: RegionShape, block: number) {
+export function sampleTraceRows({ box, step, top, rows, spans, samples }: TraceSamples, shape: RegionShape, block: number): void {
     const first = block * traceRowsPerBlock, last = Math.min(rows.length - 1, first + traceRowsPerBlock);
     const point: Point = [0, 0];
     for (let j = first; j < last; j++) {
@@ -195,7 +195,11 @@ export function sampleTraceRows({ box, step, top, rows, spans, samples }: TraceS
     }
 }
 
-function traceBitmap(ranges: ColumnRange[][], work: number, shared: boolean) {
+function traceBitmap(ranges: ColumnRange[][], work: number, shared: boolean): {
+    rows: Int32Array;
+    spans: Int32Array;
+    samples: Uint8Array;
+} {
     const rows = new Int32Array(workBuffer((ranges.length + 1) * 4, shared));
     const spans = new Int32Array(workBuffer(ranges.reduce((count, row) => count + row.length, 0) * 12, shared));
     const samples = new Uint8Array(workBuffer(work, shared));
@@ -215,7 +219,7 @@ function traceBitmap(ranges: ColumnRange[][], work: number, shared: boolean) {
 
 // A square can cross the contour if either row visits one of its two columns.
 function traceSegments(box: Box, step: number, nx: number, y: number, row: Uint8Array, previous: Uint8Array,
-    ranges: ColumnRange[], previousRanges: ColumnRange[], hits: Point[], segments: Segment[]) {
+    ranges: ColumnRange[], previousRanges: ColumnRange[], hits: Point[], segments: Segment[]): void {
     let current = 0, last = 0, visited = 0;
     while (current < ranges.length || last < previousRanges.length) {
         const a = ranges[current], b = previousRanges[last];
@@ -297,7 +301,7 @@ export function trace(shape: RegionShape, tolerance: number, clip?: Box, pool?: 
     });
 }
 
-export function nearbyBoundary(shape: RegionShape, p: Point, radius: number, tolerance: number) {
+export function nearbyBoundary(shape: RegionShape, p: Point, radius: number, tolerance: number): Segment[][] {
     if (!shape.spine) return shape.boundary();
     return trace(shape, tolerance, expand([p[0], p[1], p[0], p[1]], radius + tolerance));
 }
@@ -328,7 +332,7 @@ export function makeShapeData(node: GeoNode<number, "resolved">, below: Readonly
 
 function fromOutlines({ box, outlines, polygons }: Extract<ShapeData, { type: "outline" }>): RegionShape {
     const areas: number[] = [];
-    const area = (index: number) => areas[index] ??= polygonArea(polygons[index].points);
+    const area = (index: number): number => areas[index] ??= polygonArea(polygons[index].points);
     return {
         box, boundary: () => outlines,
         contains(p) {
@@ -346,7 +350,7 @@ function fromOutlines({ box, outlines, polygons }: Extract<ShapeData, { type: "o
 function fromStrip(data: Extract<ShapeData, { type: "strip" }>, upper: RegionShape | undefined, lower: RegionShape | undefined,
     tolerance: number, pool?: WorkPool): RegionShape {
     const { edges, widths: [w1, w2], firstInside, reach } = data, index = indexSegments(edges, reach);
-    function firstSide(p: Point) {
+    function firstSide(p: Point): boolean | undefined {
         if (!edges.length) return;
         const inside = upper!.contains(p);
         if (lower && !inside && !lower.contains(p)) return;
@@ -367,7 +371,7 @@ function fromStrip(data: Extract<ShapeData, { type: "strip" }>, upper: RegionSha
     }
     const w1Squared = w1 * w1, w2Squared = w2 * w2;
     const near = Math.min(w1Squared, w2Squared), far = Math.max(w1Squared, w2Squared);
-    function contains(p: Point) {
+    function contains(p: Point): boolean {
         const match = index.withinRange(p[0], p[1], near, far);
         if (!match) return false;
         if (match === 1 && !lower) return true;
@@ -395,17 +399,17 @@ export function rebuildShape(data: ShapeData, below: ReadonlyMap<string, RegionS
     return shape;
 }
 
-export function makeShape(node: GeoNode<number, "resolved">, below: ReadonlyMap<string, RegionShape>, tolerance: number, pool?: WorkPool) {
+export function makeShape(node: GeoNode<number, "resolved">, below: ReadonlyMap<string, RegionShape>, tolerance: number, pool?: WorkPool): RegionShape {
     return rebuildShape(makeShapeData(node, below, tolerance), below, tolerance, pool);
 }
 
-export function canvasGrid(d: Design, shapes: Map<string, RegionShape>) {
+export function canvasGrid(d: Design, shapes: Map<string, RegionShape>): Grid {
     const boxes = d.geoNodes.filter(n => !n.disabled && functionTable[n.function.type].initial).map(n => {
         const shape = shapes.get(n.id)!;
         if (n.construction.type === "outline") return shape.box;
         return bounds(shape.boundary().flatMap(path => path.flatMap(s => [s.a, s.b])));
     });
-    const { step } = d.grid, low = (x: number) => Math.floor(x / step) * step, high = (x: number) => Math.ceil(x / step) * step;
+    const { step } = d.grid, low = (x: number): number => Math.floor(x / step) * step, high = (x: number): number => Math.ceil(x / step) * step;
     if (!boxes.length) return createGrid({ xMin: 0, yMin: 0, xMax: step, yMax: step, step });
     const xMin = low(Math.min(...boxes.map(b => b[0]))), yMin = low(Math.min(...boxes.map(b => b[1])));
     const xMax = high(Math.max(...boxes.map(b => b[2]))), yMax = high(Math.max(...boxes.map(b => b[3])));
@@ -416,7 +420,7 @@ export function canvasGrid(d: Design, shapes: Map<string, RegionShape>) {
 const rasterCellsPerBlock = 8192;
 const ordinaryCanvasCells = new WeakMap<Grid, Int32Array>(), sharedCanvasCells = new WeakMap<Grid, Int32Array>();
 
-function fullCanvasCells(grid: Grid, shared: boolean) {
+function fullCanvasCells(grid: Grid, shared: boolean): Int32Array {
     const cache = shared ? sharedCanvasCells : ordinaryCanvasCells;
     let cells = cache.get(grid);
     if (!cells) {
@@ -430,7 +434,7 @@ function fullCanvasCells(grid: Grid, shared: boolean) {
 type RasterSamples = GridFrame & { mask: Uint8Array; counts: Int32Array; rows: number };
 export type RasterTask = RasterSamples & { kind: "raster"; spec: GridSpec; shape: number };
 
-export function sampleRasterRows({ left, top, width, height, mask, counts, rows }: RasterSamples, grid: Grid, shape: RegionShape, block: number) {
+export function sampleRasterRows({ left, top, width, height, mask, counts, rows }: RasterSamples, grid: Grid, shape: RegionShape, block: number): void {
     const data = shapeData(shape), point: Point = [0, 0], crossings: number[] = [];
     const start = block * rows, end = Math.min(height, start + rows);
     let count = 0;
@@ -516,16 +520,16 @@ export function rasterRegion(grid: Grid, shape: RegionShape, pool?: WorkPool): R
     });
 }
 
-export function regionMaskIndex(region: Omit<Region, "shape" | "cells" | "mask">, k: number) {
+export function regionMaskIndex(region: Omit<Region, "shape" | "cells" | "mask">, k: number): number {
     const i = k % region.canvasWidth - region.left, j = Math.floor(k / region.canvasWidth) - region.top;
     return i >= 0 && i < region.width && j >= 0 && j < region.height ? j * region.width + i : -1;
 }
 
-export function regionMaskAt(region: Omit<Region, "shape">, k: number) {
+export function regionMaskAt(region: Omit<Region, "shape">, k: number): number {
     return region.mask[regionMaskIndex(region, k)] ?? 0;
 }
 
-function boundarySquaredDistance(x: number, y: number, entry: IndexedSegment<Segment>) {
+function boundarySquaredDistance(x: number, y: number, entry: IndexedSegment<Segment>): number {
     const { segment: { a }, dx, dy } = entry, t = segmentProjection(x, y, entry);
     return (x - a[0] - t * dx) ** 2 + (y - a[1] - t * dy) ** 2;
 }
@@ -578,7 +582,7 @@ export function constructionCenter(c: Construction<number, "resolved">, step: nu
     return box?.every(Number.isFinite) ? [(box[0] + box[2]) / 2, (box[1] + box[3]) / 2] : [0, 0];
 }
 
-export function shapeLayout(d: Design, pool?: WorkPool) {
+export function shapeLayout(d: Design, pool?: WorkPool): { grid: Grid; shapes: Map<string, RegionShape> } {
     const shapes = new Map<string, RegionShape>();
     for (const n of d.geoNodes) shapes.set(n.id, makeShape(n, shapes, d.grid.step / 8, pool));
     return { grid: canvasGrid(d, shapes), shapes };

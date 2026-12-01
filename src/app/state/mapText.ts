@@ -36,7 +36,7 @@ const lineEndHints = [node, hint(i18n.t("drawing.end"), [enter], true), cancel, 
 const line = [...lineEndHints, hint(i18n.t("drawing.clickFirst"), [left]), ...penControls];
 const radius = hint(i18n.t("drawing.dragRadius"), [left], true);
 const finishAngle = hint(i18n.t("drawing.finishAngle"), [left], true);
-const point = (label: string) => [hint(i18n.t("drawing.place", { name: label }), [left], true), cancel];
+const point = (label: string): HintItem[] => [hint(i18n.t("drawing.place", { name: label }), [left], true), cancel];
 
 export const hints: Record<Tool, readonly HintItem[]> = {
     select: [hint(i18n.t("drawing.select"), [left], true), hint(i18n.t("drawing.backLevel"), [esc], true),
@@ -68,7 +68,13 @@ export const hints: Record<Tool, readonly HintItem[]> = {
 const pickCurve = [hint(i18n.t("drawing.swapCurve"), [left], true), hint(i18n.t("drawing.startAtBlank"), [left], true), cancel,
     hint(i18n.t("drawing.startOnCurve"), [ctrl, "plus", left])];
 
-export function drawingStatus(mode: Exclude<Tool, "select">, name: string, owner?: string, member?: number, names: string[] = [], curve?: GeoDraft["curve"], position?: GeoDraft["point"]) {
+export function drawingStatus(mode: Exclude<Tool, "select">, name: string, owner?: string, member?: number, names: string[] = [], curve?: GeoDraft["curve"], position?: GeoDraft["point"]): {
+    title: string;
+    end: string;
+    finish: boolean;
+    owner: string | undefined;
+    member: number | undefined;
+} {
     const label = "“" + name + "”", pen = i18n.t("drawing.finishPen"), point = i18n.t("drawing.placeOnMap");
     const text: Record<Exclude<Tool, "select">, [string, string, boolean]> = {
         pen: [i18n.t("drawing.newPen"), pen, true],
@@ -99,7 +105,7 @@ export function drawingStatus(mode: Exclude<Tool, "select">, name: string, owner
     return { title, end, finish, owner, member };
 }
 
-function stripHints(draft: GeoDraft) {
+function stripHints(draft: GeoDraft): readonly HintItem[] {
     const swap = hint(i18n.t("drawing.swapDirection"), [{ key: "Tab" }], true);
     const confirm = hint(i18n.t("common.confirm"), [enter], true);
     const range = hint(i18n.t("drawing.stripPart"), [left], true);
@@ -133,10 +139,10 @@ export function numberPreviewHint(step: number): HintItem[] {
 export { fieldRange as readingRange } from "../../core/design/results.ts";
 
 export function positionReadings(cursor: { point: Point; sample?: number } | undefined, field: FieldDeclaration | undefined,
-    grid?: GridSpec, range?: [number, number]) {
+    grid?: GridSpec, range?: [number, number]): { label: string; min: string; max: string; value: string; }[] {
     if (!field) return [];
-    const coord = (value?: number) => displayReading(value, displaySteps.coordinates, displaySteps.coordinateUnit);
-    const sample = (value?: number) => displayReading(value, fieldPrecision(field), field.unit);
+    const coord = (value?: number): string => displayReading(value, displaySteps.coordinates, displaySteps.coordinateUnit);
+    const sample = (value?: number): string => displayReading(value, fieldPrecision(field), field.unit);
     return [
         { label: "X", min: coord(grid?.xMin), max: coord(grid?.xMax), value: coord(cursor?.point[0]) },
         { label: "Y", min: coord(grid?.yMin), max: coord(grid?.yMax), value: coord(cursor?.point[1]) },

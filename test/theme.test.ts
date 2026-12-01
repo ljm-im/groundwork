@@ -44,12 +44,12 @@ test("Appearance storage accepts the three choices and falls back to the system"
     assert.doesNotThrow(() => saveAppearance("dark"));
 });
 
-function hexRgb(color: string) {
+function hexRgb(color: string): number[] {
     assert.match(color, /^#[\da-f]{6}$/i);
     return color.slice(1).match(/../g)!.map(channel => Number.parseInt(channel, 16));
 }
 
-function luminance(rgb: readonly number[]) {
+function luminance(rgb: readonly number[]): number {
     const [r, g, b] = rgb.map(channel => {
         const s = channel / 255;
         return s <= .04045 ? s / 12.92 : ((s + .055) / 1.055) ** 2.4;
@@ -57,7 +57,7 @@ function luminance(rgb: readonly number[]) {
     return .2126 * r + .7152 * g + .0722 * b;
 }
 
-function contrast(color: string, background: readonly number[]) {
+function contrast(color: string, background: readonly number[]): number {
     const rgba = /^rgb\((\d+) (\d+) (\d+) \/ (\d+)%\)$/.exec(color);
     const foreground = rgba ? rgba.slice(1, 4).map(Number) : hexRgb(color);
     const alpha = rgba ? Number(rgba[4]) / 100 : 1;

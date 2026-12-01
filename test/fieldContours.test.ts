@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { createGrid } from "../src/core/math/geometry.ts";
+import { createGrid, type Box } from "../src/core/math/geometry.ts";
 import { connectContourLinks, contourIntervalIndex, contourIntervals, contourLabels, contourRank, traceContours, type ContourLine } from "../src/render/fieldContours.ts";
 import { contourStyle } from "../src/render/palette.ts";
 
@@ -20,7 +20,13 @@ test("Contour ranks use signed base multiples and reserve a distinct rank for ze
     assert.deepEqual([0, 1, 2, 4, 5, 10].map(n => contourRank(n, 2)), [5, 2, 3, 3, 2, 4]);
 });
 
-function trace(values: number[], width: number, scale: number, base = 1, mask = values.map(() => 1)) {
+function trace(values: number[], width: number, scale: number, base = 1, mask = values.map(() => 1)): {
+    rank: number;
+    value: number;
+    from: number[];
+    to: number[];
+    label: boolean;
+}[] {
     const grid = createGrid({ xMin: 0, xMax: width, yMin: 0, yMax: values.length / width, step: 1 });
     const samples = { values: Float32Array.from(values), defined: Uint8Array.from(mask) };
     const segments: { rank: number; value: number; from: number[]; to: number[]; label: boolean }[] = [];
@@ -77,7 +83,12 @@ test("Contour labels follow the drawn interval at three scales on the same slope
     }
 });
 
-const labels = (lines: ContourLine[], obstacles?: Parameters<typeof contourLabels>[5]) =>
+const labels = (lines: ContourLine[], obstacles?: Parameters<typeof contourLabels>[5]): {
+    value: number;
+    id?: number;
+    point: import("../src/app/types.ts").Point;
+    box: Box;
+}[] =>
     contourLabels(lines, 500, 300, p => p, () => [-16, -7, 16, 7], obstacles);
 
 test("Contour labels try the next position by spacing and distance when text blocks the best one", () => {
@@ -123,8 +134,19 @@ test("Overlapping contour numbers keep the higher multiple and break ties in pla
     assert.deepEqual(labels([line(30, 2, 100), line(10, 2, 101)]).map(label => label.value), [30]);
 });
 
+type SampleContour = {
+    links: Parameters<typeof connectContourLinks>[2];
+    domain: NonNullable<Parameters<typeof connectContourLinks>[3]>;
+    labels: (lines: ContourLine[]) => {
+        value: number;
+        id?: number;
+        point: import("../src/app/types.ts").Point;
+        box: Box;
+    }[];
+};
+
 function sampleContour(width: number, height: number, value: (x: number, y: number) => number,
-    inside: (x: number, y: number) => boolean = () => true) {
+    inside: (x: number, y: number) => boolean = () => true): SampleContour {
     const grid = createGrid({ xMin: 0, xMax: width, yMin: 0, yMax: height, step: 1 });
     const values = Float32Array.from({ length: width * height }, (_, i) => value(i % width, Math.floor(i / width)));
     const defined = Uint8Array.from(values, (_, i) => Number(inside(i % width, Math.floor(i / width))));

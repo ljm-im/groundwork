@@ -9,7 +9,7 @@ declare global {
     interface Window { previewFrames: { step: number; height: number }[] }
 }
 
-export async function checkCoarsePreview(url: string) {
+export async function checkCoarsePreview(url: string): Promise<void> {
     const design = syntheticDesign();
     design.grid.step = .2;
     design.geoNodes[0].construction = fixtureConstruction(design, rect(-60, -60, 60, 60));

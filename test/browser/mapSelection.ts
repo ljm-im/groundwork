@@ -8,12 +8,12 @@ import { pathBezier, splitBezier } from "../../src/core/design/path.ts";
 import { withLayeredMap } from "./layeredMapFixture.ts";
 import { withCurveMap } from "./curveMapFixture.ts";
 
-export async function checkMapSelection(url: string) {
+export async function checkMapSelection(url: string): Promise<void> {
     await withLayeredMap(url, "map-label-selection", async ({ at, authored, cdp, click, d, evaluate, frame, inMap, key, menuFor, mouse, paint, panAway, panel, property, saved, screenshot, show, tap, text, undo }) => {
         const region = "[data-geo-node=A]", mapMark = "[data-mark=M]", section = "[data-section=S]";
         console.log("clicking and dragging map names");
         const nameAnchor = (await frame()).labels.find(n => n.id === "A")!.point, nameScreen = await at(nameAnchor);
-        const cursor = () => evaluate(() => getComputedStyle(document.querySelector("#map")!).cursor);
+        const cursor = (): Promise<string> => evaluate(() => getComputedStyle(document.querySelector("#map")!).cursor);
         await cdp("Input.dispatchMouseEvent", { type: "mouseMoved", x: nameScreen[0], y: nameScreen[1] });
         await paint();
         assert.equal(await cursor(), "default");
@@ -94,7 +94,7 @@ export async function checkMapSelection(url: string) {
         assert(ruler.box[0] >= 0 && ruler.box[1] >= 0 && ruler.box[2] <= mapShown.width && ruler.box[3] <= mapShown.height);
         await click(section);
         await property("section");
-        const icon = (selector: string) => evaluate(s => {
+        const icon = (selector: string): Promise<(string | null)[]> => evaluate(s => {
             const svg = document.querySelector(s + " svg")!;
             return [...svg.querySelectorAll("path")].map(path => path.getAttribute("d"));
         }, selector);
@@ -230,7 +230,7 @@ type LineDragFixture = Pick<Chromium, "click"> & {
     undo: () => Promise<void>;
 };
 
-export async function checkLineDragging({ click, authored, drag, frame, mountain, paint, ridge, saved, screen, section, text, undo }: LineDragFixture) {
+export async function checkLineDragging({ click, authored, drag, frame, mountain, paint, ridge, saved, screen, section, text, undo }: LineDragFixture): Promise<void> {
     console.log("dragging unselected objects starts with the section or the terrain root");
     await click("[data-geo-node=S]");
     await paint();

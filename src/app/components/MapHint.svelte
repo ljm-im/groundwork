@@ -162,7 +162,7 @@
     let visible = $derived(primary.slice(0, count)), hasMore = $derived(!!visible.length && visible.length < items.length);
     let open = $derived(hasMore && hovered);
 
-    function fit() {
+    function fit(): void {
         if (!chip || !area || !measure) return;
         const style = getComputedStyle(chip), spacing = parseFloat(style.columnGap);
         const chrome = parseFloat(style.paddingLeft) + parseFloat(style.paddingRight) +
@@ -179,7 +179,7 @@
         }
         count = next;
     }
-    function positionPopup() {
+    function positionPopup(): void {
         if (!chip) return;
         const anchor = chip.getBoundingClientRect(), row = area.parentElement!.getBoundingClientRect();
         const top = Math.max(0, area.closest(".map-wrap")!.getBoundingClientRect().top);
@@ -191,20 +191,20 @@
         popup.style.maxWidth = Math.max(0, stacked ? anchorRight - left : right - anchorLeft) + "px";
         popup.style.maxHeight = Math.max(0, anchor.top - top - gap - 16) + "px";
     }
-    function over(box: DOMRect, event: PointerEvent, extension = 0) {
+    function over(box: DOMRect, event: PointerEvent, extension = 0): boolean {
         return event.clientX >= box.left && event.clientX <= box.right && event.clientY >= box.top && event.clientY <= box.bottom + extension;
     }
-    function trackPointer(event: PointerEvent) {
+    function trackPointer(event: PointerEvent): void {
         hovered = !!chip && hasMore && event.pointerType !== "touch" && !event.buttons &&
             (over(chip.getBoundingClientRect(), event) || open && over(popup.getBoundingClientRect(), event, gap));
     }
-    function leaveWindow(event: PointerEvent) {
+    function leaveWindow(event: PointerEvent): void {
         if (!event.relatedTarget) hovered = false;
     }
-    function press(event: PointerEvent) {
+    function press(event: PointerEvent): void {
         if (!(event.target instanceof Element) || !popup.contains(event.target)) dismiss();
     }
-    function dismiss() {
+    function dismiss(): void {
         hovered = false;
     }
     $effect(() => {
@@ -226,7 +226,7 @@
         observer.observe(area);
         observer.observe(area.parentElement!);
         observer.observe(measure);
-        const reposition = () => {
+        const reposition = (): void => {
             if (open) positionPopup();
         };
         window.addEventListener("scroll", reposition, true);

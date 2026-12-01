@@ -181,7 +181,7 @@
     import NumberInput from "./NumberInput.svelte";
     let { editor, properties = false }: { editor: session.Editor; properties?: boolean } = $props();
     let d = $derived(editor.project.design), h = $derived(editor.selection);
-    const matches = (name: string) => matchesSearch(editor.variableFilter, name);
+    const matches = (name: string): boolean => matchesSearch(editor.variableFilter, name);
     let inputs = $derived(inputIds(d.inputs).filter(id => matches(declarationName(d, "input", id)!)));
     let fields = $derived(fieldIds(d.fields).filter(id => matches(declarationName(d, "field", id)!)));
     let eligibleGeometry = $derived(Object.entries(d.geometry).filter(([, item]) => item.independent));
@@ -189,7 +189,7 @@
     const geometryTools = [{ id: "geometryPoint", name: i18n.t("common.point"), icon: "point" }, { id: "geometryCurve", name: i18n.t("common.curve"), icon: "curve" },
         { id: "geometryClosed", name: i18n.t("common.closedCurve"), icon: "closedPath" }] as const;
     type GeometryTool = typeof geometryTools[number]["id"];
-    function commitUnit(id: string, text: string) {
+    function commitUnit(id: string, text: string): void {
         const unit = text.trim();
         if (unit === (d.fields[id].unit ?? "")) return;
         editor.edit(d => {

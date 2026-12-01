@@ -136,7 +136,12 @@
     let mark = $state("");
     let dragged: string | null | undefined;
     let insertion: { index: number; viewport: string | null; at: number } | undefined;
-    function rowDetail(n: GeoNode) {
+    function rowDetail(n: GeoNode): {
+        name: string;
+        amount: string | undefined;
+        along: string | undefined;
+        field: string | undefined;
+    } {
         const c = n.construction, f = n.function;
         return {
             name: i18n.t(functionTable[f.type].name),
@@ -145,7 +150,7 @@
             field: n.field !== heightId ? declarationName(d, "field", n.field) ?? i18n.t("errors.missingField", { id: n.field }) : undefined
         };
     }
-    function flatAmount(n: GeoNode, authored: Expression | undefined) {
+    function flatAmount(n: GeoNode, authored: Expression | undefined): string {
         const p = geoParameter(n, ["function", "amount"]);
         if (!p || p.type === "geometry") return "";
         const value = authored ?? parameterDefault(p, n.id);
@@ -155,24 +160,24 @@
         });
     }
     const mime = "application/x-groundwork-stack";
-    function start(e: DragEvent, id: string | null) {
+    function start(e: DragEvent, id: string | null): void {
         editor.hoverSelection();
         editor.hover([]);
         dragged = id;
         e.dataTransfer!.setData(mime, JSON.stringify(id));
         e.dataTransfer!.effectAllowed = "move";
     }
-    function clearMark() {
+    function clearMark(): void {
         mark = "";
         insertion = undefined;
     }
-    function clear() {
+    function clear(): void {
         clearMark();
         dragged = undefined;
     }
     onMount(() => {
         const panel = editor.panel;
-        function over(e: DragEvent) {
+        function over(e: DragEvent): void {
             if (dragged === undefined || !e.dataTransfer?.types.includes(mime)) return;
             const bounds = panel.getBoundingClientRect();
             if (e.clientX < bounds.left || e.clientX >= bounds.right || e.clientY < bounds.top || e.clientY >= bounds.bottom) {
@@ -208,7 +213,7 @@
             }
             e.dataTransfer.dropEffect = insertion ? "move" : "none";
         }
-        function drop(e: DragEvent) {
+        function drop(e: DragEvent): void {
             const target = insertion, id = dragged;
             if (!target || id === undefined) return;
             e.preventDefault();
@@ -220,7 +225,7 @@
                 editor.viewport = target.viewport;
             });
         }
-        function leave(e: DragEvent) {
+        function leave(e: DragEvent): void {
             if (!(e.relatedTarget instanceof Node) || !panel.contains(e.relatedTarget)) clearMark();
         }
         panel.addEventListener("dragover", over);

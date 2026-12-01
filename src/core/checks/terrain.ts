@@ -15,7 +15,7 @@ export function terrainIssues(d: ResolvedDesign, t: Terrain): Issue[] {
     for (const n of nodes) {
         const region = t.regions.get(n.id)!;
         let count = 0, max = 0, point: Point = [0, 0];
-        const measure = (k: number, other: number) => {
+        const measure = (k: number, other: number): void => {
             if (!defined[other] || covered[other]) return;
             const delta = Math.abs(heights[k] - heights[other]);
             if (delta <= untreatedHeightLimit) return;

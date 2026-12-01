@@ -6,7 +6,7 @@ import { withCurveMap } from "./curveMapFixture.ts";
 
 type Page = Parameters<Parameters<typeof withCurveMap>[2]>[0];
 
-async function resizeSplit(page: Page, split: string, dx: number, dy: number) {
+async function resizeSplit(page: Page, split: string, dx: number, dy: number): Promise<void> {
     const point = await page.evaluate(split => {
         const el = document.querySelector("[data-split=" + split + "]")!;
         el.scrollIntoView({ block: "nearest" });
@@ -35,7 +35,7 @@ function narrowDesign(): Design {
     return d;
 }
 
-export function checkNarrowInspector(url: string) {
+export function checkNarrowInspector(url: string): Promise<void> {
     return withCurveMap(url, "round39-narrow-inspector", async page => {
         const { cdp, click, evaluate, frame, paint, pixels, pointer, saved, wait } = page;
         await cdp("Emulation.setDeviceMetricsOverride", { width: 375, height: 800, deviceScaleFactor: 1, mobile: false });
@@ -44,7 +44,7 @@ export function checkNarrowInspector(url: string) {
         await click("[data-geo-node=T]");
         await click("[data-property-tab=region]");
         const row = "[data-curve-node=target-0] .subitem-heading";
-        async function showMap() {
+        async function showMap(): Promise<{ y: number; fullMap: boolean; }> {
             await evaluate(() => {
                 document.querySelector("#property-content")!.scrollTop = 0;
                 window.scrollTo(0, window.scrollY + document.querySelector("#map")!.getBoundingClientRect().top);
@@ -68,7 +68,7 @@ export function checkNarrowInspector(url: string) {
         const visible = await showMap();
         assert(visible.fullMap);
         assert(await evaluate(() => document.querySelector("#property-content")!.getBoundingClientRect().top < innerHeight));
-        const initiallyVisible = () => evaluate(s => {
+        const initiallyVisible = (): Promise<boolean> => evaluate(s => {
             const target = document.querySelector(s), pane = document.querySelector("#property-content")!;
             const { top, bottom } = pane.getBoundingClientRect(), box = target?.getBoundingClientRect();
             return !!box && box.top >= top - 1 && box.bottom <= bottom + 1;
@@ -91,7 +91,7 @@ export function checkNarrowInspector(url: string) {
     }, narrowDesign());
 }
 
-async function assertRow(page: Page, selector: string, controls: string, count: number) {
+async function assertRow(page: Page, selector: string, controls: string, count: number): Promise<void> {
     const result = await page.evaluate(({ selector, controls }) => {
         const row = document.querySelector(selector)!;
         row.scrollIntoView({ block: "nearest" });
@@ -113,7 +113,7 @@ async function assertRow(page: Page, selector: string, controls: string, count: 
     assert.deepEqual(result, { count, separated: true, clickable: true, iconsFit: true }, selector);
 }
 
-export function checkInspectorActions(url: string) {
+export function checkInspectorActions(url: string): Promise<void> {
     const d: Design = syntheticDesign(), n = d.geoNodes[1], region = n.construction;
     assert(region.type === "outline" && "curve" in region.outlines[0]);
     const boundary = rect(-26, -16, -5, 2).outlines[0].curve;
@@ -176,15 +176,15 @@ export function checkInspectorActions(url: string) {
     }, d);
 }
 
-export function checkParameterSources(url: string) {
+export function checkParameterSources(url: string): Promise<void> {
     const d: Design = syntheticDesign();
     d.geoNodes.push(addLayer(d, "F", rect(2, -12, 14, 5), { type: "flat", amount: "{field:height} * .5" }));
     d.marks.push(fixtureMark(d, { id: "M", kind: "text", label: "测点", point: [0, 0], follow: "map" }),
         fixtureMark(d, { id: "R", kind: "scale", label: "地图比例尺", point: [22, 23], length: 10, follow: "map" }));
     return withCurveMap(url, "round39-parameter-sources", async page => {
         const { authored, cdp, click, evaluate, key, saved, undo, wait } = page;
-        const option = (id: string) => "[aria-label=可用变量] button[data-option=" + JSON.stringify(id) + "]";
-        const toggle = (name: string) => "[aria-label=" + JSON.stringify("为" + name + "插入变量") + "]";
+        const option = (id: string): string => "[aria-label=可用变量] button[data-option=" + JSON.stringify(id) + "]";
+        const toggle = (name: string): string => "[aria-label=" + JSON.stringify("为" + name + "插入变量") + "]";
         await click("[data-geo-node=T]");
         await click("[data-property-tab=function]");
         const amount = ".numeric-edit[aria-label=增量]", variableMenu = ".reference-menu[aria-label=可用变量]";

@@ -15,10 +15,10 @@ export function message(key: TranslationKey, params?: Message["params"]): Messag
     return params ? { key, params } : { key };
 }
 
-export const literal = (text: string) => message("common.literal", { text });
+export const literal = (text: string): Message => message("common.literal", { text });
 export const sequence = (parts: readonly MessagePart[], separator: string, unique?: true): MessageSequence => ({ parts, separator, unique });
-export const indexedName = (name: MessagePart, index: number) => message("common.indexedName", { name, index: String(index) });
-export const qualifiedName = (name: MessagePart, property: MessagePart) => message("common.qualifiedName", { name, property });
+export const indexedName = (name: MessagePart, index: number): Message => message("common.indexedName", { name, index: String(index) });
+export const qualifiedName = (name: MessagePart, property: MessagePart): Message => message("common.qualifiedName", { name, property });
 
 export class MessageError extends Error {
     readonly detail: Message;

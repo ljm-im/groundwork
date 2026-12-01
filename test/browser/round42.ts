@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
-import { type Design, type Point } from "../../src/core/design/v5.ts";
+import { type Design, type Point, type CurveHolder } from "../../src/core/design/v5.ts";
 import { mapColors } from "../../src/render/palette.ts";
 import { fixtureMark, literalCurve, syntheticDesign } from "../scenarios.ts";
 import { withCurveMap } from "./curveMapFixture.ts";
 
-export function checkGeometryObjects(url: string) {
+export function checkGeometryObjects(url: string): Promise<void> {
     const design: Design = syntheticDesign();
     const position: Point = [-20, 22];
     design.marks.push(fixtureMark(design, { id: "A", label: "测点 A", kind: "text", point: position, follow: "map" }));
@@ -12,25 +12,25 @@ export function checkGeometryObjects(url: string) {
         const { authored, click, disk, drag, evaluate, frame, key, paint, saved, screenshot, tap, text, tool, undo, wait } = page;
         const row = "#properties .geometry-box[aria-label=曲线]";
         const region = "[data-property-tab=region]", geometry = "[data-property-tab=geometry]";
-        const list = (id: string) => "[data-select-geometry=" + JSON.stringify(id) + "]";
+        const list = (id: string): string => "[data-select-geometry=" + JSON.stringify(id) + "]";
         const menu = ".reference-menu[aria-label=引用曲线]";
-        const outline = (d: Design, id: string) => {
+        const outline = (d: Design, id: string): CurveHolder<object> => {
             const c = d.geoNodes.find(n => n.id === id)!.construction;
             assert(c.type === "outline" && "curve" in c.outlines[0]);
             return c.outlines[0];
         };
-        const visible = (selector: string) => evaluate(s => !!document.querySelector(s), selector);
-        const independentCheckbox = () => evaluate(() => {
+        const visible = (selector: string): Promise<boolean> => evaluate(s => !!document.querySelector(s), selector);
+        const independentCheckbox = (): Promise<string> => evaluate(() => {
             const label = [...document.querySelectorAll<HTMLLabelElement>("#properties label")].find(node => node.textContent === "独立");
             return "#" + CSS.escape(label!.htmlFor);
         });
-        async function selectOutline(id: string) {
+        async function selectOutline(id: string): Promise<void> {
             await click("[data-tab=terrain]");
             await click("[data-geo-node=" + JSON.stringify(id) + "]");
             await click(region);
             if (!await visible(row)) await click("[data-outline] .subitem-toggle");
         }
-        async function useCurve(id: string) {
+        async function useCurve(id: string): Promise<void> {
             await click("#properties .geometry-reference");
             await click(menu + " [data-option=" + JSON.stringify("curve:" + id) + "]");
             await saved();
@@ -93,7 +93,7 @@ export function checkGeometryObjects(url: string) {
         await click("[data-tab=inputs]");
         assert(await visible(list(listedId)));
 
-        async function rectangle(from: Point, to: Point) {
+        async function rectangle(from: Point, to: Point): Promise<string> {
             await tool("地件", "rect");
             await tap(from, 2);
             await tap(to, 2);
@@ -170,7 +170,7 @@ export function checkGeometryObjects(url: string) {
         await tap(face);
         assert.notEqual((await frame()).selection?.id, listedId);
         await click("[data-tab=inputs]");
-        const fills = () => evaluate(() => window.curveMapProbe.geometryFills);
+        const fills = (): Promise<number[]> => evaluate(() => window.curveMapProbe.geometryFills);
         const listBox = await evaluate(sel => {
             const { left, top, width, height } = document.querySelector(sel)!.getBoundingClientRect();
             return [left + width / 2, top + height / 2] as Point;

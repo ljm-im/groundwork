@@ -1,8 +1,8 @@
 import { fieldSettings } from "../design/defaults.ts";
 import { type Address } from "../design/address.ts";
-import { curveGraph, geoPointSlots, geometryAt, markPointSlot, pointGeometryId, profileIndex, sectionPointSlot, type CurveSlot } from "../design/curveReferences.ts";
+import { curveGraph, geoPointSlots, geometryAt, markPointSlot, pointGeometryId, profileIndex, sectionPointSlot, type CurveSlot, type PointSlot } from "../design/curveReferences.ts";
 import { neighbor, pathHandle } from "../design/path.ts";
-import { type Curve, type Design, type GeoNode, type PlacedGeoNode } from "../design/v5.ts";
+import { type Curve, type Design, type GeoNode, type PlacedGeoNode, type PointHolder } from "../design/v5.ts";
 import { arcHandle } from "./paths.ts";
 import { controlOwner, curveMember, type GeoControl, type GeometryTarget } from "./geoControls.ts";
 import { type HolderGroup, type HolderLayer, type PointTarget, type Selection } from "./types.ts";
@@ -15,7 +15,15 @@ export type SelectionPath = readonly [Selection, ...ChildLayer[]];
 
 export const holderLayer = (group: HolderGroup, index = 0): HolderLayer => ({ kind: "holder", group, index });
 
-export function selectionLayers(path: SelectionPath | null | undefined) {
+type SelectionLayers = {
+    root: Selection | undefined;
+    holder: HolderLayer | undefined;
+    leaf: Selection | ChildLayer | undefined;
+    geometry: Selection | GeometryLayer | undefined;
+    part: CurvePartLayer | undefined;
+};
+
+export function selectionLayers(path: SelectionPath | null | undefined): SelectionLayers {
     const root = path?.[0], second = path?.[1], leaf = path?.at(-1);
     const holder = second?.kind === "holder" ? second : undefined;
     const geometry = root?.kind === "geometry" ? root : (holder ? path?.[2] : second);
@@ -23,20 +31,20 @@ export function selectionLayers(path: SelectionPath | null | undefined) {
         part: leaf?.kind === "vertex" || leaf?.kind === "segment" ? leaf : undefined };
 }
 
-function sameLayer(a: SelectionPath[number], b: SelectionPath[number]) {
+function sameLayer(a: SelectionPath[number], b: SelectionPath[number]): boolean {
     if (a.kind === "holder") return b.kind === a.kind && b.group === a.group && b.index === a.index;
     if (a.kind === "vertex" || a.kind === "segment") return b.kind === a.kind && b.nodeId === a.nodeId;
     return b.kind === a.kind && "id" in a && "id" in b && a.id === b.id;
 }
 
-export function commonSelectionLength(a: SelectionPath, b: SelectionPath) {
+export function commonSelectionLength(a: SelectionPath, b: SelectionPath): number {
     const limit = Math.min(a.length, b.length);
     let length = 0;
     while (length < limit && sameLayer(a[length], b[length])) length++;
     return length;
 }
 
-export function includesSelection(path: SelectionPath, prefix: SelectionPath) {
+export function includesSelection(path: SelectionPath, prefix: SelectionPath): boolean {
     return commonSelectionLength(path, prefix) === prefix.length;
 }
 
@@ -87,7 +95,7 @@ function holderAddress({ group, index }: HolderLayer): Address {
     return ["function", group, index];
 }
 
-export function pointSlotForSelection(d: Design, { root, holder }: PointTarget) {
+export function pointSlotForSelection(d: Design, { root, holder }: PointTarget): PointSlot | undefined {
     if (root.kind === "mark" && !holder) {
         const index = d.marks.findIndex(mark => mark.id === root.id), mark = d.marks[index];
         if (mark?.follow === "map") return markPointSlot(mark, index);
@@ -105,7 +113,19 @@ export function pointSlotForSelection(d: Design, { root, holder }: PointTarget) 
     }
 }
 
-export function selectionPlacement(design: Design, graph: ReturnType<typeof curveGraph>, root: Selection, holder?: HolderLayer) {
+type SelectionPlacement = {
+    id: string;
+    offset: import("../math/geometry.ts").Point | undefined;
+    point: PointHolder;
+    slot: undefined;
+} | {
+    id: string;
+    offset: import("../math/geometry.ts").Point;
+    slot: CurveSlot;
+    point: undefined;
+} | undefined;
+
+export function selectionPlacement(design: Design, graph: ReturnType<typeof curveGraph>, root: Selection, holder?: HolderLayer): SelectionPlacement {
     const point = pointSlotForSelection(design, { root, holder })?.value;
     if (point) return { id: pointGeometryId(point), offset: point.offset, point, slot: undefined };
     if (root.kind === "geoNode" && holder) {
@@ -126,7 +146,7 @@ export function placementSelection(design: Design, graph: ReturnType<typeof curv
     return holder ? [root, holder, layer] : [root, layer];
 }
 
-export function existsSelection(design: Design, root: Selection) {
+export function existsSelection(design: Design, root: Selection): boolean {
     switch (root.kind) {
         case "geoNode": return design.geoNodes.some(n => n.id === root.id);
         case "section": return design.sections.some(s => s.id === root.id);
@@ -172,7 +192,7 @@ export function withCurvePart(path: SelectionPath, curve: Curve, control: GeoCon
     return node ? [...geometrySelectionPath(path), { kind: role, nodeId: node.id }] : path;
 }
 
-export function placementRedrawLabel(slot: CurveSlot) {
+export function placementRedrawLabel(slot: CurveSlot): "common.outline" | "drawing.shore" | "drawing.slopeLine" | "drawing.ridgeLine" | "drawing.valleyLine" | "common.curve" {
     switch (slot.holder?.kind) {
         case "outline": return "common.outline";
         case "shore": return "drawing.shore";

@@ -207,7 +207,7 @@
         issues: undefined, layers: undefined
     } as const;
     let search = $derived(searches[editor.tab]);
-    function start(tool: string) {
+    function start(tool: string): void {
         editor.setTool(tool as Tool);
         editor.map.canvas.focus({ preventScroll: true });
     }

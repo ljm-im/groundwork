@@ -2,11 +2,11 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { applyLayer } from "../src/core/terrain/functions.ts";
 import { resolveDesign, type Address, writeAt } from "../src/core/design/parameters.ts";
-import { type GeoNode } from "../src/core/design/v5.ts";
+import { type GeoNode, type ResolvedGeoNode } from "../src/core/design/v5.ts";
 import { createGrid } from "../src/core/math/geometry.ts";
 import { TerrainCache } from "../src/core/terrain/cache.ts";
 import { evaluateLayer, type FieldState } from "../src/core/terrain/functions.ts";
-import { makeShape, rasterRegion, regionMaskAt } from "../src/core/design/regions.ts";
+import { makeShape, rasterRegion, regionMaskAt, type Region } from "../src/core/design/regions.ts";
 import { evaluateStack } from "../src/core/terrain/terrain.ts";
 import { withNodeSlope, erosion, addLayer, openCurve, polygon, rect, resolvedRect, syntheticDesign, type FixtureFunction } from "./scenarios.ts";
 
@@ -97,7 +97,7 @@ test("Flat, both slopes and coast pass a one-metre ground lift through the stack
     }
 });
 
-function resolvedCase(f: Fn, field = "height") {
+function resolvedCase(f: Fn, field = "height"): { node: ResolvedGeoNode; region: Region; } {
     const isStrip = ["blend", "split", "batter"].includes(f.type), d = syntheticDesign();
     d.fields.A = { label: "A" };
     d.geoNodes = [addLayer(d, "B", isStrip ? stripConstruction : area, f, field)];

@@ -7,18 +7,18 @@ const crcTable = Uint32Array.from({ length: 256 }, (_, byte) => {
     return byte;
 });
 
-function crc32(bytes: Uint8Array) {
+function crc32(bytes: Uint8Array): number {
     let crc = 0xffffffff;
     for (let i = 0; i < bytes.length; i++) crc = (crc >>> 8) ^ crcTable[(crc ^ bytes[i]) & 255];
     return (crc ^ 0xffffffff) >>> 0;
 }
 
-function zipSize(size: number) {
+function zipSize(size: number): number {
     if (size > maxZipSize) throw new MessageError("errors.zipSize");
     return size;
 }
 
-export function zip(entries: [string, Uint8Array][]) {
+export function zip(entries: [string, Uint8Array][]): Uint8Array<ArrayBuffer> {
     if (entries.length > 0xffff) throw new MessageError("errors.zipEntries");
     const files = entries.map(([path, data]) => ({ name: ascii.encode(path), data }));
     const localSize = 30, centralSize = 46, endSize = 22;
@@ -61,7 +61,7 @@ export function zip(entries: [string, Uint8Array][]) {
     return bytes;
 }
 
-export function npy(width: number, height: number, descr: "<f4" | "|u1") {
+export function npy(width: number, height: number, descr: "<f4" | "|u1"): { bytes: Uint8Array<ArrayBuffer>; dataAt: number; } {
     const header = ascii.encode(`{'descr': '${descr}', 'fortran_order': False, 'shape': (${height}, ${width}), }`);
     const dataAt = Math.ceil((10 + header.length + 1) / 64) * 64;
     const bytes = new Uint8Array(zipSize(dataAt + width * height * (descr === "<f4" ? 4 : 1)));
@@ -81,7 +81,7 @@ type PngOptions = {
 };
 
 export async function png(width: number, height: number, pixels: Uint8Array | Uint8ClampedArray,
-    { bitDepth = 8, colorType = 6, text }: PngOptions = {}) {
+    { bitDepth = 8, colorType = 6, text }: PngOptions = {}): Promise<Uint8Array<ArrayBuffer>> {
     const channels = colorType === 6 ? 4 : colorType === 4 ? 2 : 1;
     const stride = width * channels * (bitDepth / 8);
     if (pixels.length !== stride * height) throw Error("PNG pixel data does not match the dimensions");

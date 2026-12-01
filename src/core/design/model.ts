@@ -109,7 +109,7 @@ export function parseDesign(text: unknown, allowBrokenReferences = false): Desig
     }
     return d;
 }
-export function serializeDesign(d: Design | null) {
+export function serializeDesign(d: Design | null): string {
     const holders = new Set<object>(d ? [...geometryUsers(d).values()].flat().map(slot => slot.value) : []);
     const terrain = new Set<object>(d?.geoNodes);
     const sections = new Set<object>(d?.sections);

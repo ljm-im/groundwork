@@ -266,16 +266,16 @@
     let specs = $derived(functionParameters(f));
     let mainParameters = $derived(specs.filter(p => !p.advanced && !p.key.includes("*") && (p.type !== "geometry" || p.default !== "empty")));
     let advancedParameters = $derived(specs.filter(p => p.advanced));
-    function memberParameters(group: "peaks", i: number) {
+    function memberParameters(group: "peaks", i: number): (string | number)[][] {
         return specs.flatMap(p => p.key[0] === group && p.type !== "geometry" ? [[group, i, ...p.key.slice(2)]] : []);
     }
-    function clearHover() {
+    function clearHover(): void {
         editor.hoverSelection();
     }
-    function nameOf(id: string) {
+    function nameOf(id: string): string {
         return geoAt(d, id)?.label ?? id;
     }
-    function stripSummary(construction: Strip) {
+    function stripSummary(construction: Strip): string {
         const names = construction.of.map(id => "“" + nameOf(id) + "”");
         const edge = names.length === 2 ? i18n.t("inspector.sharedEdge", { first: names[0], second: names[1] }) : i18n.t("inspector.outlineOf", { name: names[0] });
         const range = construction.range;

@@ -7,11 +7,11 @@ import { createGrid, distance, type Point } from "../src/core/math/geometry.ts";
 import { sectionHandles } from "../src/core/edit/controls.ts";
 import { geoParameterName, resolveDesign } from "../src/core/design/parameters.ts";
 import { History } from "../src/core/edit/history.ts";
-import { commitControl, controlPreview, geoControls, geometryPath, insertCurveNode } from "../src/core/edit/geoControls.ts";
+import { commitControl, controlPreview, geoControls, geometryPath, insertCurveNode, type ControlPreview } from "../src/core/edit/geoControls.ts";
 import { holderLayer, holderTarget, selectionLayers, type SelectionPath } from "../src/core/edit/selection.ts";
 import { parseDesign } from "../src/core/design/model.ts";
 import { curveKey, geometrySlot } from "../src/core/design/curveReferences.ts";
-import { type Design } from "../src/core/design/v5.ts";
+import { type Design, type ResolvedDesign, type CurveNode, type ProfileCurve } from "../src/core/design/v5.ts";
 import { drawingHint, hints, numberPreviewHint, positionReadings, readingRange } from "../src/app/state/mapText.ts";
 import { controlSnap, sectionSnap } from "../src/app/state/mapSnaps.ts";
 import { draftPointer } from "../src/app/state/geoTools.ts";
@@ -21,8 +21,8 @@ import { Project } from "../src/core/project.ts";
 import { pixelGridSpacing } from "../src/core/edit/display.ts";
 import { constrainGeoLabel, constrainSectionLabel, geoLabelPoint } from "../src/render/labelLayout.ts";
 import { visibleControlCurves } from "../src/render/geoOverlay.ts";
-import { makeShape, rasterRegion, regionMaskAt } from "../src/core/design/regions.ts";
-import { clampMarkPoint, dragMapHit, mapControlDrag, mapHoverHit, nextMapHit, ProjectMap } from "../src/render/map.ts";
+import { makeShape, rasterRegion, regionMaskAt, type RegionShape } from "../src/core/design/regions.ts";
+import { clampMarkPoint, dragMapHit, mapControlDrag, mapHoverHit, nextMapHit, ProjectMap, type MapHit, type CurveChoice } from "../src/render/map.ts";
 import { testProjectModel, testTerrainClient } from "./computeFixture.ts";
 import { render } from "svelte/server";
 import { fixtureConstruction, fixtureFunction, fixtureMark, fixtureSection, withNodeSlope, coveredLandformPoints, addLayer, openCurve, overlappingLandforms, polygon, rect, resolvedRect, syntheticDesign } from "./scenarios.ts";
@@ -79,9 +79,9 @@ test("Visible map controls follow the selected landform, holder or curve", async
         const next = nextMapHit(map.objectHits(view, screen), [{ kind: "geoNode", id: "B" }], true);
         assert.deepEqual(next?.path, [{ kind: "geoNode", id: "A" }]);
     }
-    const hit = (point: Point) => [...map.objectHits(editor.mapView!, map.screen(point))].find(h => h.path[0].id === "A")!;
-    const click = (point: Point) => nextMapHit(map.objectHits(editor.mapView!, map.screen(point)), editor.selectionPath)?.path;
-    const shown = () => visibleControlCurves(editor.mapView!).map(({ holder }) => holder);
+    const hit = (point: Point): MapHit => [...map.objectHits(editor.mapView!, map.screen(point))].find(h => h.path[0].id === "A")!;
+    const click = (point: Point): SelectionPath | undefined => nextMapHit(map.objectHits(editor.mapView!, map.screen(point)), editor.selectionPath)?.path;
+    const shown = (): (import("../src/core/edit/types.ts").HolderLayer | undefined)[] => visibleControlCurves(editor.mapView!).map(({ holder }) => holder);
     const vertex: Point = [-16, 10], edge: Point = [-16, 8], ridgeNode: Point = [-12, 10];
     const path = hit(vertex).path, ridge = hit(ridgeNode).path;
     assert.equal(path.length, 3);
@@ -142,7 +142,7 @@ test("Map face hits include holes while the terrain raster uses even-odd coverag
     assert.equal(regionMaskAt(region, grid.index(...point)), 0);
     assert.equal(regionMaskAt(region, grid.index(12, 0)), 1);
     assert.equal(map.pickGeo(project.view(), point)?.id, "T");
-    const click = (at = screen, alt = false) => {
+    const click = (at = screen, alt = false): SelectionPath | null => {
         const path = nextMapHit(map.objectHits(editor.mapView!, at), editor.selectionPath, alt)?.path ?? null;
         editor.selectPath(path);
         return path;
@@ -195,12 +195,12 @@ test("A map click holds only the next layer of the branch under that click", asy
     const root = { kind: "geoNode", id: owner.id } as const;
     const outline = [root, holderLayer("outlines")], ridgePath = [root, holderLayer("ridges")];
     const geometry = editor.placementPath(holderLayer("outlines"), root)!;
-    const hits = (p: Point) => map.objectHits(editor.mapView!, map.screen(p));
-    const click = (p: Point) => {
+    const hits = (p: Point): ReturnType<ProjectMap["objectHits"]> => map.objectHits(editor.mapView!, map.screen(p));
+    const click = (p: Point): void => {
         const hit = nextMapHit(hits(p), editor.selectionPath);
         editor.selectMapPath(hit?.path ?? null, hit?.fullPath);
     };
-    const hover = (p: Point, alternate = false) => {
+    const hover = (p: Point, alternate = false): SelectionPath | undefined => {
         const preview = mapHoverHit(hits(p), editor.selectionPath, editor.pausedHoverPath, alternate);
         editor.pausedHoverPath = preview.paused;
         return preview.hit?.path;
@@ -282,7 +282,7 @@ test("Map gestures use only related alignment points and Shift and Ctrl bypass n
     editor.layers.geoNodes = true;
     const selection = { kind: "geoNode" as const, id: "M" };
     const plain = { ctrlKey: false, shiftKey: false }, shift = { ...plain, shiftKey: true }, ctrl = { ...plain, ctrlKey: true };
-    const guide = (from: Point, to: Point) => ({ kind: "align", from, to });
+    const guide = (from: Point, to: Point): { kind: string; from: Point; to: Point; } => ({ kind: "align", from, to });
     const vertex = controlSnap(editor, selection, { role: "vertex", path: -1, index: 1, point: nodes[1] })!;
     assert.deepEqual(vertex([30, 5.2], plain), { point: [30, 6], snapped: true, guides: [guide(nodes[0], [30, 6])] });
     assert.deepEqual(vertex([30, 16.2], plain), { point: [30, 16.2] });
@@ -306,7 +306,7 @@ test("Map gestures use only related alignment points and Shift and Ctrl bypass n
     editor.setTool("pen");
     const first: Point = [-26, 6], middle: Point = [-20, 18], last: Point = [-6, 13];
     editor.geoDraft!.nodes.push(...[first, middle, last].map(p => ({ id: "", p, mode: "corner" as const })));
-    const move = (point: Point) => draftPointer(editor, "move", point, { ...plain, altKey: false });
+    const move = (point: Point): boolean => draftPointer(editor, "move", point, { ...plain, altKey: false });
     move([30, 6.3]);
     assert.deepEqual(editor.snapGuides, [guide(first, [30, 6])]);
     move([30, 13.3]);
@@ -439,7 +439,7 @@ test("Terrain edits and history commit when the worker replies", async t => {
     editor.history = new History(design);
     assert.deepEqual(labels, ["正在生成地形…"]);
 
-    async function finish(work: Promise<void> | void, label: string | null, index: number) {
+    async function finish(work: Promise<void> | void, label: string | null, index: number): Promise<void> {
         assert(editor.busy);
         assert.equal(editor.history.index, index);
         assert.equal(editor.edit(() => {
@@ -618,7 +618,7 @@ test("Zoom stays between 5 and 3000 percent and keeps its anchor fixed", () => {
 
 test("Terrain labels use the even-odd centroid, the nearest cell in a hole and the strip midpoint", () => {
     const grid = createGrid({ xMin: -12, xMax: 12, yMin: -12, yMax: 12, step: 1 });
-    const make = (outlines: ReturnType<typeof polygon>[]) => makeShape({ field: "height", id: "A", label: "A", construction: { type: "outline", outlines }, function: { type: "ground", value: 0 } }, new Map(), .125);
+    const make = (outlines: ReturnType<typeof polygon>[]): RegionShape => makeShape({ field: "height", id: "A", label: "A", construction: { type: "outline", outlines }, function: { type: "ground", value: 0 } }, new Map(), .125);
     const outer = resolvedRect(-8, -6, 8, 6).outlines[0], hole = resolvedRect(-2, -2, 2, 2).outlines[0];
     const holed = make([outer, hole]), point = geoLabelPoint(rasterRegion(grid, holed), grid)!;
     assert(holed.contains(point));
@@ -755,7 +755,7 @@ test("Selected segments follow their starting node through edits, undo and redo"
     editor.history = new History(d);
     editor.select({ kind: "geoNode", id: "T" });
     editor.selectControl({ role: "segment", path: 0, index: 2, point: [-14, -2] });
-    const selected = () => {
+    const selected = (): (string | number)[] => {
         const part = editor.vertex!;
         const owner = editor.project.resolved.geoNodes[1];
         return [part.role, part.index, geometryPath(owner, part.path)!.nodes[part.index].id];
@@ -783,7 +783,7 @@ test("Selected segments follow their starting node through edits, undo and redo"
     assert.deepEqual(selected(), ["vertex", 2, "2"]);
 });
 
-function islandDesign() {
+function islandDesign(): Omit<Design, "inputs"> & Pick<ResolvedDesign, "inputs"> {
     const d = syntheticDesign(), n = d.geoNodes[1], c = rect(-30, -30, 10, 10);
     for (const [prefix, shape] of [["hole", rect(-22, -22, 4, 4)], ["island", rect(-15, -15, -2, -2)]] as const) {
         const outline = shape.outlines[0];
@@ -807,7 +807,7 @@ test("Nested outline hits choose the smallest face and cycle to the next object 
     assert.deepEqual(shape.containingOutlines!(p), [2, 1, 0]);
     assert(!shape.contains([-20, -20]));
     assert.deepEqual(shape.containingOutlines!([-20, -20]), [1, 0]);
-    const hits = () => map.objectHits(editor.mapView!, screen);
+    const hits = (): ReturnType<ProjectMap["objectHits"]> => map.objectHits(editor.mapView!, screen);
     assert.deepEqual(hits().next().value?.path[1], holderLayer("outlines", 2));
     editor.select({ kind: "geoNode", id: "T" });
     assert.deepEqual(nextMapHit(hits(), editor.selectionPath)?.path[1], holderLayer("outlines", 2));
@@ -882,7 +882,13 @@ test("Dragging nested outlines moves only their own geometry and preserves selec
     assert.equal(editor.selectedHolder?.index, 2);
     await editor.navigate(true);
     assert.equal(editor.selectedHolder?.index, 1);
-    const removal = () => editor.removal;
+    const removal = (): {
+        title: string;
+        items?: { text: string; locate: () => void; }[];
+        detail: string;
+        action?: string;
+        perform?: () => void;
+    } | null => editor.removal;
     editor.removeSelected();
     assert.equal(removal()?.action, "删除轮廓");
     removal()?.perform?.();
@@ -923,7 +929,10 @@ test("Map drags follow the current layer, preserving offsets and shared coordina
     const holder = holderLayer("outlines", 2);
     const branch: SelectionPath = [root, holder, { kind: "geometry", id: outline.curve }];
     const p: Point = [-8, -7], delta: Point = [3, 2];
-    const drag = (point: Point, selection: SelectionPath, depth = selection.length) => {
+    const drag = (point: Point, selection: SelectionPath, depth = selection.length): {
+        next: Omit<Design, "inputs"> & Pick<ResolvedDesign, "inputs">;
+        preview: ControlPreview;
+    } => {
         editor.selectPath(selection);
         const view = editor.mapView!, screen = map.screen(point);
         const hit = dragMapHit(map.objectHits(view, screen), editor.selectionPath)!;
@@ -1013,9 +1022,9 @@ test("Dragging a visible curve control keeps the selection through undo and redo
     const root = { kind: "geoNode", id: owner.id } as const, holder = holderLayer("outlines");
     const geometry = { kind: "geometry", id: owner.construction.outlines[0].curve } as const;
     const paths: SelectionPath[] = [[root], [root, holder], [root, holder, geometry]];
-    const nodes = () => geometryPath(editor.project.resolved.geoNodes[1], 0)!.nodes;
+    const nodes = (): CurveNode[] => geometryPath(editor.project.resolved.geoNodes[1], 0)!.nodes;
     const before = structuredClone(nodes()), start = before[0].p, end: Point = [start[0] + 2, start[1] - 3];
-    const pointer = (type: string, position: Point) => {
+    const pointer = (type: string, position: Point): void => {
         const [clientX, clientY] = editor.map.screen(position);
         canvas.dispatchEvent(Object.assign(new Event(type, { cancelable: true }), {
             button: 0, pointerId: 1, pointerType: "mouse", clientX, clientY, altKey: false, ctrlKey: true, shiftKey: false
@@ -1064,7 +1073,7 @@ test("Escape and history preserve hierarchy, truncating a missing holder and blo
     const curve = d.geometry[id];
     assert("curve" in curve);
     const path: SelectionPath = [root, holder, { kind: "geometry", id }, { kind: "vertex", nodeId: curve.curve.nodes[0].id }];
-    const open = () => editor.selectionPath;
+    const open = (): SelectionPath | null => editor.selectionPath;
     editor.selectPath(path);
     for (let depth = 3; depth >= 1; depth--) {
         editor.stepSelectionOut();
@@ -1151,7 +1160,7 @@ test("Curve picking covers faces from smallest to largest and accepts open lines
 test("Curve picking uses only the visible placements and excludes the original curve", async () => {
     const { Editor } = await import("../src/app/state/session.svelte.ts");
     const design = syntheticDesign("ground"), editor = new Editor(testTerrainClient());
-    const ridge = (a: Point, b: Point) => ({ curve: withNodeSlope(openCurve([{ p: a, h: 8 }, { p: b, h: 9 }]), 2) });
+    const ridge = (a: Point, b: Point): { curve: ProfileCurve<number>; } => ({ curve: withNodeSlope(openCurve([{ p: a, h: 8 }, { p: b, h: 9 }]), 2) });
     const mountain = addLayer(design, "M", rect(-45, -21, -22, 8), {
         type: "mountain", ridges: [ridge([-41, -10], [-28, -10]), ridge([-42, 0], [-26, 0])], valleys: [], peaks: []
     });
@@ -1173,9 +1182,9 @@ test("Curve picking uses only the visible placements and excludes the original c
     const from = geometrySlot(design, mountain.id, -1)!;
     editor.pickOrRedrawCurve(from.key, "山脊线");
 
-    const sourceKey = (id: string, index: number) => editor.curves.source(geometrySlot(design, id, index)!).slot.key;
-    const freeKey = curveKey(freeId), choice = (key: string) => editor.curveChoices.find(candidate => candidate.key === key);
-    const pick = (point: Point) => map.pickCurve(editor.curveChoices, point, design.grid.step / 8);
+    const sourceKey = (id: string, index: number): string => editor.curves.source(geometrySlot(design, id, index)!).slot.key;
+    const freeKey = curveKey(freeId), choice = (key: string): CurveChoice | undefined => editor.curveChoices.find(candidate => candidate.key === key);
+    const pick = (point: Point): string | undefined => map.pickCurve(editor.curveChoices, point, design.grid.step / 8);
     const original: Point = [-4, 25], placed: Point = [21, 25], hiddenDisabled: Point = [-23, 33];
 
     assert(!choice(sourceKey("M", -1)));
@@ -1212,7 +1221,7 @@ test("Coordinate slots use design grid and sample bounds while longer readings s
         { label: "高度", min: "-2345.0 m", max: "123.0 m", value: "3.0 m" }
     ]);
     const outside = positionReadings({ point: [12345.6, -54321.5] }, field, grid, range);
-    const slots = (values: typeof readings) => values.map(({ min, max }) => [min, max]);
+    const slots = (values: typeof readings): string[][] => values.map(({ min, max }) => [min, max]);
     assert.deepEqual(slots(outside), slots(readings));
     assert.deepEqual(outside.map(({ value }) => value), ["12345.6 m", "-54321.5 m", "–"]);
     for (const reading of outside.slice(0, 2))

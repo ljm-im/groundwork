@@ -21,7 +21,7 @@ declare global {
     }
 }
 
-function recordInitialAppearance() {
+function recordInitialAppearance(): void {
     const observer = new MutationObserver(() => {
         const theme = document.documentElement.dataset.theme;
         if (!theme) return;
@@ -31,7 +31,7 @@ function recordInitialAppearance() {
     observer.observe(document, { subtree: true, attributes: true, attributeFilter: ["data-theme"] });
 }
 
-async function observeDraws() {
+async function observeDraws(): Promise<void> {
     const draws: Draws = { map: 0, section: 0, terrain: 0, grid: "", raster: 0 };
     window.appearanceDraws = draws;
     const computeModule = "/src/app/state/terrainClient.ts";
@@ -67,16 +67,16 @@ async function observeDraws() {
     };
 }
 
-function mapPixels() {
+function mapPixels(): { outside: string; center: string; left: string; } {
     const canvas = document.querySelector<HTMLCanvasElement>("#map")!;
     const context = canvas.getContext("2d")!;
-    const pixel = (x: number, y: number) => "#" + [...context.getImageData(x, y, 1, 1).data].slice(0, 3)
+    const pixel = (x: number, y: number): string => "#" + [...context.getImageData(x, y, 1, 1).data].slice(0, 3)
         .map(value => value.toString(16).padStart(2, "0")).join("");
     const midX = Math.floor(canvas.width / 2), y = Math.floor(canvas.height / 2) - 11;
     return { outside: pixel(2, 2), center: pixel(midX + 9, y), left: pixel(midX - 80, y) };
 }
 
-function colorsOutsideTokens() {
+function colorsOutsideTokens(): string[] {
     const root = getComputedStyle(document.documentElement);
     const swatch = document.body.appendChild(document.createElement("span"));
     const allowed = new Set(["rgba(0, 0, 0, 0)", "none"]);
@@ -105,7 +105,7 @@ function colorsOutsideTokens() {
     return [...violations];
 }
 
-export async function checkAppearance(url: string) {
+export async function checkAppearance(url: string): Promise<void> {
     const design = syntheticDesign();
     design.sections.push(fixtureSection(design, { id: "A", label: "剖面线 1", points: [[-36, 0], [36, 0]] }));
     design.fields.F = { label: "场 F", unit: "m" };
@@ -114,23 +114,23 @@ export async function checkAppearance(url: string) {
     const browser = await startChromium();
     const { cdp, click, evaluate, key, wait, saved, fileAction } = browser;
     const button = "#menu-view", menu = ".topbar-menu[aria-label=视图]";
-    const emulate = (mode: "light" | "dark") => cdp("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: mode }] });
-    const paint = () => evaluate(() => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
-    const ready = () => wait(() => !!document.querySelector("#menu-view"));
-    const openMenu = async () => {
+    const emulate = (mode: "light" | "dark"): Promise<unknown> => cdp("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: mode }] });
+    const paint = (): Promise<void> => evaluate(() => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
+    const ready = (): Promise<void> => wait(() => !!document.querySelector("#menu-view"));
+    const openMenu = async (): Promise<void> => {
         await click(button);
         await wait(sel => !!document.querySelector(sel + ":popover-open"), menu);
     };
-    const closed = () => wait(() => !document.querySelector(".topbar-menu[aria-label=视图]") &&
+    const closed = (): Promise<void> => wait(() => !document.querySelector(".topbar-menu[aria-label=视图]") &&
         document.querySelector("#menu-view")?.getAttribute("aria-expanded") === "false");
-    const choose = async (id: "light" | "dark") => {
+    const choose = async (id: "light" | "dark"): Promise<void> => {
         await openMenu();
         await click(menu + " [data-option=" + id + "]");
         await closed();
     };
-    const focused = () => evaluate(() => (document.activeElement as HTMLElement | null)?.dataset.option);
-    const drawn = () => evaluate(() => window.appearanceDraws);
-    async function expectTheme(theme: "light" | "dark") {
+    const focused = (): Promise<string | undefined> => evaluate(() => (document.activeElement as HTMLElement | null)?.dataset.option);
+    const drawn = (): Promise<Draws> => evaluate(() => window.appearanceDraws);
+    async function expectTheme(theme: "light" | "dark"): Promise<void> {
         await wait(theme => document.documentElement.dataset.theme === theme, theme);
         await paint();
         const style = await evaluate(() => {
@@ -142,7 +142,7 @@ export async function checkAppearance(url: string) {
         assert.equal(style.panel, theme === "dark" ? "#1d2422" : "#fffefa");
         assert.equal(style.meta, style.sunken);
     }
-    async function expectRedraw(before: Draws, grid: string) {
+    async function expectRedraw(before: Draws, grid: string): Promise<Draws> {
         const after = await drawn();
         assert.deepEqual(after, { map: before.map + 1, section: before.section + 1, terrain: before.terrain, grid, raster: after.raster });
         return after;
@@ -300,7 +300,7 @@ export async function checkAppearance(url: string) {
     }
 }
 
-export function checkFileMenu(url: string) {
+export function checkFileMenu(url: string): Promise<void> {
     return withCurveMap(url, "round46-file-menu", async ({ cdp, click, evaluate, fileAction, key, saved, wait }) => {
         const file = "#menu-file", edit = "#menu-edit";
         assert.deepEqual(await evaluate(() => [document.querySelector(".topbar h1")?.textContent, document.title, document.documentElement.lang]),
@@ -394,7 +394,7 @@ export function checkFileMenu(url: string) {
         });
         await saved();
         assert.equal(await evaluate(() => window.curveMapProbe.editor!.filename), "B.json");
-        const read = (name: string) => evaluate(async filename => JSON.parse(await window.disk(filename)), name);
+        const read = (name: string): Promise<{ prompt?: string }> => evaluate(async filename => JSON.parse(await window.disk(filename)), name);
         assert.equal((await read("B.json")).prompt, "在另存时改动");
         await evaluate(() => window.curveMapProbe.editor!.describe({ group: "design" }, "在另存后改动"));
         await saved();
@@ -404,19 +404,19 @@ export function checkFileMenu(url: string) {
     });
 }
 
-export async function checkAbout(url: string, commit: string) {
+export async function checkAbout(url: string, commit: string): Promise<void> {
     const metadata = JSON.parse(await readFile(new URL("../../package.json", import.meta.url), "utf8")) as { version: string; license: string };
     const license = await readFile(new URL("../../LICENSE", import.meta.url), "utf8");
     const browser = await startChromium();
     const { cdp, click, evaluate, key, mouse, wait } = browser;
     const help = "#menu-help", item = ".topbar-menu [data-option=about]";
     const dialog = "#about-dialog", toggle = dialog + " [aria-controls=about-license]";
-    const open = async () => {
+    const open = async (): Promise<void> => {
         await click(help);
         await click(item);
         await wait(() => !!document.querySelector("#about-dialog:modal"));
     };
-    const closed = () => wait(() => !document.querySelector("#about-dialog") && document.activeElement?.id === "menu-help");
+    const closed = (): Promise<void> => wait(() => !document.querySelector("#about-dialog") && document.activeElement?.id === "menu-help");
     try {
         await cdp("Page.navigate", { url });
         await wait(() => !!document.querySelector("#menu-help") && !!document.querySelector(".empty-state"));
@@ -457,7 +457,11 @@ export async function checkAbout(url: string, commit: string) {
         assert.equal(info.copyright, "Copyright © " + new Date().getFullYear() + " LJM12914");
         assert.equal(info.selectable, "text");
         assert.equal(await evaluate(() => document.querySelector(".license-link")?.parentElement?.textContent), "以 " + metadata.license + " 协议开源");
-        const licenseState = () => evaluate(() => {
+        const licenseState = (): Promise<{
+            expanded: string | null;
+            hidden: boolean | "until-found";
+            scrollable: boolean;
+        }> => evaluate(() => {
             const pane = document.querySelector<HTMLPreElement>("#about-license")!;
             const control = document.querySelector("[aria-controls=about-license]")!;
             return { expanded: control.getAttribute("aria-expanded"), hidden: pane.hidden,
@@ -486,7 +490,7 @@ export async function checkAbout(url: string, commit: string) {
     }
 }
 
-export function checkCompactSave(url: string) {
+export function checkCompactSave(url: string): Promise<void> {
     const design = parseDesign(syntheticDesign());
     const source = "\uFEFF" + JSON.stringify(JSON.parse(serializeDesign(design)), null, 2).replaceAll("\n", "\r\n") + "\r\n";
     const name = "A.json", prompt = "A  B\nC";
@@ -498,13 +502,13 @@ export function checkCompactSave(url: string) {
             await stream.write(source);
             await stream.close();
         }, { name, source });
-        const open = async () => {
+        const open = async (): Promise<void> => {
             const count = await evaluate(() => window.probe.opens);
             await fileAction("open");
             await wait(count => window.probe.opens > count && document.querySelector("#filename")?.textContent === "A.json", count);
             await saved();
         };
-        const read = () => evaluate(async name => {
+        const read = (): Promise<string> => evaluate(async name => {
             const file = await (await navigator.storage.getDirectory()).getFileHandle(name);
             return new TextDecoder("utf-8", { ignoreBOM: true }).decode(await (await file.getFile()).arrayBuffer());
         }, name);

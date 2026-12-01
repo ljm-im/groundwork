@@ -9,25 +9,25 @@ import { curveGraph, nodeQuantities, nodeQuantityPath, profileGroups, type Profi
 import { interpolates, needsNodeValue } from "./polyline.ts";
 
 export const point = (p: unknown): p is Point => Array.isArray(p) && p.length === 2 && Number.isFinite(p[0]) && Number.isFinite(p[1]);
-export const record = (v: unknown) => !!v && typeof v === "object" && !Array.isArray(v);
+export const record = (v: unknown): boolean => !!v && typeof v === "object" && !Array.isArray(v);
 
-export const validInputRange = (range: unknown) =>
+export const validInputRange = (range: unknown): boolean =>
     Array.isArray(range) && range.length === 3 && range.every(Number.isFinite) && range[0] < range[1] && range[2] > 0;
-export const validFieldPrecision = (precision: unknown) => precision === undefined || typeof precision === "number" && Number.isFinite(precision) && precision > 0;
-export const validStripWidths = (widths: unknown) => point(widths) && widths.every(w => w >= 0) && widths.some(w => w > 0);
+export const validFieldPrecision = (precision: unknown): boolean => precision === undefined || typeof precision === "number" && Number.isFinite(precision) && precision > 0;
+export const validStripWidths = (widths: unknown): boolean => point(widths) && widths.every(w => w >= 0) && widths.some(w => w > 0);
 
 const quantities = ["h", "slope"] as const;
 
-function authoredNumber(value: unknown) {
+function authoredNumber(value: unknown): boolean {
     return typeof value === "number" && Number.isFinite(value) || typeof value === "string";
 }
 
-function validInterpolation(value: unknown, allowed: readonly NodeQuantity[]) {
+function validInterpolation(value: unknown, allowed: readonly NodeQuantity[]): boolean {
     return Array.isArray(value) && new Set(value).size === value.length && value.every(k => allowed.includes(k));
 }
 
 function validateCurve(value: unknown, at: (path: Address) => Location, key: Address, closed: boolean,
-    allowed?: readonly NodeQuantity[]) {
+    allowed?: readonly NodeQuantity[]): void {
     check(record(value), "errors.invalid", at(key));
     const p = value as ProfileCurve, ids = new Set<string>();
     check(typeof p.closed === "boolean" && (!closed || p.closed), "errors.invalid", at([...key, "closed"]));
@@ -35,7 +35,7 @@ function validateCurve(value: unknown, at: (path: Address) => Location, key: Add
     check(Array.isArray(p.nodes), "errors.invalid", at(nodesAt));
     check(p.nodes.length >= (p.closed ? 3 : 2), p.closed ? "errors.closedNodes" : "errors.openNodes", at(nodesAt));
     for (const [i, node] of p.nodes.entries()) {
-        const pos = [...nodesAt, i], field = (name: string) => at([...pos, name]);
+        const pos = [...nodesAt, i], field = (name: string): Location => at([...pos, name]);
         check(record(node), "errors.invalid", at(pos));
         check(typeof node.id === "string" && node.id, "errors.invalid", field("id"));
         check(!ids.has(node.id), message("errors.duplicate", { id: node.id }), field("id"));
@@ -57,7 +57,7 @@ function validateCurve(value: unknown, at: (path: Address) => Location, key: Add
         if (node.bulge !== undefined) check(Number.isFinite(node.bulge) && node.bulge !== 0, "errors.invalid", field("bulge"));
     }
     for (const [i, node] of p.nodes.entries()) {
-        const field = (name: string) => at([...nodesAt, i, name]);
+        const field = (name: string): Location => at([...nodesAt, i, name]);
         if (node.mode === "manual") check(node.bulge === undefined && p.nodes[neighbor(p, i, -1) ?? -1]?.bulge === undefined,
             "errors.manualArc", field("mode"));
         for (const side of ["in", "out"] as const) {
@@ -77,7 +77,7 @@ function validateCurve(value: unknown, at: (path: Address) => Location, key: Add
     }
 }
 
-export function validateGeometry(d: Design) {
+export function validateGeometry(d: Design): void {
     check(!Object.hasOwn(d, "curves"), "errors.retiredKey", { kind: "project", path: ["curves"] });
     check(record(d.geometry), "errors.invalid", { kind: "project", path: ["geometry"] });
     for (const [id, entry] of Object.entries(d.geometry)) {
@@ -103,9 +103,9 @@ export function validatePointHolder(value: unknown, at: Location): asserts value
     if (Object.hasOwn(holder, "offset")) check(point(holder.offset), "errors.pair", { ...at, path: [...at.path, "offset"] });
 }
 
-export function validateCurves(n: GeoNode | ResolvedGeoNode, index: number, resolved = false) {
+export function validateCurves(n: GeoNode | ResolvedGeoNode, index: number, resolved = false): void {
     const at = (path: Address): Location => ({ kind: "geo", id: n.id, index, path });
-    function held(value: unknown, key: Address, group?: ProfileGroup) {
+    function held(value: unknown, key: Address, group?: ProfileGroup): void {
         const allowed = group ? nodeQuantities(profileGroups[group].kind) : [];
         const curveAt = [...key, ...(!resolved || group ? ["curve"] : [])];
         if (resolved) {
@@ -155,7 +155,7 @@ export function validateCurves(n: GeoNode | ResolvedGeoNode, index: number, reso
     }
 }
 
-export function validateProfileEndpoints(graph: ReturnType<typeof curveGraph>) {
+export function validateProfileEndpoints(graph: ReturnType<typeof curveGraph>): void {
     for (const holder of graph.holders.values()) {
         const slot = graph.ofHolder(holder), curve = graph.shape(slot);
         for (const q of nodeQuantities(holder.kind)) for (const [i, node] of curve.nodes.entries()) {
@@ -167,9 +167,9 @@ export function validateProfileEndpoints(graph: ReturnType<typeof curveGraph>) {
     }
 }
 
-export function validateGeo(d: ResolvedDesign, allowBrokenReferences = false) {
+export function validateGeo(d: ResolvedDesign, allowBrokenReferences = false): DesignProblem[] {
     for (const [id, v] of Object.entries(d.inputs)) {
-        const at = (path: Address) => ({ kind: "input" as const, id, path }), r = v?.range;
+        const at = (path: Address): { kind: "input"; id: string; path: Address; } => ({ kind: "input" as const, id, path }), r = v?.range;
         check(id && Number.isFinite(v?.value), "errors.invalid", at(["value"]));
         if (id === seedId) {
             for (const key of Object.keys(v))
@@ -179,7 +179,7 @@ export function validateGeo(d: ResolvedDesign, allowBrokenReferences = false) {
         check(validInputRange(r), "errors.invalid", at(["range"]));
     }
     for (const [id, field] of Object.entries(d.fields)) {
-        const at = (path: Address) => ({ kind: "field" as const, id, path });
+        const at = (path: Address): { kind: "field"; id: string; path: Address; } => ({ kind: "field" as const, id, path });
         check(id && id !== heightId && record(field), "errors.invalid", at([]));
         check(typeof field.label === "string", "errors.invalid", at(["label"]));
         check(field.unit === undefined || typeof field.unit === "string", "errors.invalid", at(["unit"]));
@@ -189,15 +189,15 @@ export function validateGeo(d: ResolvedDesign, allowBrokenReferences = false) {
     const problems: DesignProblem[] = [];
     const upperPaths = new Map<string, ClosedCurve[]>();
     for (const [index, n] of d.geoNodes.entries()) {
-        const at = (path: Address) => ({ kind: "geo" as const, id: n.id, index, path });
-        const valid = (ok: unknown, path: Address) => check(ok, "errors.invalid", at(path));
-        const missing = (path: Address, message: Message) => {
+        const at = (path: Address): { kind: "geo"; id: string; index: number; path: Address; } => ({ kind: "geo" as const, id: n.id, index, path });
+        const valid = (ok: unknown, path: Address): void => check(ok, "errors.invalid", at(path));
+        const missing = (path: Address, message: Message): void => {
             if (!n.disabled) problems.push({ location: at(path), message });
         };
         valid(!Object.hasOwn(n, "disabled") || n.disabled === true, ["disabled"]);
         validateCurves(n, index, true);
         const c = n.construction, f = n.function, spec = functionTable[f.type];
-        const fn = (key: Address) => ["function", ...key];
+        const fn = (key: Address): (string | number)[] => ["function", ...key];
         valid(c && ["outline", "strip"].includes(c.type), ["construction"]);
         valid(typeof n.field === "string" && n.field.length, ["field"]);
         if (!fieldSettings(d.fields, n.field)) missing(["field"], message("errors.missingField", { id: n.field }));

@@ -7,7 +7,7 @@ import { mapColors } from "../../src/render/palette.ts";
 import { withLayeredMap } from "./layeredMapFixture.ts";
 import { withCurveMap } from "./curveMapFixture.ts";
 
-export async function checkMapOverlays(url: string) {
+export async function checkMapOverlays(url: string): Promise<void> {
     await checkOverlayPointers(url);
     await checkTextMarks(url);
     await checkTextAvoidance(url);
@@ -61,7 +61,7 @@ export async function checkMapOverlays(url: string) {
             await evaluate(() => window.curveMapProbe.editor!.message("已恢复未保存的草稿"));
             await paint();
             const boxes = await evaluate(() => {
-                const rect = (s: string) => document.querySelector(s)!.getBoundingClientRect().toJSON() as DOMRect;
+                const rect = (s: string): DOMRect => document.querySelector(s)!.getBoundingClientRect().toJSON() as DOMRect;
                 const reading = document.querySelector("#position")!, hint = getComputedStyle(document.querySelector("#mode-hint")!);
                 const percent = getComputedStyle(document.querySelector("#zoom-value .number-box")!);
                 return { canvas: rect("#map"), map: rect(".map-wrap"), hint: rect("#mode-hint"),
@@ -148,7 +148,7 @@ export async function checkMapOverlays(url: string) {
         });
         await paint();
 
-        const visible = () => evaluate(() => {
+        const visible = (): Promise<string> => evaluate(() => {
             const el = document.querySelector<HTMLElement>("#toast")!;
             return !el.hidden && Number(getComputedStyle(el).opacity) > 0 ? el.textContent : "";
         });
@@ -156,7 +156,7 @@ export async function checkMapOverlays(url: string) {
             const editor = window.curveMapProbe.editor!;
             editor.toast = null;
             let flashed = false, observing = true;
-            function observe() {
+            function observe(): void {
                 const el = document.querySelector<HTMLElement>("#toast")!;
                 flashed ||= el.textContent === "计算中" && Number(getComputedStyle(el).opacity) > 0;
                 if (observing) requestAnimationFrame(observe);
@@ -168,7 +168,7 @@ export async function checkMapOverlays(url: string) {
         }), false);
         assert.equal(await visible(), "");
         await moveOverMap();
-        const zoomBox = () => evaluate(() => document.querySelector(".zoom-tools")!.getBoundingClientRect().toJSON());
+        const zoomBox = (): Promise<Omit<DOMRectReadOnly, "toJSON">> => evaluate(() => document.querySelector(".zoom-tools")!.getBoundingClientRect().toJSON());
         const zoomBefore = await zoomBox();
         await evaluate(() => {
             const probe = window.curveMapProbe;
@@ -218,11 +218,11 @@ declare global {
     interface Window { markTextProbe: Record<string, MarkText>; textFadeFrames: Record<string, number>[] }
 }
 
-async function checkKeycaps(url: string) {
+async function checkKeycaps(url: string): Promise<void> {
     await withCurveMap(url, "round46-keycaps", async ({ cdp, evaluate, key, pointer, screenshot, tool, wait }) => {
         await cdp("Emulation.setDeviceMetricsOverride", { width: 1440, height: 960, deviceScaleFactor: 4, mobile: false });
         const popup = ".hint-details";
-        async function capture(theme: string, name: string, keys: string[]) {
+        async function capture(theme: string, name: string, keys: string[]): Promise<void> {
             const at = await evaluate((): Point => {
                 const box = document.querySelector("#mode-hint .hint-entry")!.getBoundingClientRect();
                 return [box.left + box.width / 2, box.top + box.height / 2];
@@ -259,7 +259,7 @@ async function checkKeycaps(url: string) {
     }, syntheticDesign("ground"));
 }
 
-async function checkDisabledContours(url: string) {
+async function checkDisabledContours(url: string): Promise<void> {
     await withCurveMap(url, "round46-disabled-checkbox", async ({ cdp, click, evaluate, screenshot, wait }) => {
         const toggle = "input[data-layer=contours]", numbers = "input[data-layer=contourLabels]";
         await click("[data-tab=layers]");
@@ -293,7 +293,7 @@ async function checkDisabledContours(url: string) {
     }, syntheticDesign("ground"));
 }
 
-async function checkTextAvoidance(url: string) {
+async function checkTextAvoidance(url: string): Promise<void> {
     const design = syntheticDesign("ground"), location: Point = [12, -10];
     design.marks = [
         fixtureMark(design, { kind: "text", id: "A", label: "很长的标记 A", point: location, follow: "map" }),
@@ -301,7 +301,7 @@ async function checkTextAvoidance(url: string) {
     ];
     design.sections = ["C", "D"].map(id => fixtureSection(design, { id, label: "剖面线 " + id, points: [[-20, 12], [20, 12]] }));
     await withCurveMap(url, "round46-text-layout", async ({ click, evaluate, frame, paint, pixels, pointer, wait }) => {
-        const names = () => evaluate(() => window.curveMapProbe.mapText);
+        const names = (): Promise<string[]> => evaluate(() => window.curveMapProbe.mapText);
         assert.deepEqual((await names()).filter(name => ["很长的标记 A", "B", "剖面线 C", "剖面线 D"].includes(name)).sort(),
             ["B", "剖面线 D"]);
         const [x, y] = pixels(await frame(), location);
@@ -344,7 +344,7 @@ async function checkTextAvoidance(url: string) {
     }, design);
 }
 
-async function checkTextMarks(url: string) {
+async function checkTextMarks(url: string): Promise<void> {
     const design = syntheticDesign("ground"), mark: Point = [7, -9], screen: Point = [160, 125];
     design.fields.F = { label: "基质", precision: .01, unit: "%" };
     design.geoNodes.push(addLayer(design, "F", rect(-8, -15, 17, -2), { type: "ground", value: .42 }, "F"));
@@ -370,7 +370,7 @@ async function checkTextMarks(url: string) {
         await paint();
         const local = pixels(await frame(), mark, true);
         const colors = mapColors.light;
-        const dot = async (p: Point) => (await evaluate(() => window.curveMapProbe.dots))
+        const dot = async (p: Point): Promise<string[]> => (await evaluate(() => window.curveMapProbe.dots))
             .filter(dot => distance(dot.point, p) < .1).map(dot => dot.color);
         for (const [name, [x, y]] of [["中文", local], ["375", screen]] as const) {
             const text = await evaluate(name => window.markTextProbe[name], name);
@@ -381,7 +381,7 @@ async function checkTextMarks(url: string) {
             assert.deepEqual(await dot([x, y]), []);
         }
         await screenshot("round45-mark-normal");
-        const at = pixels(await frame(), mark), reading = () => evaluate(() => window.curveMapProbe.mapText);
+        const at = pixels(await frame(), mark), reading = (): Promise<string[]> => evaluate(() => window.curveMapProbe.mapText);
         await pointer("mouseMoved", at, 0, "none");
         await paint();
         assert.deepEqual(await dot(local), [colors.bgPanel, colors.accent]);
@@ -398,8 +398,8 @@ async function checkTextMarks(url: string) {
         await tap(mark);
         assert.deepEqual((await frame()).selection, { kind: "mark", id: "A" });
         const checkbox = "#properties input[type=checkbox]";
-        const selectedMark = async () => (await authored()).marks.find(mark => mark.id === "A")!;
-        const showValue = async () => {
+        const selectedMark = async (): Promise<Mark<import("../../src/app/types.ts").Expression, "authored">> => (await authored()).marks.find(mark => mark.id === "A")!;
+        const showValue = async (): Promise<boolean | undefined> => {
             const mark = await selectedMark();
             assert(mark.kind === "text");
             return mark.showValue;
@@ -463,19 +463,19 @@ async function checkTextMarks(url: string) {
     }, design);
 }
 
-async function checkOverlayPointers(url: string) {
+async function checkOverlayPointers(url: string): Promise<void> {
     await withLayeredMap(url, "map-overlays", async ({ cdp, click, d, evaluate, fit, frame, key, openDesign, paint, panel, point, saved, screenshot, wait }) => {
         const overlaySelectors = ["#mode-hint", "#position", ".zoom-tools"];
         const passThrough = ["#mode-hint .hint-entry", "#position"];
-        const park = async () => {
+        const park = async (): Promise<void> => {
             await evaluate(() => window.scrollTo(0, 0));
             await paint();
         };
-        async function pointer(type: string, [x, y]: Point, button = "left") {
+        async function pointer(type: string, [x, y]: Point, button = "left"): Promise<void> {
             await cdp("Input.dispatchMouseEvent", { type, x, y, button, clickCount: 1,
                 buttons: type === "mouseReleased" || button === "none" ? 0 : button === "middle" ? 4 : 1 });
         }
-        async function drag(from: Point, to: Point, button = "left", during?: () => Promise<void>) {
+        async function drag(from: Point, to: Point, button = "left", during?: () => Promise<void>): Promise<void> {
             await pointer("mousePressed", from, button);
             await pointer("mouseMoved", to, button);
             await paint();
@@ -483,12 +483,17 @@ async function checkOverlayPointers(url: string) {
             await pointer("mouseReleased", to, button);
             await paint();
         }
-        async function tap(at: Point) {
+        async function tap(at: Point): Promise<void> {
             await pointer("mousePressed", at);
             await pointer("mouseReleased", at);
             await paint();
         }
-        function layout() {
+        function layout(): Promise<{
+            origin: Point;
+            boxes: Box[];
+            width: number;
+            height: number;
+        }> {
             return evaluate(selectors => {
                 const canvas = document.querySelector("#map")!.getBoundingClientRect();
                 const boxes = selectors.map(selector => {
@@ -498,10 +503,10 @@ async function checkOverlayPointers(url: string) {
                 return { origin: [canvas.x, canvas.y] as Point, boxes, width: canvas.width, height: canvas.height };
             }, overlaySelectors);
         }
-        const mark = async (id: string) => (await frame()).marks.find(m => m.id === id)!;
-        const selected = () => evaluate(() => document.querySelector<HTMLElement>("[data-mark][aria-pressed=true]")?.dataset.mark);
-        const authored = (name: string) => evaluate(async name => JSON.parse(await window.disk(name)) as Design, name);
-        async function uncovered(id: string) {
+        const mark = async (id: string): Promise<{ id: string; point: Point; box: Box; }> => (await frame()).marks.find(m => m.id === id)!;
+        const selected = (): Promise<string | undefined> => evaluate(() => document.querySelector<HTMLElement>("[data-mark][aria-pressed=true]")?.dataset.mark);
+        const authored = (name: string): Promise<Design> => evaluate(async name => JSON.parse(await window.disk(name)) as Design, name);
+        async function uncovered(id: string): Promise<void> {
             const [l, t, r, b] = (await mark(id)).box;
             for (const [a, c, x, y] of (await layout()).boxes)
                 assert(l >= x - .01 || r <= a + .01 || t >= y - .01 || b <= c + .01, JSON.stringify({ id, mark: [l, t, r, b], overlay: [a, c, x, y] }));

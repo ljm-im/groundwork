@@ -6,7 +6,7 @@ export { maxReliefLight, reliefLight } from "../core/terrain/relief.ts";
 
 const charts = { light: new WeakMap<Terrain, OffscreenCanvas>(), dark: new WeakMap<Terrain, OffscreenCanvas>() };
 
-export function relief(t: Terrain, theme: Theme) {
+export function relief(t: Terrain, theme: Theme): OffscreenCanvas {
     const cache = charts[theme], cached = cache.get(t);
     if (cached) return cached;
     const { width, height } = t.grid;

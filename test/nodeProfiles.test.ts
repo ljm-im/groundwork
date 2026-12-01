@@ -8,7 +8,7 @@ import { parseDesign, serializeDesign } from "../src/core/design/model.ts";
 import { expressionGraph, resolveDesign } from "../src/core/design/parameters.ts";
 import { numericProfile } from "../src/core/design/polyline.ts";
 import { sampleField } from "../src/core/design/results.ts";
-import { type Design, type Expression, type Point } from "../src/core/design/v5.ts";
+import { type Design, type Expression, type Point, type NodeQuantity, type GeoFunction } from "../src/core/design/v5.ts";
 import { setCurveOverride } from "../src/core/edit/curveEdits.ts";
 import { removeCurveNode } from "../src/core/edit/geoControls.ts";
 import { defaultFunction } from "../src/core/edit/geoNodes.ts";
@@ -39,7 +39,10 @@ test("Each curve quantity interpolates from its own stops and an override keeps 
     assert.notEqual(graph.get(slope), 99);
     assert(graph.slots.get(h)?.output);
 
-    const stored = () => {
+    const stored = (): {
+        h: Expression | undefined;
+        interpolate: NodeQuantity[] | undefined;
+    } => {
         const design = JSON.parse(serializeDesign(d));
         const line = design.geoNodes[1].function.ridges[0];
         return { h: line.h["node-1"], interpolate: line.interpolate?.["node-1"] };
@@ -132,12 +135,12 @@ test("Constant node slope reproduces the former ridge and varying slope produces
     const d = syntheticDesign(), n = d.geoNodes[1], slope = .75, radius = 4;
     const ridge = openCurve<number>([{ p: [0, 0], slope, h: 18 }, { p: [10, 0], slope, h: 18 }]);
     n.function = { type: "mountain", crestRound: radius, footRound: 5, ridges: [fixtureCurve(d, { curve: ridge }, ["h", "slope"])], valleys: [], peaks: [] };
-    const render = () => {
+    const render = (): (x: number, y: number, ground: number) => number => {
         const f = resolveDesign(parseDesign(d)).geoNodes[1].function;
         assert(f.type === "mountain");
         return mountainProfile(f, .125, 0);
     };
-    const previous = (distance: number, ground: number) => {
+    const previous = (distance: number, ground: number): number => {
         const normal = Math.hypot(1, slope), tangent = radius * (slope / normal), drop = radius * (1 - 1 / normal);
         const top = 18 - (distance < tangent ? radius * (1 - Math.sqrt(1 - (distance / radius) ** 2)) : drop + (distance - tangent) * slope);
         const highest = Math.max(ground, top), gap = Math.abs(ground - top);
@@ -156,7 +159,11 @@ test("Visibility switches block readers while dormant values and newly authored 
     await import("../configs/register-svelte.ts");
     const { Editor } = await import("../src/app/state/session.svelte.ts");
     const d: Design = syntheticDesign();
-    const n = d.geoNodes[1], input = (value: Expression) => ({ label: "reader", value, range: defaultInputRange("reader") });
+    const n = d.geoNodes[1], input = (value: Expression): {
+        label: string;
+        value: Expression;
+        range: [number, number, number];
+    } => ({ label: "reader", value, range: defaultInputRange("reader") });
     d.marks.push(fixtureMark(d, { id: "R", kind: "scale", label: "A", point: [5, 5], follow: "map", length: 17 }));
     d.inputs.reader = input("{mark:R.length}");
     const editor = new Editor(testTerrainClient());
@@ -190,7 +197,7 @@ test("Visibility switches block readers while dormant values and newly authored 
         f.lines.push(fixtureCurve(draft, { curve: openCurve([{ p: [-20, -6], h: 1 }, { p: [-8, -6], h: 7 }]) }, ["h"]));
         draft.inputs.reader = input("{geo:T.radius}");
     });
-    const authored = () => JSON.parse(serializeDesign(editor.project.design)).geoNodes[1].function;
+    const authored = (): GeoFunction => JSON.parse(serializeDesign(editor.project.design)).geoNodes[1].function;
     const radial = authored();
     editor.switchFunction(n, "slope", "path");
     assert.equal(editor.removal?.title, "无法切换坡面形式");

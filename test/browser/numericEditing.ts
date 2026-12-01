@@ -1,19 +1,19 @@
 import assert from "node:assert/strict";
 import { withLayeredMap } from "./layeredMapFixture.ts";
 
-export async function checkNumericEditing(url: string) {
+export async function checkNumericEditing(url: string): Promise<void> {
     await withLayeredMap(url, "numeric-editing", async ({ at, authored, cdp, click, d, evaluate, key, mouse, paint, panel, point, saved, tap, text, wait }) => {
         console.log("numeric caret, expanded commits and rejected step values");
         await panel("inputs");
         await paint();
         const chip = "[data-input=seed] .numeric-face [data-ref=\"input:A\"]";
-        const caretAt = (after: boolean) => evaluate(after => {
+        const caretAt = (after: boolean): Promise<boolean> => evaluate(after => {
             const el = document.querySelector(".numeric-edit")!, selection = document.getSelection()!;
             const chip = el.querySelector(".ref-chip")!, at = [...el.childNodes].indexOf(chip);
             return selection.isCollapsed && selection.anchorNode === el && selection.anchorOffset === at + Number(after) &&
                 !selection.toString() && !chip.hasAttribute("data-selected");
         }, after);
-        async function clickCaret(selector: string, fraction: number) {
+        async function clickCaret(selector: string, fraction: number): Promise<void> {
             const at = await point(selector, fraction);
             const hit = await evaluate(({ at, selector }) => {
                 const expected = document.querySelector(selector)!, target = document.elementFromPoint(...at);
@@ -45,7 +45,7 @@ export async function checkNumericEditing(url: string) {
 
         const long = "[data-input=B] .numeric-face";
         let formula = String(d.inputs.B.value);
-        async function editLong() {
+        async function editLong(): Promise<void> {
             await panel("inputs");
             await click(long);
             await wait(() => document.activeElement?.matches(".expanded-edit .numeric-edit"));
@@ -54,7 +54,7 @@ export async function checkNumericEditing(url: string) {
                 document.getSelection()!.setPosition(el, el.childNodes.length);
             });
         }
-        async function confirmFormula(expected: string) {
+        async function confirmFormula(expected: string): Promise<void> {
             await saved();
             assert.equal(await evaluate(() => !!document.querySelector(".expanded-edit")), false);
             assert.equal((await authored()).inputs.B.value, expected);

@@ -22,11 +22,11 @@ export function workBuffer(bytes: number, shared?: boolean): ArrayBufferLike {
 }
 
 export function runBlocks(pool: WorkPool | undefined, work: number, blocks: number,
-    execute: RunBlock, task: () => WorkTask, references?: () => readonly WorkReference[], minimum = parallelThreshold) {
+    execute: RunBlock, task: () => WorkTask, references?: () => readonly WorkReference[], minimum = parallelThreshold): void {
     if (pool?.size && work >= minimum && blocks > 1) pool.run(task(), blocks, execute, references?.());
     else for (let block = 0; block < blocks; block++) execute(block);
 }
 
-export function measureWork<T>(pool: WorkPool | undefined, part: WorkPart, execute: () => T) {
+export function measureWork<T>(pool: WorkPool | undefined, part: WorkPart, execute: () => T): T {
     return pool ? pool.measure(part, execute) : execute();
 }

@@ -2,7 +2,7 @@ import { indexedName, message, qualifiedName, sequence, type Message } from "../
 import { type Address } from "./address.ts";
 import { check, quotedLocation, type Location } from "./problems.ts";
 import { type Curve, type CurveHolder, type Design, type GeoFunction, type GeoNode, type Held, type HolderRef, type NodeQuantity,
-    type Mark, type NodeRecords, type Point, type PointHolder, type ProfileCurve, type Section } from "./v5.ts";
+    type Mark, type NodeRecords, type Point, type PointHolder, type ProfileCurve, type Section, type GeometryObject } from "./v5.ts";
 
 const holderLabels = { outline: "common.outline", ridge: "drawing.ridge", valley: "drawing.valley", shore: "drawing.shore", line: "drawing.slopeLine" } as const;
 type HolderKind = keyof typeof holderLabels;
@@ -14,14 +14,14 @@ export const profileGroups = {
     lines: { kind: "line", label: "drawing.slopeLine", tool: "slopeLine", curve: "drawing.slopeLine" }
 } as const;
 export type ProfileGroup = keyof typeof profileGroups;
-export function profileGroupForTool(tool: string) {
+export function profileGroupForTool(tool: string): "ridges" | "valleys" | "lines" | undefined {
     return (Object.keys(profileGroups) as ProfileGroup[]).find(group => profileGroups[group].tool === tool);
 }
 export type FunctionMember = ProfileGroup | "peaks";
-export const memberLabel = (group: FunctionMember) => message(group === "peaks" ? "drawing.peak" : profileGroups[group].label);
+export const memberLabel = (group: FunctionMember): Message => message(group === "peaks" ? "drawing.peak" : profileGroups[group].label);
 export const profileGroupsFor = (f: Pick<GeoFunction, "type"> & { kind?: string }): ProfileGroup[] =>
     f.type === "mountain" ? ["ridges", "valleys"] : f.type === "slope" && f.kind === "path" ? ["lines"] : [];
-export const profileIndex = (f: { type: GeoFunction["type"]; ridges?: readonly unknown[] }, group: ProfileGroup, index: number) =>
+export const profileIndex = (f: { type: GeoFunction["type"]; ridges?: readonly unknown[] }, group: ProfileGroup, index: number): number =>
     -1 - index - (group === "valleys" ? f.ridges?.length ?? 0 : 0);
 export const nodeQuantities = (kind: HolderKind): readonly NodeQuantity[] =>
     kind === "ridge" || kind === "valley" ? ["h", "slope"] as const : kind === "line" ? ["h"] as const : [];
@@ -51,13 +51,18 @@ export type CurveSlot = ReferenceSlot & { closed: boolean } &
     ({ holder: HolderSlot } | { holder?: undefined; id: string; value: Curve });
 
 export const isHolderRef = (value: HolderValue): value is HolderRef => "ref" in value;
-export const curveKey = (id: string) => "curve:" + id;
-export const refKey = (ref: string) => /^\{(geo:[^{}]+)\}$/.exec(ref)?.[1];
-export const curveSlotName = (slot: GeometryUse) => slot.label ? qualifiedName(slot.name, slot.label) : slot.name;
-export const holderLabel = (slot: HolderSlot) => message(holderLabels[slot.kind]);
-const referenceAt = (slot: HolderSlot) => ({ ...slot.location, path: [...slot.location.path, "ref"] });
+export const curveKey = (id: string): string => "curve:" + id;
+export const refKey = (ref: string): string | undefined => /^\{(geo:[^{}]+)\}$/.exec(ref)?.[1];
+export const curveSlotName = (slot: GeometryUse): string | Message => slot.label ? qualifiedName(slot.name, slot.label) : slot.name;
+export const holderLabel = (slot: HolderSlot): Message => message(holderLabels[slot.kind]);
+const referenceAt = (slot: HolderSlot): {
+    path: (string | number)[];
+    kind: "geo";
+    id: string;
+    index: number;
+} => ({ ...slot.location, path: [...slot.location.path, "ref"] });
 
-export function curveParameterName(path: Address) {
+export function curveParameterName(path: Address): Message | undefined {
     const [group, name, index] = path;
     const curve = path.at(-1) === "curve";
     const length = path.length - +curve;
@@ -77,7 +82,7 @@ export function curveParameterName(path: Address) {
 
 export function geoHolderSlots(n: GeoNode, index: number): HolderSlot[] {
     const slots: HolderSlot[] = [], c = n.construction, f = n.function;
-    function add(kind: HolderKind, path: Address, value: HolderValue, controlIndex: number, active = true) {
+    function add(kind: HolderKind, path: Address, value: HolderValue, controlIndex: number, active = true): void {
         const property = path[0] === "function" ? path.slice(1) : path;
         slots.push({ kind, index: controlIndex, active, key: "geo:" + n.id + "." + property.join("."), name: n.label, label: curveParameterName(path),
             path: ["geoNodes", index, ...path], location: { kind: "geo", id: n.id, index, path }, value });
@@ -92,7 +97,7 @@ export function geoHolderSlots(n: GeoNode, index: number): HolderSlot[] {
 
 export function geoPointSlots(n: GeoNode, index: number): PointSlot[] {
     const slots: PointSlot[] = [], f = n.function;
-    function add(value: PointHolder, label: Message, ...path: Address) {
+    function add(value: PointHolder, label: Message, ...path: Address): void {
         slots.push({ name: n.label, label, path: ["geoNodes", index, ...path],
             location: { kind: "geo", id: n.id, index, path }, value });
     }
@@ -122,9 +127,9 @@ export function pointHolderSlots(d: Design): PointSlot[] {
 
 export type GeometryHolderSlot = PointSlot | OwnedSlot;
 
-export function geometryUsers(d: Design) {
+export function geometryUsers(d: Design): Map<string, GeometryHolderSlot[]> {
     const users = new Map<string, GeometryHolderSlot[]>();
-    function add(id: string, slot: GeometryHolderSlot) {
+    function add(id: string, slot: GeometryHolderSlot): void {
         const list = users.get(id);
         if (list) list.push(slot);
         else users.set(id, [slot]);
@@ -134,16 +139,16 @@ export function geometryUsers(d: Design) {
     return users;
 }
 
-export function geometryAt(d: Pick<Design, "geometry">, id: string) {
+export function geometryAt(d: Pick<Design, "geometry">, id: string): GeometryObject | undefined {
     return Object.hasOwn(d.geometry, id) ? d.geometry[id] : undefined;
 }
 
-export function geometryReferenceCount(d: Design, id: string, users: ReadonlyMap<string, readonly unknown[]>) {
+export function geometryReferenceCount(d: Design, id: string, users: ReadonlyMap<string, readonly unknown[]>): number {
     return (users.get(id)?.length ?? 0) + (geometryAt(d, id)?.independent ? 1 : 0);
 }
 
-export const pointGeometryId = (holder: PointHolder) => "point" in holder ? holder.point : holder.curve;
-export const samePointSource = (a: PointHolder, b: PointHolder) => "point" in a ?
+export const pointGeometryId = (holder: PointHolder): string => "point" in holder ? holder.point : holder.curve;
+export const samePointSource = (a: PointHolder, b: PointHolder): boolean => "point" in a ?
     "point" in b && a.point === b.point : "node" in b && a.curve === b.curve && a.node === b.node;
 
 export function pointSource(d: Design, holder: PointHolder, at?: Location): Point {
@@ -160,7 +165,7 @@ export function pointSource(d: Design, holder: PointHolder, at?: Location): Poin
     return node.p;
 }
 
-export function pointHolderName(d: Design, holder: PointHolder) {
+export function pointHolderName(d: Design, holder: PointHolder): string | Message {
     const item = geometryAt(d, pointGeometryId(holder))!;
     if ("node" in holder && "curve" in item)
         return qualifiedName(item.label, indexedName(message("common.node"), item.curve.nodes.findIndex(node => node.id === holder.node) + 1));
@@ -200,7 +205,7 @@ export function geometrySlot(d: Design, id: string, index: number, standalone = 
     return holder && heldCurveSlot(holder);
 }
 
-export function geometryIndex(slot: HolderSlot | CurveSlot) {
+export function geometryIndex(slot: HolderSlot | CurveSlot): number {
     return "kind" in slot ? slot.index : slot.holder?.index ?? -1;
 }
 
@@ -214,7 +219,28 @@ export function translateCurve<C extends Curve>(curve: C, offset: Point): C {
     return offset.some(Boolean) ? { ...curve, nodes: curve.nodes.map(n => ({ ...n, p: offsetPoint(n.p, offset) })) } : curve;
 }
 
-export function curveGraph(d: Design) {
+type CurveGraph = {
+    slots: Map<string, CurveSlot>;
+    holders: Map<string, HolderSlot>;
+    holder: (slot: HolderSlot) => OwnedSlot;
+    ofHolder: (slot: HolderSlot) => CurveSlot;
+    offset: (slot: CurveSlot) => Point;
+    source: (slot: CurveSlot) => { slot: CurveSlot; curve: Curve; id: string; };
+    shape: (slot: CurveSlot) => ProfileCurve;
+    materialize: (slot: CurveSlot) => ProfileCurve;
+    canUse: (from: CurveSlot, candidate: CurveSlot) => boolean;
+    canUseHolder: (from: CurveSlot, candidate: HolderSlot) => boolean;
+    canUnlink: (slot: CurveSlot) => boolean;
+    canUnlinkShape: (slot: CurveSlot) => boolean;
+    needsClosed: (slot: CurveSlot) => boolean;
+    holderPlacements: (slot: HolderSlot) => HolderSlot[];
+    curvePlacements: (id: string) => HolderSlot[];
+    parameterHolder: (key: string) => HolderSlot | undefined;
+    parameterKey: (key: string, includeInactive?: boolean) => string;
+    references: () => Generator<{ slot: HolderSlot; target: HolderSlot; }, void, unknown>;
+};
+
+export function curveGraph(d: Design): CurveGraph {
     const slots = new Map<string, CurveSlot>(), holders = new Map<string, HolderSlot>();
     const users = new Map<string, HolderSlot[]>();
     for (const id of Object.keys(d.geometry)) {
@@ -232,8 +258,8 @@ export function curveGraph(d: Design) {
         else users.set(key, [holder]);
     }
     const owned = new Map<string, OwnedSlot>(), stack: HolderSlot[] = [];
-    const ofHolder = (slot: HolderSlot) => slots.get(slot.key + ".curve")!;
-    function holderTarget(slot: HolderSlot) {
+    const ofHolder = (slot: HolderSlot): CurveSlot => slots.get(slot.key + ".curve")!;
+    function holderTarget(slot: HolderSlot): HolderSlot | undefined {
         if (!isHolderRef(slot.value)) return;
         const { ref } = slot.value, key = refKey(ref) ?? "", target = holders.get(key), at = referenceAt(slot);
         check(!slots.has(key), "errors.invalid", at);
@@ -293,29 +319,29 @@ export function curveGraph(d: Design) {
         }
         return copy;
     }
-    const materialize = (slot: CurveSlot) => translateCurve(shape(slot), offset(slot));
+    const materialize = (slot: CurveSlot): ProfileCurve => translateCurve(shape(slot), offset(slot));
 
-    function needsClosed(slot: CurveSlot) {
+    function needsClosed(slot: CurveSlot): boolean {
         return !!users.get(source(slot).id)?.some(user => ofHolder(user).closed);
     }
-    function canUse(from: CurveSlot, candidate: CurveSlot) {
+    function canUse(from: CurveSlot, candidate: CurveSlot): boolean {
         return !candidate.holder && (!from.closed || candidate.value.closed);
     }
     let allUsers: ReturnType<typeof geometryUsers> | undefined;
-    function canUnlinkShape(slot: CurveSlot) {
+    function canUnlinkShape(slot: CurveSlot): boolean {
         return !!slot.holder && geometryReferenceCount(d, source(slot).id, allUsers ??= geometryUsers(d)) > 1;
     }
-    function canUnlink(slot: CurveSlot) {
+    function canUnlink(slot: CurveSlot): boolean {
         return !!slot.holder && (isHolderRef(slot.holder.value) || canUnlinkShape(slot));
     }
-    function canUseHolder(from: CurveSlot, candidate: HolderSlot) {
+    function canUseHolder(from: CurveSlot, candidate: HolderSlot): boolean {
         if (from.holder?.kind !== candidate.kind || !candidate.active) return false;
         for (let slot: HolderSlot | undefined = candidate; slot; slot = holderTarget(slot))
             if (slot.key === from.holder?.key) return false;
         return true;
     }
     let placements: Map<string, HolderSlot[]> | undefined;
-    function holderPlacements(slot: HolderSlot) {
+    function holderPlacements(slot: HolderSlot): HolderSlot[] {
         if (!placements) {
             placements = new Map();
             for (const item of holders.values()) {
@@ -326,21 +352,21 @@ export function curveGraph(d: Design) {
         }
         return placements.get(holder(slot).key)!;
     }
-    function curvePlacements(id: string) {
+    function curvePlacements(id: string): HolderSlot[] {
         return (users.get(id) ?? []).flatMap(holderPlacements);
     }
-    function parameterHolder(key: string) {
+    function parameterHolder(key: string): HolderSlot | undefined {
         if (!key.startsWith("geo:")) return;
         for (let i = key.lastIndexOf("."); i !== -1; i = key.lastIndexOf(".", i - 1)) {
             const slot = holders.get(key.slice(0, i));
             if (slot) return slot;
         }
     }
-    function parameterKey(key: string, includeInactive = false) {
+    function parameterKey(key: string, includeInactive = false): string {
         const slot = parameterHolder(key);
         return slot && (slot.active || includeInactive) ? holder(slot).key + key.slice(slot.key.length) : key;
     }
-    function* references() {
+    function* references(): Generator<{ slot: HolderSlot; target: HolderSlot; }, void, unknown> {
         for (const slot of holders.values()) {
             const target = holderTarget(slot);
             if (target) yield { slot, target };

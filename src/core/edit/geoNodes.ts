@@ -1,6 +1,6 @@
 import { curveGraph, curveSlotName, geoHolderSlots, geoPointSlots, geometryAt, geometryReferenceCount, geometryUsers, isHolderRef, pointSource, samePointSource, type GeometryHolderSlot, type HolderSlot } from "../design/curveReferences.ts";
 import { type Address } from "../design/address.ts";
-import { MessageError, message, sequence } from "../message.ts";
+import { MessageError, message, sequence, type Message } from "../message.ts";
 import { quotedLocation, type Location } from "../design/problems.ts";
 import { type Design, type GeoFunction, type GeoNode, type ClosedCurve, type Curve, type CurveHolder, type Point, type PointHolder, type Strip } from "../design/v5.ts";
 import { declarationLabel, defaultInputRange, heightId, isBuiltin } from "../design/defaults.ts";
@@ -10,14 +10,14 @@ import { parameters, parameterUsers, readAt, referenceSlots, slotName, writeAt, 
 type IndexedName = (index: number) => string;
 export type GeometryName = (kind: "point" | "curve", index: number) => string;
 
-export function nextName(used: Iterable<string>, name: IndexedName) {
+export function nextName(used: Iterable<string>, name: IndexedName): string {
     const taken = new Set(used);
     let i = 1, candidate = name(i);
     while (taken.has(candidate)) candidate = name(++i);
     return candidate;
 }
 
-export function nextId(used: Iterable<string>, prefix: string) {
+export function nextId(used: Iterable<string>, prefix: string): string {
     return nextName(used, index => prefix + index);
 }
 
@@ -30,20 +30,20 @@ export function nodeIds(d: Design) {
     };
 }
 
-export const tenth = (value: number | undefined) => Math.round((value ?? 0) * 10) / 10;
+export const tenth = (value: number | undefined): number => Math.round((value ?? 0) * 10) / 10;
 
-function insert(d: Design, node: GeoNode, above?: string) {
+function insert(d: Design, node: GeoNode, above?: string): GeoNode {
     const index = d.geoNodes.findIndex(n => n.id === above);
     d.geoNodes.splice(index < 0 ? d.geoNodes.length : index + 1, 0, node);
     return node;
 }
-const geoId = (d: Design) => nextId(d.geoNodes.map(n => n.id), "geo-");
+const geoId = (d: Design): string => nextId(d.geoNodes.map(n => n.id), "geo-");
 
-function identity(d: Design, name: IndexedName) {
+function identity(d: Design, name: IndexedName): { id: string; label: string; } {
     const id = geoId(d);
     return { id, label: name(Number(id.slice(4))) };
 }
-export function createOutline(d: Design, path: ClosedCurve, name: IndexedName, geometryName: GeometryName, above?: string) {
+export function createOutline(d: Design, path: ClosedCurve, name: IndexedName, geometryName: GeometryName, above?: string): GeoNode {
     return insert(d, { ...identity(d, name), field: heightId, construction: { type: "outline", outlines: [{ curve: addGeometry(d, { curve: path }, geometryName) }] },
         function: defaultFunction(d, "flat", geometryName) }, above);
 }
@@ -67,23 +67,23 @@ export function stripRange(points: string[], reverse = false): Strip["range"] {
     if (points.length !== 2 || points[0] === points[1]) throw new MessageError("errors.sameEndpoint");
     return { from: points[+reverse], to: points[+!reverse] };
 }
-export function createStrip(d: Design, ids: string[], name: IndexedName, range?: Strip["range"]) {
+export function createStrip(d: Design, ids: string[], name: IndexedName, range?: Strip["range"]): GeoNode {
     const construction = stripConstruction(d, ids, range);
     return insert(d, { ...identity(d, name), field: heightId, construction, function: { type: ids.length === 1 ? "blend" : "split" } }, construction.of[0]);
 }
-export function retargetCopiedReferences(formula: string, from: string, to: string, remap: (key: string, next: string) => string) {
+export function retargetCopiedReferences(formula: string, from: string, to: string, remap: (key: string, next: string) => string): string {
     return formula.replace(/\{([^{}]+)\}/g, (text, key: string) =>
         key === from || key.startsWith(from + ".") ? "{" + remap(key, to + key.slice(from.length)) + "}" : text);
 }
 
-export function copyGeo(d: Design, original: GeoNode, name: (label: string) => string, geometryName: GeometryName) {
+export function copyGeo(d: Design, original: GeoNode, name: (label: string) => string, geometryName: GeometryName): GeoNode {
     const copy = structuredClone(original);
     copy.id = geoId(d);
     copy.label = name(copy.label);
 
     const from = "geo:" + original.id, to = "geo:" + copy.id, graph = curveGraph(d);
     const slots = parameters(d, undefined, graph, true);
-    const inside = (at: Location | undefined) => at?.kind === "geo" && at.id === original.id;
+    const inside = (at: Location | undefined): boolean => at?.kind === "geo" && at.id === original.id;
     const holders = geoHolderSlots(copy, d.geoNodes.length);
     for (const holder of holders) if (isHolderRef(holder.value))
         holder.value.ref = retargetCopiedReferences(holder.value.ref, from, to, (key, next) =>
@@ -99,11 +99,11 @@ export function copyGeo(d: Design, original: GeoNode, name: (label: string) => s
     }
     return insert(d, copy, original.id);
 }
-export function enableGeo(n: GeoNode, enabled: boolean) {
+export function enableGeo(n: GeoNode, enabled: boolean): void {
     if (enabled) delete n.disabled;
     else n.disabled = true;
 }
-export function reorderGeo(d: Design, id: string, index: number) {
+export function reorderGeo(d: Design, id: string, index: number): void {
     const stack = d.geoNodes.filter(n => n.id !== id);
     stack.splice(index, 0, d.geoNodes.find(n => n.id === id)!);
     const order = new Map(stack.map((n, i) => [n.id, i]));
@@ -111,24 +111,24 @@ export function reorderGeo(d: Design, id: string, index: number) {
         throw new MessageError("errors.stripOrder");
     d.geoNodes = stack;
 }
-export function stripUsers(d: Design, id: string) {
+export function stripUsers(d: Design, id: string): GeoNode[] {
     return d.geoNodes.filter(n => n.construction.type === "strip" && n.construction.of.some(ref => ref === id));
 }
-export function isLastInitializer(d: Design, id: string) {
+export function isLastInitializer(d: Design, id: string): boolean {
     const initializers = d.geoNodes.filter(n => functionTable[n.function.type].initial);
     return initializers.length === 1 && initializers[0].id === id;
 }
 
 export const requiredInitializer = "errors.requiredInitializer" as const;
 
-export function deleteGeo(d: Design, id: string) {
+export function deleteGeo(d: Design, id: string): true | undefined {
     if (!d.geoNodes.some(n => n.id === id)) return;
     if (isLastInitializer(d, id)) throw new MessageError(requiredInitializer);
     requireUnused(removalUses(d, "geo", id));
     d.geoNodes = d.geoNodes.filter(n => n.id !== id);
     return true;
 }
-export function rangeUsers(d: Design, owner: string, nodes: string[]) {
+export function rangeUsers(d: Design, owner: string, nodes: string[]): GeoNode[] {
     return d.geoNodes.filter(n => {
         const c = n.construction;
         if (c.type !== "strip" || !c.range || ![c.range.from, c.range.to].some(id => nodes.includes(id))) return false;
@@ -159,14 +159,14 @@ export function removalUses(d: Design, kind: "geo" | "input" | "field" | "geomet
     return uses;
 }
 
-export const removalUseName = (use: RemovalUse) => use.kind === "parameter" ? slotName(use.slot) :
+export const removalUseName = (use: RemovalUse): Message => use.kind === "parameter" ? slotName(use.slot) :
     use.kind === "curve" || use.kind === "geometry" ? quotedLocation(curveSlotName(use.slot)) : quotedLocation(use.node.label, message(use.kind === "strip" ? "common.edge" : "common.outputTo"));
 
-export function requireUnused(uses: RemovalUse[]) {
+export function requireUnused(uses: RemovalUse[]): void {
     if (uses.length) throw new MessageError(message("errors.referenced", { uses: sequence(uses.map(removalUseName), "\n") }));
 }
 
-export function removeDeclaration(d: Design, kind: "input" | "field" | "geometry", id: string) {
+export function removeDeclaration(d: Design, kind: "input" | "field" | "geometry", id: string): void {
     const table = kind === "input" ? d.inputs : kind === "field" ? d.fields : d.geometry;
     if (kind !== "geometry" && isBuiltin(kind, id)) throw new MessageError(message(kind === "field" ? "errors.builtinField" : "errors.builtinInput", { name: declarationLabel(d, kind, id)! }));
     requireUnused(removalUses(d, kind, id));
@@ -176,18 +176,18 @@ export function removeDeclaration(d: Design, kind: "input" | "field" | "geometry
     }
     else delete table[id];
 }
-export function addInput(d: Design, name: IndexedName, value = 0) {
+export function addInput(d: Design, name: IndexedName, value = 0): string {
     const id = nextId(Object.keys(d.inputs), "v");
     d.inputs[id] = { label: name(Number(id.slice(1))), value, range: defaultInputRange(id) };
     return id;
 }
-export function addField(d: Design, name: IndexedName) {
+export function addField(d: Design, name: IndexedName): string {
     const id = nextId(Object.keys(d.fields), "field");
     d.fields[id] = { label: name(Number(id.slice(5))) };
     return id;
 }
 
-export function addGeometry(d: Design, shape: { point: Point } | { curve: Curve }, name: GeometryName, independent = false) {
+export function addGeometry(d: Design, shape: { point: Point } | { curve: Curve }, name: GeometryName, independent = false): string {
     const kind = "point" in shape ? "point" : "curve";
     const id = nextId(Object.keys(d.geometry), kind + "-");
     const label = nextName(Object.values(d.geometry).map(item => item.label), index => name(kind, index));
@@ -195,12 +195,12 @@ export function addGeometry(d: Design, shape: { point: Point } | { curve: Curve 
     return id;
 }
 
-export function copyGeometry(d: Design, id: string, name: GeometryName, independent = false) {
+export function copyGeometry(d: Design, id: string, name: GeometryName, independent = false): string {
     const item = geometryAt(d, id)!;
     return addGeometry(d, "point" in item ? { point: structuredClone(item.point) } : { curve: structuredClone(item.curve) }, name, independent);
 }
 
-export function copyHeldGeometry(d: Design, holders: (PointHolder | CurveHolder)[], inside: (location: Location) => boolean, name: GeometryName) {
+export function copyHeldGeometry(d: Design, holders: (PointHolder | CurveHolder)[], inside: (location: Location) => boolean, name: GeometryName): void {
     const users = geometryUsers(d), copies = new Map<string, string>();
     for (const holder of holders) {
         if ("node" in holder) continue;
@@ -215,13 +215,13 @@ export function copyHeldGeometry(d: Design, holders: (PointHolder | CurveHolder)
         holder.curve = copies.get(holder.curve)!;
 }
 
-export function setGeometryIndependent(d: Design, id: string, independent: boolean) {
+export function setGeometryIndependent(d: Design, id: string, independent: boolean): void {
     const item = geometryAt(d, id)!;
     if (independent) item.independent = true;
     else delete item.independent;
 }
 
-export function removeUnusedGeometry(before: Design, after: Design) {
+export function removeUnusedGeometry(before: Design, after: Design): void {
     const oldUsers = geometryUsers(before), remaining = geometryUsers(after);
     for (const id of Object.keys(before.geometry))
         if (geometryReferenceCount(before, id, oldUsers) > 0 && geometryReferenceCount(after, id, remaining) === 0)
@@ -232,7 +232,7 @@ export function holdPoint(d: Design, point: Point, name: GeometryName): Extract<
     return { point: addGeometry(d, { point }, name) };
 }
 
-export function canUnlinkPoint(d: Design, holder: PointHolder, users = geometryUsers(d)) {
+export function canUnlinkPoint(d: Design, holder: PointHolder, users = geometryUsers(d)): boolean {
     return "node" in holder || geometryReferenceCount(d, holder.point, users) > 1;
 }
 
@@ -241,7 +241,7 @@ export function pointMenuReference(d: Design, id: string, users = geometryUsers(
     return { point: id, ...(first?.offset?.some(Boolean) && { offset: [...first.offset] }) };
 }
 
-export function setPointReference(d: Design, path: Address, name: GeometryName, target?: PointHolder) {
+export function setPointReference(d: Design, path: Address, name: GeometryName, target?: PointHolder): void {
     const current = readAt(d, path) as PointHolder;
     if (!target) {
         if (!canUnlinkPoint(d, current)) return;
@@ -254,7 +254,7 @@ export function setPointReference(d: Design, path: Address, name: GeometryName, 
     writeAt(d, path, structuredClone(target));
 }
 
-export function allowedFunctions(n: GeoNode) {
+export function allowedFunctions(n: GeoNode): ("split" | "flat" | "erosion" | "blend" | "ground" | "coast" | "mountain" | "cliff" | "islets" | "slope" | "noise" | "batter")[] {
     return (Object.keys(functionTable) as GeoFunction["type"][]).filter(type => {
         const spec = functionTable[type];
         return (!spec.construction || n.construction.type === spec.construction) && canWrite(type, n.field);

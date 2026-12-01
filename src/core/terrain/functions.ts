@@ -38,14 +38,14 @@ type BindingSamples = Pick<LayerContext, "region" | "fields" | "readable" | "loc
 };
 export type BindingTask = BindingSamples & { kind: "binding" };
 
-function bindingIndex(region: RegionCells, local: boolean, k: number) {
+function bindingIndex(region: RegionCells, local: boolean, k: number): number {
     return local ? regionMaskIndex(region, k) : k;
 }
 
 export function sampleBinding({ expression, region, fields, readable, local, samples, length }: BindingSamples) {
     const rule = evaluate(expression, key => fieldValue(key.slice("field:".length)));
     let cell = 0;
-    function read(id: string) {
+    function read(id: string): number | undefined {
         const field = fields[id];
         return field.defined[cell] ? field.values[cell] : undefined;
     }
@@ -156,11 +156,11 @@ type CellOutput = { cells?: Int32Array; values: Float32Array; counts: Int32Array
 type LayerCells = LayerContext & { data: PreparedLayer; output: CellOutput; blockSize: number };
 export type LayerTask = LayerCells & { kind: "layer"; shape: number };
 
-function shoreIndex(grid: Grid, { left, top, width }: GridFrame, k: number) {
+function shoreIndex(grid: Grid, { left, top, width }: GridFrame, k: number): number {
     return (Math.floor(k / grid.width) - top) * width + k % grid.width - left;
 }
 
-function inputValue({ region, local, bindings }: LayerContext, v: Expression, k: number) {
+function inputValue({ region, local, bindings }: LayerContext, v: Expression, k: number): number {
     return typeof v === "number" ? v : bindings.get(v)![bindingIndex(region, local, k)];
 }
 
@@ -175,7 +175,7 @@ function prepareLayer(context: LayerContext, grid: Grid, shape: RegionShape, fra
             (): ShoreMaskTask => ({ kind: "shoreMask", ...config }), undefined, shoreMaskParallelThreshold));
         return { land, shore: shoreDistance(frame, grid.step, land, defined, pool), frame };
     }
-    function atSea(level: number, distance: number) {
+    function atSea(level: number, distance: number): ShoreData {
         return shoreWithin(frameFor(grid, region, distance), mask, { sea: { source, level } });
     }
     switch (f.type) {
@@ -226,7 +226,7 @@ export function evaluateLayerCells(context: LayerCells, grid: Grid, shape: Regio
     const { node: n, region, fields, readable, local, data, blockSize, output: { cells, values, counts, residuals } } = context;
     const f = n.function, spec = functionTable[f.type], seed = f.seed as number;
     const { values: source, defined: mask } = fields[n.field];
-    const input = (v: Expression, k: number) => inputValue(context, v, k);
+    const input = (v: Expression, k: number): number => inputValue(context, v, k);
     function featherWeight(width: number) {
         if (!width) return () => 1;
         const distanceToEdge = signedBoundaryDistance(shape, width, data.feather);
@@ -244,7 +244,7 @@ export function evaluateLayerCells(context: LayerCells, grid: Grid, shape: Regio
         if (!cross) return;
         const { first, normal: [nx, ny], at: [ax, ay] } = cross;
         const [w1, w2] = c.widths;
-        const edge = (w: number, sign: number) => {
+        const edge = (w: number, sign: number): number | undefined => {
             if (w) return sampleDefined(grid, source, mask, ax + sign * nx * w, ay + sign * ny * w);
             // Take the one-sided limit even when the authored edge passes through a cell centre.
             const epsilon = grid.step * 1e-6;
@@ -345,7 +345,7 @@ export function evaluateLayerCells(context: LayerCells, grid: Grid, shape: Regio
             case "blend": case "split": case "batter": return;
         }
     }
-    function calculateStrip(k: number, { cross, a, b }: NonNullable<ReturnType<typeof stripInput>>) {
+    function calculateStrip(k: number, { cross, a, b }: NonNullable<ReturnType<typeof stripInput>>): number {
         const { s, first, normal: [nx, ny], at: [ax, ay] } = cross;
         if (f.type === "split") return first ? a : b;
         if (f.type === "blend") return a + (b - a) * smooth(s);
@@ -434,7 +434,7 @@ export function evaluateLayer(n: ResolvedGeoNode, { shape, ...region }: Region, 
     });
 }
 
-export function applyLayer(output: LayerOutput, n: Pick<ResolvedGeoNode, "field" | "function">, state: FieldState) {
+export function applyLayer(output: LayerOutput, n: Pick<ResolvedGeoNode, "field" | "function">, state: FieldState): void {
     const { values, defined } = state.fields[n.field], initial = functionTable[n.function.type].initial;
     const length = output.cells.length, first = output.cells[0];
     if (length && output.cells[length - 1] - first + 1 === length) {

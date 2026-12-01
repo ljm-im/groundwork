@@ -15,7 +15,7 @@ import { fixtureOptions, readFixture } from "../../configs/read-fixture.ts";
 import { fixtureSection, syntheticDesign } from "../scenarios.ts";
 import { installPickers, type Probe } from "./filePickers.ts";
 
-async function withFileServer(run: (url: string) => Promise<void>) {
+async function withFileServer(run: (url: string) => Promise<void>): Promise<void> {
     const server = await createBrowserServer();
     try {
         await server.listen();
@@ -31,23 +31,28 @@ test("Editor file workflows in Chromium", fixtureOptions("round14-coast.json", "
 
 test("Chromium leaves directly and reopens the latest browser draft", () => withFileServer(checkDraftLifecycle));
 
-async function checkDraftLifecycle(baseUrl: string) {
+async function checkDraftLifecycle(baseUrl: string): Promise<void> {
     const browser = await startChromium(), { cdp, click, closeTab, dialogs, evaluate, key, openTab, wait, fileAction } = browser;
-    const file = (name: string) => wait(async name => document.querySelector("#filename")?.textContent === name &&
+    const file = (name: string): Promise<void> => wait(async name => document.querySelector("#filename")?.textContent === name &&
         await window.editorWorkSettled?.(), name);
-    const state = (name: string) => wait(name => document.querySelector("#dirty-dot")?.getAttribute("aria-label") === name, name);
-    const draft = () => evaluate(() => JSON.parse(localStorage.getItem("terrain-editor/unsaved-v1") ?? "null") as
+    const state = (name: string): Promise<void> => wait(name => document.querySelector("#dirty-dot")?.getAttribute("aria-label") === name, name);
+    const draft = (): Promise<{
+        filename: string;
+        text: string;
+        unbound?: boolean;
+        dirty?: boolean;
+    } | null> => evaluate(() => JSON.parse(localStorage.getItem("terrain-editor/unsaved-v1") ?? "null") as
         { filename: string; text: string; unbound?: boolean; dirty?: boolean } | null);
-    const unload = () => evaluate(() => window.dispatchEvent(new Event("beforeunload", { cancelable: true })));
-    const install = () => cdp("Page.addScriptToEvaluateOnNewDocument", { source: "(" + installPickers.toString() + ")()" });
+    const unload = (): Promise<boolean> => evaluate(() => window.dispatchEvent(new Event("beforeunload", { cancelable: true })));
+    const install = (): Promise<unknown> => cdp("Page.addScriptToEvaluateOnNewDocument", { source: "(" + installPickers.toString() + ")()" });
     let visit = 0;
-    async function navigate() {
+    async function navigate(): Promise<void> {
         const url = baseUrl + "?draft=" + ++visit;
         await cdp("Page.navigate", { url });
         await wait(url => location.href === url && !!document.querySelector(".map-wrap"), url);
     }
     const counts: { action: string; dialogs: number }[] = [];
-    async function leave(action: "refresh" | "navigate" | "close", name: string) {
+    async function leave(action: "refresh" | "navigate" | "close", name: string): Promise<void> {
         assert(await evaluate(() => navigator.userActivation.hasBeenActive), action + " starts from an activated page");
         const before = dialogs.length;
         if (action === "refresh") {
@@ -68,7 +73,7 @@ async function checkDraftLifecycle(baseUrl: string) {
         counts.push({ action, dialogs: observed });
         assert.equal(observed, 0, action + " beforeunload dialogs");
     }
-    async function editBase(value: number, commit = false) {
+    async function editBase(value: number, commit = false): Promise<void> {
         await click("[data-tab=inputs]");
         await click("[data-input=base] .numeric-face");
         await wait(() => document.activeElement?.matches("[data-input=base] .numeric-edit"));
@@ -77,7 +82,7 @@ async function checkDraftLifecycle(baseUrl: string) {
         if (commit) await key("Enter");
         else assert(await evaluate(() => document.activeElement?.matches("[data-input=base] .numeric-edit")));
     }
-    const cleanProject = async (text: string) => {
+    const cleanProject = async (text: string): Promise<void> => {
         await file("未命名");
         await state("已保存");
         const record = await draft();
@@ -163,9 +168,9 @@ async function checkDraftLifecycle(baseUrl: string) {
     }
 }
 
-async function checkFileWorkflows(baseUrl: string, fixture: string) {
+async function checkFileWorkflows(baseUrl: string, fixture: string): Promise<void> {
     const artifactDir = process.env.GROUNDWORK_BROWSER_OUTPUT ?? ".local/browser/files";
-    const sha = (text: string) => createHash("sha256").update(text).digest("hex");
+    const sha = (text: string): string => createHash("sha256").update(text).digest("hex");
     await mkdir(artifactDir, { recursive: true });
     const browser = await startChromium();
     const { cdp, evaluate, click, mouse, key, wait, fileAction } = browser;
@@ -181,38 +186,38 @@ async function checkFileWorkflows(baseUrl: string, fixture: string) {
     }
     const report = { browser: browser.version, viewport: [1440, 960], checks: {} as Record<string, unknown> };
     let visit = 0, step = "";
-    function check(name: string) {
+    function check(name: string): void {
         step = name;
         console.log(name);
     }
-    async function navigate(recovered?: string) {
+    async function navigate(recovered?: string): Promise<void> {
         const url = baseUrl + "?test=" + ++visit;
         await cdp("Page.navigate", { url });
         await wait(({ url, recovered }) => location.href === url && (recovered ?
             document.querySelector("#filename")?.textContent === recovered : !!document.querySelector(".empty-state")), { url, recovered });
         assert.equal(await evaluate(() => document.querySelectorAll("[title]").length), 0);
     }
-    const set = (values: Partial<Probe>) => evaluate(values => Object.assign(window.probe, values) && true, values);
-    const disk = (name: string) => evaluate(name => window.disk(name), name);
-    const fileDigest = (name: string) => evaluate(async name => {
+    const set = (values: Partial<Probe>): Promise<boolean> => evaluate(values => Object.assign(window.probe, values) && true, values);
+    const disk = (name: string): Promise<string> => evaluate(name => window.disk(name), name);
+    const fileDigest = (name: string): Promise<{ bytes: number; sha256: string; }> => evaluate(async name => {
         const root = await navigator.storage.getDirectory(), handle = await root.getFileHandle(name);
         const data = await (await handle.getFile()).arrayBuffer();
         const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", data));
         return { bytes: data.byteLength, sha256: Array.from(digest, n => n.toString(16).padStart(2, "0")).join("") };
     }, name);
-    const prop = <K extends keyof Probe>(name: K) => evaluate(name => window.probe[name], name);
-    const state = () => evaluate(() => document.querySelector("#dirty-dot")?.getAttribute("aria-label"));
-    const draft = () => evaluate(() => JSON.parse(localStorage.getItem("terrain-editor/unsaved-v1") ?? "null") as { filename: string; text: string } | null);
-    const unload = () => evaluate(() => !window.dispatchEvent(new Event("beforeunload", { cancelable: true })));
-    const filename = (name: string) => wait(async name => document.querySelector("#filename")?.textContent === name &&
+    const prop = <K extends keyof Probe>(name: K): Promise<Awaited<Probe[K]>> => evaluate(name => window.probe[name], name);
+    const state = (): Promise<string | null | undefined> => evaluate(() => document.querySelector("#dirty-dot")?.getAttribute("aria-label"));
+    const draft = (): Promise<{ filename: string; text: string; } | null> => evaluate(() => JSON.parse(localStorage.getItem("terrain-editor/unsaved-v1") ?? "null") as { filename: string; text: string } | null);
+    const unload = (): Promise<boolean> => evaluate(() => !window.dispatchEvent(new Event("beforeunload", { cancelable: true })));
+    const filename = (name: string): Promise<void> => wait(async name => document.querySelector("#filename")?.textContent === name &&
         await window.editorWorkSettled?.(), name);
-    const status = (value: string) => wait(value => document.querySelector("#dirty-dot")?.getAttribute("aria-label") === value, value);
-    const saved = (count: number) => wait(async count => window.probe.writes >= count && await window.editorWorkSettled?.() &&
+    const status = (value: string): Promise<void> => wait(value => document.querySelector("#dirty-dot")?.getAttribute("aria-label") === value, value);
+    const saved = (count: number): Promise<void> => wait(async count => window.probe.writes >= count && await window.editorWorkSettled?.() &&
         document.querySelector("#dirty-dot")?.getAttribute("aria-label") === "已保存", count);
-    async function storage() {
+    async function storage(): Promise<{ keys: string[]; databases: (string | undefined)[]; }> {
         return evaluate(async () => ({ keys: Object.keys(localStorage), databases: (await indexedDB.databases()).map(db => db.name) }));
     }
-    async function prompt(text: string, blur = true) {
+    async function prompt(text: string, blur = true): Promise<void> {
         await click("[data-tab=terrain]");
         if (!await evaluate(() => !!document.querySelector("#properties textarea[aria-label=描述]"))) {
             const [x, y] = await evaluate(() => {
@@ -227,7 +232,7 @@ async function checkFileWorkflows(baseUrl: string, fixture: string) {
         await cdp("Input.insertText", { text });
         if (blur) await key("Tab");
     }
-    async function seed(name: string, raw = fixture) {
+    async function seed(name: string, raw = fixture): Promise<void> {
         await evaluate(async ([name, text]) => {
             const root = await navigator.storage.getDirectory(), handle = await root.getFileHandle(name, { create: true });
             const writer = await handle.createWritable();

@@ -1,8 +1,8 @@
 import { geometryAt, translateCurve } from "../core/design/curveReferences.ts";
 import { geometrySelectionPath, holderLayer, holderTarget, includesSelection, partControl, selectionLayers, selectionPlacement,
     type HolderLayer, type SelectionPath } from "../core/edit/selection.ts";
-import { type MapView, type ProjectMap } from "./map.ts";
-import { displayCurveTolerance, geoControls, geometryPath, parameterPoints, pathEntries } from "../core/edit/geoControls.ts";
+import { type MapView, type ProjectMap, type CurvePlacement } from "./map.ts";
+import { displayCurveTolerance, geoControls, geometryPath, parameterPoints, pathEntries, type GeometryTarget } from "../core/edit/geoControls.ts";
 import { flattenPath, flattenSegment } from "../core/design/path.ts";
 import { type Curve, type Point, type PlacedGeoNode } from "../core/design/v5.ts";
 import { type Segment } from "../core/design/regions.ts";
@@ -12,7 +12,7 @@ import { type SnapGuide } from "../core/edit/snapping.ts";
 export type HighlightState = "hovered" | "selected";
 type HandleState = "normal" | HighlightState;
 
-function strokeDerived(ctx: CanvasRenderingContext2D, colors: MapColors, dashed: boolean) {
+function strokeDerived(ctx: CanvasRenderingContext2D, colors: MapColors, dashed: boolean): void {
     ctx.save();
     ctx.lineCap = "round";
     ctx.globalAlpha = 1;
@@ -27,13 +27,13 @@ function strokeDerived(ctx: CanvasRenderingContext2D, colors: MapColors, dashed:
     ctx.restore();
 }
 
-export function drawDerivedLine(ctx: CanvasRenderingContext2D, colors: MapColors, path: () => void) {
+export function drawDerivedLine(ctx: CanvasRenderingContext2D, colors: MapColors, path: () => void): void {
     ctx.beginPath();
     path();
     strokeDerived(ctx, colors, true);
 }
 
-export function drawDerivedPoint(ctx: CanvasRenderingContext2D, colors: MapColors, x: number, y: number) {
+export function drawDerivedPoint(ctx: CanvasRenderingContext2D, colors: MapColors, x: number, y: number): void {
     const half = 4 * Math.SQRT1_2;
     ctx.beginPath();
     ctx.moveTo(x - half, y - half);
@@ -43,7 +43,7 @@ export function drawDerivedPoint(ctx: CanvasRenderingContext2D, colors: MapColor
     strokeDerived(ctx, colors, false);
 }
 
-export function drawSnapGuides(map: ProjectMap, guides: readonly SnapGuide[], accent: string) {
+export function drawSnapGuides(map: ProjectMap, guides: readonly SnapGuide[], accent: string): void {
     const { ctx } = map;
     ctx.save();
     ctx.strokeStyle = accent;
@@ -72,7 +72,7 @@ export function drawSnapGuides(map: ProjectMap, guides: readonly SnapGuide[], ac
     ctx.restore();
 }
 
-export function drawHandle(ctx: CanvasRenderingContext2D, colors: MapColors, x: number, y: number, state: HandleState = "normal", control = false) {
+export function drawHandle(ctx: CanvasRenderingContext2D, colors: MapColors, x: number, y: number, state: HandleState = "normal", control = false): void {
     ctx.beginPath();
     ctx.arc(x, y, control ? overlay.controlRadius : overlay.handleRadius, 0, Math.PI * 2);
     ctx.fillStyle = state === "selected" ? colors.accent : colors.bgPanel;
@@ -90,7 +90,7 @@ export function drawHandle(ctx: CanvasRenderingContext2D, colors: MapColors, x: 
 }
 
 export function strokeHighlight(ctx: CanvasRenderingContext2D, colors: MapColors, state: HighlightState, width: number,
-    paint: () => void, dashed = false) {
+    paint: () => void, dashed = false): void {
     ctx.save();
     if (state === "hovered") ctx.globalAlpha *= overlay.segmentHoverOpacity;
     ctx.strokeStyle = colors.accent;
@@ -100,17 +100,17 @@ export function strokeHighlight(ctx: CanvasRenderingContext2D, colors: MapColors
     ctx.restore();
 }
 
-export function showsParameterGeometry(view: Pick<MapView, "layers" | "selectionPath">, node: PlacedGeoNode) {
+export function showsParameterGeometry(view: Pick<MapView, "layers" | "selectionPath">, node: PlacedGeoNode): boolean {
     const selection = view.selectionPath?.[0];
     return selection?.kind === "geoNode" && selection.id === node.id || view.layers.geoNodes && !node.disabled;
 }
 
-export function hasOutlinePreview(paths?: ReadonlySet<number>) {
+export function hasOutlinePreview(paths?: ReadonlySet<number>): boolean {
     if (!paths) return false;
     return [...paths].some(i => i >= 0);
 }
 
-function traceEdges(map: ProjectMap, segments: Segment[]) {
+function traceEdges(map: ProjectMap, segments: Segment[]): void {
     const ctx = map.ctx;
     ctx.beginPath();
     let last: Point | undefined;
@@ -121,7 +121,7 @@ function traceEdges(map: ProjectMap, segments: Segment[]) {
     }
 }
 
-function strokeEdges(map: ProjectMap, segments: Segment[], color: string, width: number, dashed = false) {
+function strokeEdges(map: ProjectMap, segments: Segment[], color: string, width: number, dashed = false): void {
     const ctx = map.ctx;
     ctx.strokeStyle = color;
     ctx.lineWidth = width;
@@ -131,7 +131,7 @@ function strokeEdges(map: ProjectMap, segments: Segment[], color: string, width:
     ctx.setLineDash([]);
 }
 
-function fillCurveFace(map: ProjectMap, edges: Segment[], colors: MapColors) {
+function fillCurveFace(map: ProjectMap, edges: Segment[], colors: MapColors): void {
     if (!edges.length) return;
     const { ctx } = map;
     ctx.save();
@@ -156,7 +156,7 @@ type CurveLayer = ({
     index: number;
 });
 
-function drawCurveHighlight(map: ProjectMap, curve: Curve, colors: MapColors, state: HighlightState, tolerance: number, layer: CurveLayer) {
+function drawCurveHighlight(map: ProjectMap, curve: Curve, colors: MapColors, state: HighlightState, tolerance: number, layer: CurveLayer): void {
     const edges = layer.kind === "segment" ? flattenSegment(curve, layer.index, tolerance) : flattenPath(curve, tolerance);
     const geometry = layer.kind === "geometry" || layer.kind === "parentCurve";
     if (geometry && curve.closed && state === "selected") fillCurveFace(map, edges, colors);
@@ -167,21 +167,21 @@ function drawCurveHighlight(map: ProjectMap, curve: Curve, colors: MapColors, st
     }, "dashed" in layer && layer.dashed);
 }
 
-function drawingDraft(view: MapView) {
+function drawingDraft(view: MapView): Readonly<import("../core/edit/types.ts").GeoDraft> | undefined {
     return view.draft?.curve?.pick || view.draft?.point ? undefined : view.draft;
 }
 
-function hoveredCurvePlacements(view: MapView) {
+function hoveredCurvePlacements(view: MapView): readonly CurvePlacement[] {
     return view.draft?.curve?.pick ? view.curveChoices?.find(choice => choice.key === view.hoveredCurveChoice)?.placements ?? [] :
         view.referenceCurves ?? [];
 }
 
-function focusedTarget(path: SelectionPath | null | undefined, node: PlacedGeoNode) {
+function focusedTarget(path: SelectionPath | null | undefined, node: PlacedGeoNode): GeometryTarget | undefined {
     const { root, holder } = selectionLayers(path);
     return root?.kind === "geoNode" && root.id === node.id && holder ? holderTarget(node, holder) : undefined;
 }
 
-export function drawParameterGeometry(map: ProjectMap, view: MapView, colors: MapColors) {
+export function drawParameterGeometry(map: ProjectMap, view: MapView, colors: MapColors): void {
     const ctx = map.ctx, scale = map.scale, d = view.project.design;
     const tolerance = displayCurveTolerance(d.grid.step / 8, scale);
     const drawing = drawingDraft(view);
@@ -209,7 +209,7 @@ export function drawParameterGeometry(map: ProjectMap, view: MapView, colors: Ma
     ctx.restore();
 }
 
-function placedNode(view: MapView, id: string, preview: boolean) {
+function placedNode(view: MapView, id: string, preview: boolean): PlacedGeoNode | undefined {
     return (preview ? view.dragNodes?.get(id)?.node : undefined) ?? view.project.design.geoNodes.find(n => n.id === id);
 }
 
@@ -256,7 +256,7 @@ export function visibleControlCurves(view: MapView, preview = false): {
     return shape && "curve" in shape ? [{ ...shape, holder }] : [];
 }
 
-function drawSelection(map: ProjectMap, view: MapView, path: SelectionPath, colors: MapColors, state: HighlightState, tolerance: number) {
+function drawSelection(map: ProjectMap, view: MapView, path: SelectionPath, colors: MapColors, state: HighlightState, tolerance: number): void {
     const { leaf, part, root } = selectionLayers(path), selected = state === "selected";
     const shape = shapeAt(view, path, selected);
     if (!leaf || !shape) return;
@@ -288,7 +288,7 @@ function drawSelection(map: ProjectMap, view: MapView, path: SelectionPath, colo
     }
 }
 
-function drawSelectedControls(map: ProjectMap, view: MapView, path: SelectionPath, colors: MapColors) {
+function drawSelectedControls(map: ProjectMap, view: MapView, path: SelectionPath, colors: MapColors): void {
     const { part } = selectionLayers(path), hover = selectionLayers(view.hoverPath);
     const dragging = view.dragControl;
     for (const { curve, holder, index } of visibleControlCurves(view, true)) {
@@ -309,9 +309,9 @@ function drawSelectedControls(map: ProjectMap, view: MapView, path: SelectionPat
     }
 }
 
-export function drawGeoOverlay(map: ProjectMap, view: MapView, colors: MapColors) {
+export function drawGeoOverlay(map: ProjectMap, view: MapView, colors: MapColors): void {
     const ctx = map.ctx, scale = map.scale, d = view.project.design, draft = drawingDraft(view);
-    const dot = (point: Point, state?: HandleState, control = false) => drawHandle(ctx, colors, ...map.screen(point), state, control);
+    const dot = (point: Point, state?: HandleState, control = false): void => drawHandle(ctx, colors, ...map.screen(point), state, control);
     ctx.save();
     const active = view.selectionPath, hover = view.hoverPath;
     if (draft?.owner) {

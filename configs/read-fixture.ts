@@ -5,7 +5,7 @@ import { readdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 // Keep private designs and their recorded expectations together in this ignored directory.
 const fixtures = new URL("../.local/fixtures/", import.meta.url);
 
-export function fixtureOptions(...names: string[]) {
+export function fixtureOptions(...names: string[]): { skip: string | boolean; } {
     // An installed fixture set is mandatory in full. File errors then fail the consuming test.
     return { skip: existsSync(fixtures) ? false : "Missing " + names.map(name => ".local/fixtures/" + name).join(", ") };
 }
@@ -15,7 +15,7 @@ export function readFixture(name: string): Promise<string> {
     return readFile(new URL(name, fixtures), "utf8");
 }
 
-export async function writeGolden(snapshot: unknown) {
+export async function writeGolden(snapshot: unknown): Promise<void> {
     const temporary = new URL(`.golden-${randomUUID()}.tmp`, fixtures);
     try {
         await writeFile(temporary, JSON.stringify(snapshot, null, 4), { flag: "wx" });
@@ -26,7 +26,7 @@ export async function writeGolden(snapshot: unknown) {
     }
 }
 
-export async function designFixtures() {
+export async function designFixtures(): Promise<{ name: string; text: string; }[]> {
     const names = (await readdir(fixtures)).filter(name => name.endsWith(".json") && name !== "golden.json" && name !== "regressions.json");
     return Promise.all(names.map(async name => ({ name, text: await readFixture(name) })));
 }

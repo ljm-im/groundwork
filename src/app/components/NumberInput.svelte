@@ -374,9 +374,9 @@
     type Group = { title: string; items: Option[] };
     let groups = $derived.by((): Group[] => {
         if (!opened) return [];
-        const filter = (v: Option) => matchesSearch(query, v.name);
+        const filter = (v: Option): boolean => matchesSearch(query, v.name);
         const excluded = self ? editor.numberEdits.affected([self]) : undefined;
-        const allowed = (key: string) => !excluded?.has(key);
+        const allowed = (key: string): boolean => !excluded?.has(key);
         const leaves = [...slots.values()].filter(s => allowed(s.key) && (kind === "field" || !s.field || typeof editor.numberEdits.get(s.key) === "number"));
         if (parent) return [{ title: i18n.render(leaves.find(s => s.owner + ":" + s.id === parent)?.name ?? i18n.t("common.properties")),
             items: leaves.filter(s => s.owner + ":" + s.id === parent).map((s): Option => {
@@ -405,10 +405,10 @@
         return result.filter(group => group.items.length);
     });
     let options = $derived(groups.flatMap(g => g.items));
-    function fieldReading(field: string) {
+    function fieldReading(field: string): number | undefined {
         return owner ? editor.fieldReading(owner, field) : undefined;
     }
-    function currentResult(v: Expression) {
+    function currentResult(v: Expression): { value: number | undefined; sampled: boolean; } | undefined {
         if (typeof v === "number") return { value: v, sampled: false };
         try {
             const expression = evaluate(v, editor.numberEdits.get);
@@ -419,14 +419,14 @@
             return undefined;
         }
     }
-    function candidate(v: Expression) {
+    function candidate(v: Expression): import("../../core/design/numberEdit.ts").NumberChange | undefined {
         if (address) return editor.numberEdits.validate(address, v);
         setting?.validate(Number(v));
     }
-    function parseDraft() {
+    function parseDraft(): string | number {
         return numericText(draft, kind === "literal", faceUnit ? unit : "");
     }
-    function validate() {
+    function validate(): void {
         try {
             candidate(parseDraft());
             error = "";
@@ -435,24 +435,24 @@
             error = designErrorText(e, base, "message");
         }
     }
-    function closeMenu() {
+    function closeMenu(): void {
         opened = false;
         menuSelection = undefined;
         parent = query = "";
         queryStart = queryEnd = 0;
     }
-    function inReferenceMenu(target: EventTarget | null) {
+    function inReferenceMenu(target: EventTarget | null): boolean {
         return target instanceof Element && target.closest(".reference-menu")?.parentElement === row;
     }
-    function leaveReferenceMenu(e: FocusEvent) {
+    function leaveReferenceMenu(e: FocusEvent): void {
         if (menuSelection && inReferenceMenu(e.target) && e.relatedTarget instanceof Node && !row.contains(e.relatedTarget)) finish(true);
     }
-    function dismissMenu(_focus?: boolean, event?: KeyboardEvent) {
+    function dismissMenu(_focus?: boolean, event?: KeyboardEvent): void {
         if (event?.key === "Escape") finish(false);
         else if (menuSelection) finish(true);
         else closeMenu();
     }
-    async function paint(at: number, end = at) {
+    async function paint(at: number, end = at): Promise<void> {
         const paintId = ++version;
         await tick();
         if (!editing || paintId !== version || !input) return;
@@ -462,7 +462,7 @@
         input.focus({ preventScroll: true });
         editorSelection(input, at, end);
     }
-    async function startEdit(at?: number) {
+    async function startEdit(at?: number): Promise<void> {
         if (editing) return;
         expanded = face?.hasAttribute("data-overflow") ?? false;
         editing = true;
@@ -471,7 +471,7 @@
         error = "";
         await paint(at ?? draft.length);
     }
-    function syncEdit(next: Expression) {
+    function syncEdit(next: Expression): void {
         if (!editing || composing || setting?.retainDraft || next === editedValue) return;
         editedValue = next;
         const [start, end] = input ? selectionOffsets(input) : [0, 0];
@@ -484,7 +484,7 @@
         const next = value;
         untrack(() => syncEdit(next));
     });
-    function placeCaret(e: MouseEvent) {
+    function placeCaret(e: MouseEvent): void {
         const press = editorPress;
         editorPress = undefined;
         if (!press || !editing || e.detail !== 1 || e.shiftKey || Math.hypot(press[0] - e.clientX, press[1] - e.clientY) > 3) return;
@@ -493,7 +493,7 @@
         closeMenu();
         editorSelection(input, at);
     }
-    async function toggleMenu(e: MouseEvent) {
+    async function toggleMenu(e: MouseEvent): Promise<void> {
         if (opened) {
             const selection = menuSelection;
             closeMenu();
@@ -506,7 +506,7 @@
         if (pointerOpened) menuSelection = selectionOffsets(input);
         opened = true;
     }
-    function finish(save: boolean) {
+    function finish(save: boolean): void {
         if (!editing) return;
         let committed: Expression | undefined;
         if (save && draft !== String(editedValue)) {
@@ -524,7 +524,7 @@
         if (address && committed !== undefined) editor.commitNumber(address, committed);
         if (setting && typeof committed === "number" && committed !== value) setting.change(committed);
     }
-    function insertText(text: string, replaceLiteral = false) {
+    function insertText(text: string, replaceLiteral = false): void {
         const [start, end] = menuSelection ?? selectionOffsets(input);
         const filtering = opened && queryEnd > queryStart;
         const fromQuery = filtering ? queryStart : start, toQuery = filtering ? queryEnd : end;
@@ -536,7 +536,7 @@
         validate();
         void paint(from + text.length);
     }
-    function choose(item: Option) {
+    function choose(item: Option): void {
         if (item.branch) {
             parent = item.key;
             query = "";
@@ -544,7 +544,7 @@
         }
         insertText("{" + item.key + "}", true);
     }
-    function onInput() {
+    function onInput(): void {
         draft = editorText(input);
         const at = selectionOffsets(input)[0], prefix = draft.slice(0, at);
         const word = prefix.match(/([a-zA-Z\u3400-\u9fff][\w\u3400-\u9fff-]*)$/)?.[1];
@@ -559,12 +559,12 @@
         validate();
         if (prefix.endsWith("}")) void paint(at);
     }
-    function beforeInput(e: InputEvent) {
+    function beforeInput(e: InputEvent): void {
         if (e.inputType !== "insertParagraph" && e.inputType !== "insertLineBreak") return;
         e.preventDefault();
         if (!composing && !e.isComposing && !error) finish(true);
     }
-    function key(e: KeyboardEvent) {
+    function key(e: KeyboardEvent): void {
         if (e.defaultPrevented || composing || composingKey(e)) return;
         if (e.key === "Enter" || e.key === "Escape") {
             e.preventDefault();
@@ -604,10 +604,10 @@
             void paint(start);
         }
     }
-    function adjusted(v: Expression, steps: number) {
+    function adjusted(v: Expression, steps: number): Expression {
         return inputStep ? adjustInputStep(Number(v), steps) : adjustNumber(v, steps, step, range);
     }
-    function rejectedStep(next: Expression, cause: unknown) {
+    function rejectedStep(next: Expression, cause: unknown): string {
         const reading = displayValue(next, step, "", key => {
             const { name, property } = referenceLabel(editor.numberEdits.key(key), base, slots);
             return property ? name + "." + property : name;
@@ -615,7 +615,7 @@
         const reason = designErrorText(cause, base, "message");
         return i18n.t(reason === i18n.t("errors.invalid") ? "variables.stepInvalid" : "variables.stepRejected", { value: reading, reason });
     }
-    function advance(n: number) {
+    function advance(n: number): void {
         const next = adjusted(live, n);
         if (next === live) return;
         try {
@@ -628,7 +628,7 @@
             error = rejectedStep(next, e);
         }
     }
-    function keyboardStep(e: MouseEvent, direction: number) {
+    function keyboardStep(e: MouseEvent, direction: number): void {
         if (e.detail) return;
         let next: Expression | undefined;
         try {
@@ -641,7 +641,7 @@
             error = next === undefined ? designErrorText(e, base, "message") : rejectedStep(next, e);
         }
     }
-    function beginGesture(e: PointerEvent, direction: number) {
+    function beginGesture(e: PointerEvent, direction: number): void {
         if (e.button !== 0 || cleanup) return;
         e.preventDefault();
         if (editing && expanded) {
@@ -658,12 +658,12 @@
         button.setPointerCapture(id);
         const stop = direction ? repeatButton(() => advance(direction)) : undefined;
         let x = e.clientX, y = e.clientY, requested = false, locked = document.pointerLockElement === button;
-        function lockChanged() {
+        function lockChanged(): void {
             const next = document.pointerLockElement === button;
             if (next !== locked) drag.lockChanged();
             locked = next;
         }
-        function move(ev: PointerEvent) {
+        function move(ev: PointerEvent): void {
             if (ev.pointerId !== id || direction) return;
             const steps = drag.move(locked ? ev.movementX : ev.clientX - x, locked ? ev.movementY : ev.clientY - y, ev.shiftKey, ev.ctrlKey);
             x = ev.clientX;
@@ -679,7 +679,7 @@
             }
             if (steps) advance(steps);
         }
-        function end(cancel: boolean) {
+        function end(cancel: boolean): void {
             if (!cleanup) return;
             cleanup();
             cleanup = undefined;
@@ -695,10 +695,10 @@
             }
             else if (!cancel && !direction && !drag.moved) void startEdit(at ?? undefined);
         }
-        const up = (ev: PointerEvent) => {
+        const up = (ev: PointerEvent): void => {
             if (ev.pointerId === id) end(false);
         };
-        const cancel = () => end(true);
+        const cancel = (): void => end(true);
         document.addEventListener("pointerlockchange", lockChanged);
         window.addEventListener("pointermove", move);
         window.addEventListener("pointerup", up);

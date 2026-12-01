@@ -18,7 +18,7 @@ function areaCenter(boundary: Segment[]): Point | undefined {
         const [low, high] = a[1] < b[1] ? [a, b] : [b, a];
         return [{ low, high, slope: (high[0] - low[0]) / (high[1] - low[1]) }];
     }).sort((a, b) => a.low[1] - b.low[1]);
-    const at = (edge: typeof edges[number], y: number) => edge.low[0] + (y - edge.low[1]) * edge.slope;
+    const at = (edge: typeof edges[number], y: number): number => edge.low[0] + (y - edge.low[1]) * edge.slope;
     const events = new Set(edges.flatMap(e => [e.low[1], e.high[1]]));
     edges.forEach((a, i) => {
         for (let j = i + 1; j < edges.length && edges[j].low[1] < a.high[1]; j++) {
@@ -51,7 +51,7 @@ function areaCenter(boundary: Segment[]): Point | undefined {
 }
 
 const positions = new WeakMap<Region, Point | undefined>();
-function interiorLabelPoint(region: Region, grid: Grid, target: Point) {
+function interiorLabelPoint(region: Region, grid: Grid, target: Point): Point | undefined {
     if (region.shape.contains(target)) return target;
     let closest: Point | undefined, gap = Infinity;
     for (const cell of region.cells) {
@@ -73,18 +73,18 @@ export function geoLabelPoint(region: Region, grid: Grid): Point | undefined {
     return point;
 }
 
-function limitLabelOffset(boundary: Point, target: Point, scale: number) {
+function limitLabelOffset(boundary: Point, target: Point, scale: number): Point {
     const gap = distance(boundary, target), allowance = 8 / scale;
     return gap > allowance ? mixPoint(boundary, target, allowance / gap) : target;
 }
 
-export function constrainGeoLabel(region: Region, target: Point, scale: number) {
+export function constrainGeoLabel(region: Region, target: Point, scale: number): Point | undefined {
     if (region.shape.contains(target)) return target;
     const closest = nearestSegment(region.shape.boundary().flat(), target);
     if (closest) return limitLabelOffset(closest.point, target, scale);
 }
 
-export function constrainSectionLabel([a, b]: [Point, Point], target: Point, scale = Infinity) {
+export function constrainSectionLabel([a, b]: [Point, Point], target: Point, scale = Infinity): Point {
     const closest = mixPoint(a, b, projection(...target, a, b));
     return limitLabelOffset(closest, target, scale);
 }

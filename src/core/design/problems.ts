@@ -6,11 +6,11 @@ const collections = { geo: "geoNodes", input: "inputs", field: "fields", geometr
 export type Location = { kind: keyof typeof collections; id: string; index?: number; path: Address } | { kind: "project"; path: Address };
 export type DesignProblem = { message: Message; location?: Location };
 
-export function quotedLocation(name: MessagePart, property?: MessagePart) {
+export function quotedLocation(name: MessagePart, property?: MessagePart): Message {
     return property ? message("common.quotedProperty", { name, property }) : message("common.quotedName", { name });
 }
 
-export function problemPath(location?: Location) {
+export function problemPath(location?: Location): string {
     if (!location) return "";
     const root = location.kind === "project" ? [] : [collections[location.kind], location.index ?? location.id];
     return jsonPath([...root, ...location.path]);

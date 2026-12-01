@@ -10,7 +10,7 @@ import { shoreDistance, shoreFrame } from "../src/core/terrain/shore.ts";
 import { initialFields, layout } from "../src/core/terrain/terrain.ts";
 import { addLayer, rect, syntheticDesign } from "./scenarios.ts";
 
-function canvasIndex(grid: Grid, frame: GridFrame, at: number) {
+function canvasIndex(grid: Grid, frame: GridFrame, at: number): number {
     return (frame.top + Math.floor(at / frame.width)) * grid.width + frame.left + at % frame.width;
 }
 
@@ -37,7 +37,7 @@ test("Shore distance crops preserve nearby values through holes and along canvas
         const full = shoreDistance(canvasFrame(grid), step, land, defined);
         for (const box of boxes) {
             const frame = shoreFrame(grid, box, distance);
-            const copy = (field: Uint8Array) => Uint8Array.from({ length: frame.width * frame.height },
+            const copy = (field: Uint8Array): Uint8Array<ArrayBuffer> => Uint8Array.from({ length: frame.width * frame.height },
                 (_, at) => field[canvasIndex(grid, frame, at)]);
             const local = shoreDistance(frame, step, copy(land), copy(defined));
             for (let j = box.top; j < box.top + box.height; j++) for (let i = box.left; i < box.left + box.width; i++) {
@@ -108,7 +108,7 @@ test("Cropped coast, cliff and islets match the full-canvas stack bit for bit", 
     const resolved = resolveDesign(parseDesign(design)), { grid, regions } = layout(resolved);
     const factors = new Set<number>(), framed = new Set<string>();
     let lowLand = false;
-    function run(frameFor: typeof shoreFrame, cropped: boolean) {
+    function run(frameFor: typeof shoreFrame, cropped: boolean): { [k: string]: string[]; } {
         const state = initialFields(resolved, grid);
         for (const node of resolved.geoNodes) {
             const region = regions.get(node.id)!;
@@ -126,7 +126,7 @@ test("Cropped coast, cliff and islets match the full-canvas stack bit for bit", 
             });
             applyLayer(output, node, state);
         }
-        const digest = (field: Float32Array | Uint8Array) => createHash("sha256").update(field).digest("hex");
+        const digest = (field: Float32Array | Uint8Array): string => createHash("sha256").update(field).digest("hex");
         return Object.fromEntries(Object.entries(state.fields).map(([id, field]) => [id, [digest(field.values), digest(field.defined)]]));
     }
     assert.deepEqual(run(shoreFrame, true), run(canvasFrame, false));

@@ -17,14 +17,14 @@ export function readAppearance(): Appearance {
     return "system";
 }
 
-export function saveAppearance(appearance: Appearance) {
+export function saveAppearance(appearance: Appearance): void {
     try {
         localStorage.setItem(key, appearance);
     }
     catch { /* The current session retains its appearance. */ }
 }
 
-export function applyTheme(theme: Theme) {
+export function applyTheme(theme: Theme): void {
     const root = document.documentElement;
     root.dataset.theme = theme;
     const meta = document.querySelector<HTMLMetaElement>("meta[name=theme-color]");

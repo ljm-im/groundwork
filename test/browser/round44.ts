@@ -1,12 +1,12 @@
 import assert from "node:assert/strict";
 import { placedPoint } from "../../src/core/design/curveReferences.ts";
-import { type Design, type Point } from "../../src/core/design/v5.ts";
+import { type Design, type Point, type PointHolder } from "../../src/core/design/v5.ts";
 import { distance } from "../../src/core/math/geometry.ts";
 import { mapColors } from "../../src/render/palette.ts";
 import { addLayer, fixtureMark, fixtureSection, literalCurve, rect, syntheticDesign } from "../scenarios.ts";
 import { withCurveMap } from "./curveMapFixture.ts";
 
-export function checkPointReferences(url: string) {
+export function checkPointReferences(url: string): Promise<void> {
     const d = syntheticDesign(), source = d.geoNodes[1];
     assert(source.construction.type === "outline" && "curve" in source.construction.outlines[0]);
     const { curve: curveId } = source.construction.outlines[0], curve = literalCurve(d, curveId);
@@ -40,22 +40,22 @@ export function checkPointReferences(url: string) {
         const status = ".drawing-status", position = "#properties .geometry-box[aria-label=位置]";
         const pen = "#properties [aria-label=选取或移动位置]", ref = "#properties .geometry-reference[data-tip=引用点]";
         const menu = ".reference-menu[aria-label=\"引用点\"]";
-        const root = (id: string) => "#properties [aria-label=" + id + "]";
-        const peak = (design: Design) => {
+        const root = (id: string): string => "#properties [aria-label=" + id + "]";
+        const peak = (design: Design): PointHolder => {
             const f = design.geoNodes.find(n => n.id === "M")!.function;
             assert(f.type === "mountain");
             return f.peaks[0].at;
         };
-        const move = async (p: Point) => {
+        const move = async (p: Point): Promise<void> => {
             await pointer("mouseMoved", pixels(await frame(), p), 0, "none");
             await paint();
         };
-        const dotColors = async (p: Point) => {
+        const dotColors = async (p: Point): Promise<string[]> => {
             const at = pixels(await frame(), p, true);
             return (await evaluate(() => window.curveMapProbe.dots)).filter(dot => distance(dot.point, at) < .05).map(dot => dot.color);
         };
-        const menuNames = () => evaluate(sel => [...document.querySelectorAll(sel + " [role=option]")].map(option => option.textContent!.trim()), menu);
-        async function peakRow() {
+        const menuNames = (): Promise<string[]> => evaluate(sel => [...document.querySelectorAll(sel + " [role=option]")].map(option => option.textContent!.trim()), menu);
+        async function peakRow(): Promise<void> {
             await click("[data-geo-node=M]");
             await click("[data-property-tab=function]");
             if (!(await evaluate(sel => !!document.querySelector(sel), pen))) await evaluate(() => {
@@ -233,7 +233,7 @@ export function checkPointReferences(url: string) {
     }, d);
 }
 
-export function checkMarkFollowPlacements(url: string) {
+export function checkMarkFollowPlacements(url: string): Promise<void> {
     const d = syntheticDesign();
     const mark = fixtureMark(d, { id: "L", label: "共用标记", kind: "text", point: [12, 17], follow: "map", screen: [95, 125] });
     assert("point" in mark.point);
@@ -245,20 +245,20 @@ export function checkMarkFollowPlacements(url: string) {
 
     return withCurveMap(url, "round44-mark-follow", async page => {
         const { click, cdp, frame, evaluate, paint, saved, authored, undo } = page;
-        const locate = () => evaluate(() => {
+        const locate = (): Promise<{ screen: Point; world: Point; }> => evaluate(() => {
             const editor = window.curveMapProbe.editor!;
             const mark = editor.project.resolved.marks.find(item => item.id === "L")!;
             const screen = editor.map.visibleMarkPoint(mark);
             return { screen, world: editor.map.world(...screen) };
         });
-        const choose = async (mode: "screen" | "map") => {
+        const choose = async (mode: "screen" | "map"): Promise<void> => {
             await click("#properties .choice-face[aria-label=跟随]");
             await click(".choices[aria-label=跟随] [data-option=" + mode + "]");
             await saved();
             await paint();
             assert(!await evaluate(() => document.querySelector<HTMLDialogElement>("#remove-dialog")?.open));
         };
-        const peakPosition = (design: Design) => {
+        const peakPosition = (design: Design): Point => {
             const node = design.geoNodes.find(item => item.id === "M")!;
             assert(node.function.type === "mountain");
             return placedPoint(design, node.function.peaks[0].at);

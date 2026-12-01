@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { createServer } from "vite";
+import { createServer, type ViteDevServer } from "vite";
 import { spawn } from "node:child_process";
 import { existsSync } from "node:fs";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
@@ -23,9 +23,25 @@ type Replies = {
 type Reply<Method extends string> = Method extends keyof Replies ? Replies[Method] : unknown;
 type Params = Record<string, unknown>;
 
-export type Chromium = Awaited<ReturnType<typeof startChromium>>;
+export type Chromium = {
+    version: string;
+    dialogs: string[];
+    cdp: <M extends string>(method: M, params?: Params) => Promise<Reply<M>>;
+    evaluate: <A = void, T = unknown>(fn: (value: A) => T, value?: A) => Promise<Awaited<T>>;
+    wait: <A = void>(fn: (value: A) => unknown, value?: A) => Promise<void>;
+    idle: () => Promise<void>;
+    saved: () => Promise<void>;
+    click: (selector: string) => Promise<void>;
+    fileAction: (id: "new" | "open" | "save" | "save-as" | "export" | "grayscale" | "relief") => Promise<void>;
+    mouse: (type: "mousePressed" | "mouseMoved" | "mouseReleased", x: number, y: number) => Promise<void>;
+    key: (key: string, modifiers?: number) => Promise<void>;
+    screenshot: (name: string, clip?: { x: number; y: number; width: number; height: number; }) => Promise<void>;
+    openTab: () => Promise<void>;
+    closeTab: () => Promise<void>;
+    close: () => Promise<void>;
+};
 
-export function createBrowserServer(shared = true) {
+export function createBrowserServer(shared = true): Promise<ViteDevServer> {
     return createServer({
         configFile: "configs/vite.config.ts",
         // Vite drops a null watch override when it merges the project configuration.
@@ -34,7 +50,7 @@ export function createBrowserServer(shared = true) {
     });
 }
 
-export async function startChromium() {
+export async function startChromium(): Promise<Chromium> {
     const paths = [process.env.CHROME_PATH, "C:/Program Files/Google/Chrome/Application/chrome.exe",
         "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe", "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
         "/usr/bin/google-chrome", "/usr/bin/chromium"];
@@ -79,7 +95,7 @@ export async function startChromium() {
         for (const request of pending.values()) request.reject(Error("Chromium exited with " + code));
         pending.clear();
     });
-    const cdp = <M extends string>(method: M, params?: Params) => send(method, params, sessionId);
+    const cdp = <M extends string>(method: M, params?: Params): Promise<Reply<M>> => send(method, params, sessionId);
     async function evaluate<A = void, T = unknown>(fn: (value: A) => T, value?: A): Promise<Awaited<T>> {
         const response = await cdp("Runtime.evaluate", {
             expression: "(" + fn.toString() + ")(" + (JSON.stringify(value) ?? "") + ")",
@@ -88,7 +104,7 @@ export async function startChromium() {
         if (response.exceptionDetails) throw Error(response.exceptionDetails.exception?.description ?? response.exceptionDetails.text);
         return response.result.value as Awaited<T>;
     }
-    async function wait<A = void>(fn: (value: A) => unknown, value?: A) {
+    async function wait<A = void>(fn: (value: A) => unknown, value?: A): Promise<void> {
         for (let i = 0; i < 200; i++) {
             if (await evaluate(fn, value)) return;
             await delay(30);
@@ -100,14 +116,14 @@ export async function startChromium() {
         throw Error("Timed out waiting for " + fn + " " + JSON.stringify(value) + "\n" +
             page.url + " (" + page.navigation + ")\n" + page.text);
     }
-    const idle = () => wait(() => window.editorWorkSettled?.());
-    const saved = () => wait(async () => await window.editorWorkSettled?.() &&
+    const idle = (): Promise<void> => wait(() => window.editorWorkSettled?.());
+    const saved = (): Promise<void> => wait(async () => await window.editorWorkSettled?.() &&
         document.querySelector("#dirty-dot")?.getAttribute("aria-label") === "已保存");
 
-    async function mouse(type: "mousePressed" | "mouseMoved" | "mouseReleased", x: number, y: number) {
+    async function mouse(type: "mousePressed" | "mouseMoved" | "mouseReleased", x: number, y: number): Promise<void> {
         await cdp("Input.dispatchMouseEvent", { type, x, y, button: "left", buttons: type === "mouseReleased" ? 0 : 1, clickCount: 1 });
     }
-    async function click(selector: string) {
+    async function click(selector: string): Promise<void> {
         const [x, y] = await evaluate(s => {
             const el = document.querySelector<HTMLButtonElement>(s);
             if (!el || el.disabled) throw Error("Unavailable control " + s);
@@ -118,12 +134,12 @@ export async function startChromium() {
         await mouse("mousePressed", x, y);
         await mouse("mouseReleased", x, y);
     }
-    async function fileAction(id: "new" | "open" | "save" | "save-as" | "export" | "grayscale" | "relief") {
+    async function fileAction(id: "new" | "open" | "save" | "save-as" | "export" | "grayscale" | "relief"): Promise<void> {
         if (!await evaluate(() => document.querySelector("#menu-file")?.getAttribute("aria-expanded") === "true"))
             await click("#menu-file");
         await click(".topbar-menu[aria-label=文件] [data-option=" + id + "]");
     }
-    async function key(key: string, modifiers = 0) {
+    async function key(key: string, modifiers = 0): Promise<void> {
         const code = key.length === 1 ? "Key" + key.toUpperCase() : key;
         const special: Record<string, number> = { Tab: 9, Enter: 13, Escape: 27, Delete: 46 };
         const windowsVirtualKeyCode = special[key] ?? key.toUpperCase().charCodeAt(0);
@@ -131,21 +147,21 @@ export async function startChromium() {
             type, key, code, modifiers, windowsVirtualKeyCode, ...(type === "keyDown" && key === "Enter" && { text: "\r" })
         });
     }
-    async function screenshot(name: string, clip?: { x: number; y: number; width: number; height: number }) {
+    async function screenshot(name: string, clip?: { x: number; y: number; width: number; height: number }): Promise<void> {
         const dir = process.env.GROUNDWORK_BROWSER_OUTPUT;
         if (!dir) return;
         await mkdir(dir, { recursive: true });
         const { data } = await cdp("Page.captureScreenshot", { format: "png", ...(clip && { clip: { ...clip, scale: 1 } }) });
         await writeFile(join(dir, name + ".png"), Buffer.from(data, "base64"));
     }
-    async function openTab() {
+    async function openTab(): Promise<void> {
         ({ targetId } = await send("Target.createTarget", { url: "about:blank" }));
         sessionId = (await send("Target.attachToTarget", { targetId, flatten: true })).sessionId;
         await cdp("Page.enable");
         await cdp("Runtime.enable");
         await cdp("Emulation.setDeviceMetricsOverride", { width: 1440, height: 960, deviceScaleFactor: 1, mobile: false });
     }
-    async function closeTab() {
+    async function closeTab(): Promise<void> {
         const closing = targetId;
         await cdp("Page.close");
         for (let i = 0; i < 200; i++) {
@@ -158,7 +174,7 @@ export async function startChromium() {
         }
         throw Error("Timed out waiting for Chromium to close the test tab");
     }
-    async function close() {
+    async function close(): Promise<void> {
         try {
             if (child.exitCode === null) await send("Browser.close");
         }

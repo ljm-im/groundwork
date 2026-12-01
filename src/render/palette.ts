@@ -94,7 +94,7 @@ const contourLines = [
     { opacity: 48, width: 1.8 },
     { opacity: 54, width: 2.2 }
 ] as const;
-const contourLineColors = (rgb: string) => contourLines.map(({ opacity }) => `rgb(${rgb} / ${opacity}%)`);
+const contourLineColors = (rgb: string): string[] => contourLines.map(({ opacity }) => `rgb(${rgb} / ${opacity}%)`);
 
 export const contourStyle = {
     minSpacing: 5,

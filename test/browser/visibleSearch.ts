@@ -4,7 +4,7 @@ import { type Design } from "../../src/core/design/v5.ts";
 import { fixtureMark, addLayer, rect, syntheticDesign } from "../scenarios.ts";
 import { withCurveMap } from "./curveMapFixture.ts";
 
-export function checkVisibleSearch(url: string) {
+export function checkVisibleSearch(url: string): Promise<void> {
     const d: Design = syntheticDesign(), [ground, terrace] = d.geoNodes;
     ground.id = "ground-key";
     ground.label = "底盘";
@@ -23,7 +23,7 @@ export function checkVisibleSearch(url: string) {
         fixtureMark(d, { id: "scale-key", label: "标尺甲", kind: "scale", follow: "map", point: [25, -13] }));
     return withCurveMap(url, "round41-visible-search", async page => {
         const { cdp, click, evaluate, key, paint, wait } = page;
-        const search = async (id: string, value: string) => {
+        const search = async (id: string, value: string): Promise<void> => {
             await evaluate(({ id, value }) => {
                 const input = document.getElementById(id) as HTMLInputElement;
                 input.value = value;
@@ -31,7 +31,7 @@ export function checkVisibleSearch(url: string) {
             }, { id, value });
             await paint();
         };
-        async function has(selector: string, present: boolean) {
+        async function has(selector: string, present: boolean): Promise<void> {
             assert.equal(await evaluate(s => !!document.querySelector(s), selector), present, selector);
         }
         for (const [term, id] of [["山脉", "mountain-key"], ["+27", "terrace-key"], ["沿 “台块甲”", "strip-key"], ["砂率", "field-writer"]]) {
@@ -60,10 +60,10 @@ export function checkVisibleSearch(url: string) {
         await click("[data-geo-node=terrace-key]");
         await click("[data-property-tab=function]");
         const editor = ".numeric-edit[aria-label=增量]", menu = ".reference-menu[aria-label=可用变量]";
-        const option = (id: string) => menu + " [data-option=" + JSON.stringify(id) + "]";
+        const option = (id: string): string => menu + " [data-option=" + JSON.stringify(id) + "]";
         await click(".numeric-face[aria-label=增量]");
         await wait(s => document.activeElement?.matches(s), editor);
-        const word = async (value: string) => {
+        const word = async (value: string): Promise<void> => {
             await evaluate(s => document.getSelection()!.selectAllChildren(document.querySelector(s)!), editor);
             await cdp("Input.insertText", { text: value });
             await paint();

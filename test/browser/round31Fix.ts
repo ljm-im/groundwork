@@ -2,13 +2,13 @@ import { resolveDesign } from "../../src/core/design/parameters.ts";
 import assert from "node:assert/strict";
 import { geometryPath } from "../../src/core/edit/geoControls.ts";
 import { pathHandle } from "../../src/core/design/path.ts";
-import { type PlacedGeoNode, type Point } from "../../src/core/design/v5.ts";
+import { type PlacedGeoNode, type Point, type ResolvedDesign } from "../../src/core/design/v5.ts";
 import { distance, mixPoint } from "../../src/core/math/geometry.ts";
 import { mapColors, overlay, type Theme } from "../../src/render/palette.ts";
 import { fixtureMark, fixtureSection, withNodeSlope, addLayer, openCurve, rect, syntheticDesign } from "../scenarios.ts";
-import { withCurveMap } from "./curveMapFixture.ts";
+import { withCurveMap, type Stroke } from "./curveMapFixture.ts";
 
-function scene() {
+function scene(): Omit<import("../../src/app/types.ts").Design, "inputs"> & Pick<ResolvedDesign, "inputs"> {
     const design = syntheticDesign(), outlines = rect(-43, -22, -6, 16);
     for (const [prefix, region] of [["hole", rect(-37, -16, -12, 10)], ["island", rect(-30, -8, -20, 3)]] as const) {
         const path = region.outlines[0];
@@ -41,21 +41,21 @@ function scene() {
     return design;
 }
 
-export async function checkRound31Fix(url: string) {
+export async function checkRound31Fix(url: string): Promise<void> {
     await withCurveMap(url, "outline-and-hover", async page => {
         const { authored, cdp, click, curve, disk, drag, evaluate, frame, key, paint, pixels, pointer, saved, screenshot, tap, tapLayer, text, translated, undo, wait } = page;
         const original = await authored(), owner = page.owner(original, "A"), inside: Point = [-25, -3], alt = 1;
-        const outlineHeading = (id: string) => "[data-outline='" + id + "'] > .subitem-heading";
-        const currentOutline = () => text("[data-outline].selected > .subitem-heading .subitem-toggle");
+        const outlineHeading = (id: string): string => "[data-outline='" + id + "'] > .subitem-heading";
+        const currentOutline = (): Promise<string> => text("[data-outline].selected > .subitem-heading .subitem-toggle");
         const menu = ".context-menu", accent = mapColors.light.accent;
-        const strokes = () => evaluate(width => window.curveMapProbe.strokes.filter(s => s.width > width), overlay.selectedWidth);
-        const hoverStrokes = async () => (await strokes()).filter(s => Math.abs(s.alpha - .3) < 1e-6);
-        async function assertHandle(point: Point, state: "normal" | "hovered" | "selected", theme: Theme = "light") {
+        const strokes = (): Promise<Stroke[]> => evaluate(width => window.curveMapProbe.strokes.filter(s => s.width > width), overlay.selectedWidth);
+        const hoverStrokes = async (): Promise<Stroke[]> => (await strokes()).filter(s => Math.abs(s.alpha - .3) < 1e-6);
+        async function assertHandle(point: Point, state: "normal" | "hovered" | "selected", theme: Theme = "light"): Promise<void> {
             const pixel = await evaluate(point => {
                 const { map } = window.curveMapProbe.editor!, [x, y] = map.screen(point);
                 return [...map.ctx.getImageData(Math.round(x * map.dpr), Math.round(y * map.dpr), 1, 1).data];
             }, point);
-            const rgb = (hex: string) => hex.slice(1).match(/../g)!.map(n => Number.parseInt(n, 16));
+            const rgb = (hex: string): number[] => hex.slice(1).match(/../g)!.map(n => Number.parseInt(n, 16));
             const colors = mapColors[theme], fill = rgb(colors.bgPanel), accent = rgb(colors.accent);
             const expected = state === "selected" ? accent : state === "normal" ? fill :
                 fill.map((channel, i) => Math.round(channel + (accent[i] - channel) * overlay.segmentHoverOpacity));
@@ -63,11 +63,11 @@ export async function checkRound31Fix(url: string) {
             assert(pixel.slice(0, 3).every((channel, i) => Math.abs(channel - expected[i]) <= 1),
                 `${theme} ${state} handle at ${point}: expected ${expected}, got ${pixel.slice(0, 3)}`);
         }
-        async function moveMap(point: Point) {
+        async function moveMap(point: Point): Promise<void> {
             await pointer("mouseMoved", pixels(await frame(), point), 0, "none");
             await paint();
         }
-        async function moveTo(selector: string) {
+        async function moveTo(selector: string): Promise<void> {
             const point = await evaluate(selector => {
                 const target = document.querySelector<HTMLElement>(selector)!;
                 target.scrollIntoView({ block: "nearest" });
@@ -77,7 +77,7 @@ export async function checkRound31Fix(url: string) {
             await pointer("mouseMoved", point, 0, "none");
             await paint();
         }
-        async function leave() {
+        async function leave(): Promise<void> {
             await moveTo(".topbar h1");
             assert.equal((await frame()).hovered, undefined);
         }
@@ -103,8 +103,8 @@ export async function checkRound31Fix(url: string) {
         translated(peaks.map(peak => peak.at), movedOwner.function.peaks.map(peak => peak.at), shift);
         await undo();
 
-        async function dragOutline(index: number, point: Point, ridgePath: number) {
-            const checkGeometry = (moved: PlacedGeoNode) => {
+        async function dragOutline(index: number, point: Point, ridgePath: number): Promise<void> {
+            const checkGeometry = (moved: PlacedGeoNode): void => {
                 for (const path of [-3, -2, -1, 0, 1, 2]) {
                     const before = geometryPath(owner, path)!, after = geometryPath(moved, path)!;
                     if (path === index) translated(before.nodes.map(n => n.p), after.nodes.map(n => n.p), shift);
@@ -173,12 +173,12 @@ export async function checkRound31Fix(url: string) {
         assert.equal((await frame()).outline, 2);
 
         console.log("Sidebar hovering uses the same map strokes and handles without changing the camera");
-        const camera = () => evaluate(() => {
+        const camera = (): Promise<{ center: Point; scale: number; }> => evaluate(() => {
             const { center, scale } = window.curveMapProbe.editor!.map;
             return { center, scale };
         });
         const viewport = await camera();
-        const hoveredBoundary = () => evaluate(({ accent, width, alpha }) => window.curveMapProbe.pathStrokes.some(s =>
+        const hoveredBoundary = (): Promise<boolean> => evaluate(({ accent, width, alpha }) => window.curveMapProbe.pathStrokes.some(s =>
             Math.abs(s.width - width) < .001 && s.color === accent && s.alpha === alpha && !s.dash.length),
         { accent, width: overlay.selectedWidth, alpha: overlay.segmentHoverOpacity });
         await click("[data-tab=layers]");
@@ -234,7 +234,7 @@ export async function checkRound31Fix(url: string) {
         await assertHandle(node, "selected");
         const nodeHeading = "[data-curve-node] > .subitem-heading";
         const local = pixels(await frame(), node, true);
-        const nodeDots = async () => (await evaluate(() => window.curveMapProbe.dots)).filter(d => distance(d.point, local) < .01 && d.color === accent);
+        const nodeDots = async (): Promise<{ point: Point; color: string; }[]> => (await evaluate(() => window.curveMapProbe.dots)).filter(d => distance(d.point, local) < .01 && d.color === accent);
         assert.equal((await nodeDots()).length, 1);
         await moveTo(nodeHeading);
         assert.equal((await frame()).hoverPart?.role, "vertex");
@@ -317,7 +317,7 @@ export async function checkRound31Fix(url: string) {
         assert.deepEqual(await camera(), viewport);
 
         console.log("Browser menus are suppressed outside editable text and coordinates follow the design grid");
-        const contextAvailable = (selector: string) => evaluate(selector => {
+        const contextAvailable = (selector: string): Promise<boolean> => evaluate(selector => {
             const target = document.querySelector(selector)!;
             const box = target.getBoundingClientRect();
             return target.dispatchEvent(new MouseEvent("contextmenu", {
@@ -334,7 +334,15 @@ export async function checkRound31Fix(url: string) {
         assert.equal(await text(menu), "");
         assert.equal(await contextAvailable("#terrain-search"), true);
 
-        const readingSize = () => evaluate(() => {
+        const readingSize = (): Promise<{
+            width: number;
+            right: number;
+            zoomLeft: number;
+            clipped: boolean;
+            slots: number[];
+            font: string;
+            digits: string;
+        }> => evaluate(() => {
             const position = document.querySelector<HTMLOutputElement>("#position")!, zoom = document.querySelector(".zoom-tools")!;
             const box = position.getBoundingClientRect();
             return { width: box.width, right: box.right, zoomLeft: zoom.getBoundingClientRect().left,
@@ -342,7 +350,7 @@ export async function checkRound31Fix(url: string) {
                 slots: [...position.querySelectorAll(".reading")].map(el => el.getBoundingClientRect().width),
                 font: getComputedStyle(position).fontFamily, digits: getComputedStyle(position).fontVariantNumeric };
         });
-        const readAt = async (p: Point) => {
+        const readAt = async (p: Point): Promise<string> => {
             await pointer("mouseMoved", pixels(await frame(), p), 0, "none");
             await wait(() => !(document.querySelector<HTMLOutputElement>("#position")?.hidden));
             await paint();
@@ -370,7 +378,7 @@ export async function checkRound31Fix(url: string) {
         await readAt([10, 7]);
         assert.deepEqual(await readingSize(), reading);
 
-        const panTo = async (center: Point) => {
+        const panTo = async (center: Point): Promise<void> => {
             await evaluate(point => window.curveMapProbe.editor!.map.panTo(point), center);
             await paint();
             assert.deepEqual((await camera()).center, center);

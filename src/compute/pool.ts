@@ -16,7 +16,7 @@ export type TaskPort = {
 
 const nextBlock = 0, remaining = 1, failure = 2, errorSize = 3;
 
-function fail(message: TaskMessage, error: unknown) {
+function fail(message: TaskMessage, error: unknown): void {
     if (Atomics.compareExchange(message.control, failure, 0, 1)) return;
     const record = error instanceof Error ? { name: error.name, message: error.message } : { name: "Error", message: String(error) };
     const text = JSON.stringify(record), encoder = new TextEncoder();
@@ -29,7 +29,7 @@ function fail(message: TaskMessage, error: unknown) {
     Atomics.store(message.control, errorSize, written);
 }
 
-function consume(message: TaskMessage, execute: RunBlock) {
+function consume(message: TaskMessage, execute: RunBlock): void {
     const { control, blocks } = message;
     for (;;) {
         if (Atomics.load(control, failure)) return;
@@ -39,12 +39,12 @@ function consume(message: TaskMessage, execute: RunBlock) {
     }
 }
 
-function complete(control: TaskMessage["control"]) {
+function complete(control: TaskMessage["control"]): void {
     Atomics.sub(control, remaining, 1);
     Atomics.notify(control, remaining, 1);
 }
 
-export function receiveTask(message: TaskMessage, prepare: (message: TaskMessage) => RunBlock) {
+export function receiveTask(message: TaskMessage, prepare: (message: TaskMessage) => RunBlock): void {
     try {
         if (!Atomics.load(message.control, failure)) consume(message, prepare(message));
     }
@@ -69,14 +69,14 @@ export class ThreadPool implements WorkPool {
         this.ports = ports.map(port => ({ port, known: new Set() }));
     }
 
-    begin() {
+    begin(): void {
         this.generation++;
         for (const { known } of this.ports) known.clear();
         this.timings = {};
         this.dispatchTime = this.waitTime = 0;
     }
 
-    measure<T>(part: WorkPart, execute: () => T) {
+    measure<T>(part: WorkPart, execute: () => T): T {
         const start = performance.now();
         try {
             return execute();
@@ -86,7 +86,7 @@ export class ThreadPool implements WorkPool {
         }
     }
 
-    run(task: WorkTask, blocks: number, execute: RunBlock, references: readonly WorkReference[] = []) {
+    run(task: WorkTask, blocks: number, execute: RunBlock, references: readonly WorkReference[] = []): void {
         // Leave enough blocks per participant to amortize dispatch and warm up the cell loop.
         const count = Math.min(this.size, blocks - 1, Math.ceil(blocks / 8));
         if (count <= 0) {
@@ -131,7 +131,7 @@ export class ThreadPool implements WorkPool {
         }
     }
 
-    close() {
+    close(): void {
         for (const { port } of this.ports) port.close();
     }
 }

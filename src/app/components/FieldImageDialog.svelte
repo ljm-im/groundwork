@@ -109,11 +109,11 @@
         };
     });
 
-    function limit(value: number, precision: number, round: (n: number) => number) {
+    function limit(value: number, precision: number, round: (n: number) => number): number {
         const step = value / precision;
         return Number.isFinite(step) ? Number(displayReading(round(step) * precision, precision)) : value;
     }
-    function save(event: SubmitEvent) {
+    function save(event: SubmitEvent): void {
         event.preventDefault();
         if (!ready || problem || min === undefined || max === undefined) return;
         dialog.close();

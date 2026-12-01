@@ -59,7 +59,7 @@ const advanced = { advanced: true, constraint: "nonnegative" } as const;
 export const slopeEndpointValues = [0, 2] as const;
 export const defaultNodeSlope = .75;
 export const smoothIncrement: Toggle = { key: ["ease"], label: "parameters.smoothIncrement", default: false };
-const mountainLineParameters = (group: "ridges" | "valleys", label: TranslationKey, line: TranslationKey) => [
+const mountainLineParameters = (group: "ridges" | "valleys", label: TranslationKey, line: TranslationKey): (GeometryParameter | ReturnType<typeof number<"field", 0>> | ReturnType<typeof number<0.01, 0.75>>)[] => [
     geometry(group, label, "empty"),
     geometry(group + ".*.curve", line, "draw-line"),
     number(group + ".*.curve.nodes.*.h", "parameters.height", "field", "field", 0, { profile: true }),
@@ -137,7 +137,7 @@ export const functionTable: Record<GeoFunction["type"], FunctionSpec> = {
     ] }
 };
 
-export function isBuiltinFunction(id: string) {
+export function isBuiltinFunction(id: string): boolean {
     return Object.hasOwn(functionTable, id);
 }
 
@@ -149,17 +149,17 @@ export const displaySteps = { gridUnits: 1, gridPixels: 1, coordinates: .1, coor
 
 const sharedStripWidths = [number("widths.0", "parameters.firstWidth", "m", .1, 1), number("widths.1", "parameters.secondWidth", "m", .1, 1)];
 const singleStripWidths = [number("widths.0", "parameters.inward", "m", .1, 0), number("widths.1", "parameters.outward", "m", .1, 6)];
-export const stripWidths = (shared: boolean) => shared ? sharedStripWidths : singleStripWidths;
+export const stripWidths = (shared: boolean): ReturnType<typeof number<0.1, 1>>[] | (ReturnType<typeof number<0.1, 0>> | ReturnType<typeof number<0.1, 6>>)[] => shared ? sharedStripWidths : singleStripWidths;
 
-export function matchesKey(template: Address, path: Address) {
+export function matchesKey(template: Address, path: Address): boolean {
     return template.length === path.length && template.every((part, i) => part === path[i] || part === "*" && typeof path[i] === "number");
 }
 
-export function functionParameters(f: GeoFunction | GeoFunction<number, "resolved">) {
+export function functionParameters(f: GeoFunction | GeoFunction<number, "resolved">): ParameterSpec[] {
     return functionTable[f.type].parameters.filter(p => !p.variant || f.type === "slope" && p.variant === f.kind);
 }
 
-export function canWrite(type: GeoFunction["type"], field: string) {
+export function canWrite(type: GeoFunction["type"], field: string): boolean {
     return functionTable[type].writes === "any" || field === heightId;
 }
 
@@ -167,13 +167,13 @@ export function parameterDefault(spec: NumericParameter, id: string): Expression
     return typeof spec.default === "function" ? spec.default(id) : spec.default;
 }
 
-export function parameterStep(spec: ParameterSpec, field?: FieldSettings) {
+export function parameterStep(spec: ParameterSpec, field?: FieldSettings): number {
     if (spec.step !== "field") return spec.step;
     const precision = fieldPrecision(field);
     return spec.unit === "field/m" ? Math.max(Number.MIN_VALUE, shiftDecimal(precision, -1)) : precision;
 }
 
-export function parameterUnit(spec: ParameterSpec, unit = "") {
+export function parameterUnit(spec: ParameterSpec, unit = ""): string {
     if (spec.unit === "field") return unit;
     if (spec.unit === "field/m") return unit + "/m";
     return spec.unit;
@@ -189,7 +189,7 @@ export function expandKeys(root: object, key: Address): Address[] {
     return paths;
 }
 
-export function fillFunctionParameters(f: GeoFunction, prefix: Address = [], id?: string) {
+export function fillFunctionParameters(f: GeoFunction, prefix: Address = [], id?: string): GeoFunction {
     for (const p of functionTable[f.type].parameters) {
         if (p.type === "geometry") {
             if (!prefix.length && p.default === "empty" && readAt(f, p.key) === undefined) writeAt(f, p.key, []);
@@ -200,7 +200,7 @@ export function fillFunctionParameters(f: GeoFunction, prefix: Address = [], id?
     return f;
 }
 
-export function numericValid(p: NumericParameter, value: unknown) {
+export function numericValid(p: NumericParameter, value: unknown): boolean {
     if (p.type === "field" && typeof value === "string") return true;
     if (typeof value !== "number" || !Number.isFinite(value)) return false;
     if (p.type === "seed" && !Number.isSafeInteger(value)) return false;

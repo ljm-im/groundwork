@@ -15,15 +15,15 @@ const design = parseDesign(file ? await readFile(file, "utf8") : await readFixtu
 if (file) design.grid.step = step;
 const cache = new TerrainCache();
 const timings: Record<string, number> = {};
-const ms = (duration: number) => +duration.toFixed(1);
+const ms = (duration: number): number => +duration.toFixed(1);
 
-function time<T>(name: string, fn: () => T) {
+function time<T>(name: string, fn: () => T): T {
     const start = performance.now(), result = fn();
     timings[name] = ms(performance.now() - start);
     return result;
 }
 
-function layersByType(d: Design) {
+function layersByType(d: Design): { [k: string]: number; } {
     const totals = new Map<GeoFunction["type"], number>();
     for (const node of d.geoNodes) {
         const elapsed = cache.layerTimings.get(node.id);

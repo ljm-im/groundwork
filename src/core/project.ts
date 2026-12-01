@@ -20,7 +20,7 @@ export class Project {
     private readonly cache: TerrainCache;
     private readonly pool?: WorkPool;
     private structural: Issue[] = [];
-    private evaluated(design: ResolvedDesign) {
+    private evaluated(design: ResolvedDesign): ResolvedDesign {
         const problems = validateGeo(design, true);
         const broken = new Set(problems.flatMap(p => p.location?.kind === "geo" ? [p.location.id] : []));
         this.structural = problems.map(({ location, message }) => {
@@ -40,7 +40,7 @@ export class Project {
         this.update(resolved);
     }
 
-    update(resolved = resolveDesign(this.design)) {
+    update(resolved = resolveDesign(this.design)): void {
         this.resolved = resolved;
         this.terrain = this.cache.generateResolved(this.evaluated(this.resolved), this.pool);
         const broken = new Set(this.structural.map(i => i.geoNode));
@@ -63,7 +63,7 @@ export class Project {
         return { design: this.resolved, terrain: this.terrain, issues: this.issues };
     }
 
-    inputAt(owner: string, field: string, point: Point) {
+    inputAt(owner: string, field: string, point: Point): number | undefined {
         return this.cache.inputAt(this.resolved, this.terrain, owner, field, point);
     }
 

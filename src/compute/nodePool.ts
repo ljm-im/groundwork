@@ -1,7 +1,7 @@
 import { Worker } from "node:worker_threads";
 import { ThreadPool, type TaskPort } from "./pool.ts";
 
-export async function nodePool(size: number) {
+export async function nodePool(size: number): Promise<ThreadPool> {
     if (!Number.isSafeInteger(size) || size < 0) throw Error("Invalid number of terrain helpers");
     const workers: Worker[] = [];
     try {

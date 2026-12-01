@@ -71,7 +71,7 @@ test("Erosion spacing defaults to half its own radius and supports an authored n
     assert.equal(spec.default("E"), "{geo:E.radius} / 2");
     assert.equal(parameters(design).get("geo:E.spacing")?.value, spec.default("E"));
     assert.equal(fn.spacing, "{geo:E.radius} / 2");
-    const spacing = () => {
+    const spacing = (): number => {
         const result = resolveDesign(parseDesign(design)).geoNodes.at(-1)!.function;
         assert(result.type === "erosion");
         return result.spacing;

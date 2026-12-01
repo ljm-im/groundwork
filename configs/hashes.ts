@@ -24,8 +24,8 @@ if (native && functionTable.erosion.parameters.some(p => p.key[0] === "spacing")
 const pool = await nodePool(threads);
 try {
     const project = new Project(design, undefined, undefined, pool);
-    const digest = (value: string | Uint8Array) => createHash("sha256").update(value).digest("hex");
-    const bytes = (field: Float32Array | Uint8Array) => new Uint8Array(field.buffer, field.byteOffset, field.byteLength);
+    const digest = (value: string | Uint8Array): string => createHash("sha256").update(value).digest("hex");
+    const bytes = (field: Float32Array | Uint8Array): Uint8Array => new Uint8Array(field.buffer, field.byteOffset, field.byteLength);
     console.log(JSON.stringify({
         fields: Object.fromEntries(Object.entries(project.terrain.fields).map(([key, field]) => [key, {
             values: digest(bytes(field.values)), defined: digest(bytes(field.defined))

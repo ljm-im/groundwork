@@ -1,14 +1,14 @@
 import assert from "node:assert/strict";
 import { type Design, type Point } from "../../src/core/design/v5.ts";
-import { segmentType } from "../../src/core/design/path.ts";
+import { segmentType, type SegmentType } from "../../src/core/design/path.ts";
 import { setSegment } from "../../src/core/edit/paths.ts";
 import { holderLayer } from "../../src/core/edit/selection.ts";
 import { mapColors, overlay } from "../../src/render/palette.ts";
 import { distance } from "../../src/core/math/geometry.ts";
 import { addLayer, fixtureCurve, fixtureMark, literalCurve, openCurve, rect, syntheticDesign, withNodeSlope } from "../scenarios.ts";
-import { withCurveMap } from "./curveMapFixture.ts";
+import { withCurveMap, type Stroke } from "./curveMapFixture.ts";
 
-export function checkClosedCurveMenus(url: string) {
+export function checkClosedCurveMenus(url: string): Promise<void> {
     const design = syntheticDesign("ground"), region = rect(-35, -20, -9, 13), independent = rect(10, -20, 32, 13).outlines[0].curve;
     setSegment(region.outlines[0].curve, 0, "arc");
     setSegment(independent, 0, "arc");
@@ -19,9 +19,9 @@ export function checkClosedCurveMenus(url: string) {
     assert(node.construction.type === "outline" && "curve" in node.construction.outlines[0]);
     const held = node.construction.outlines[0].curve;
     return withCurveMap(url, "round46-closed-curve-menus", async ({ authored, click, evaluate, frame, saved, tap, undo }) => {
-        const groups = () => evaluate(() => [...document.querySelectorAll(".context-menu .menu-column")].map(column =>
+        const groups = (): Promise<string[][]> => evaluate(() => [...document.querySelectorAll(".context-menu .menu-column")].map(column =>
             [...column.querySelectorAll(".group-name")].map(title => title.textContent)));
-        const type = async (id: string) => segmentType(literalCurve(await authored(), id), 0);
+        const type = async (id: string): Promise<SegmentType | undefined> => segmentType(literalCurve(await authored(), id), 0);
         const allLines = ".context-menu [data-option=curve-line]";
         await tap([-22, -4], 0, "right");
         assert.equal((await frame()).selectionPath?.at(-1)?.kind, "geometry");
@@ -48,11 +48,11 @@ export function checkClosedCurveMenus(url: string) {
     }, design);
 }
 
-export function checkSelectionChangesRefreshHover(url: string) {
+export function checkSelectionChangesRefreshHover(url: string): Promise<void> {
     const p: Point = [-30, -5];
     return withCurveMap(url, "round46-selection-hover", async ({ frame, key, pixels, pointer, saved, tap, wait }) => {
         await pointer("mouseMoved", pixels(await frame(), p), 0, "none");
-        const hover = (id: string, depth: number) => wait(({ id, depth }) => {
+        const hover = (id: string, depth: number): Promise<void> => wait(({ id, depth }) => {
             const path = window.curveMapProbe.frame?.hoverPath;
             return path?.length === depth && path[0].id === id;
         }, { id, depth });
@@ -77,13 +77,13 @@ export function checkSelectionChangesRefreshHover(url: string) {
     });
 }
 
-export function checkDeepMapMenus(url: string) {
+export function checkDeepMapMenus(url: string): Promise<void> {
     const face: Point = [-24, -4];
     return withCurveMap(url, "round46-deep-map-menus", async ({ click, evaluate, frame, key, tap }) => {
         await click("[data-tab=layers]");
         await click("input[data-layer=geoNodes]");
-        const firstGroup = () => evaluate(() => document.querySelector(".context-menu .menu-column .group-name")?.textContent);
-        const assertMenu = async (point: Point, kind: string, group: string, root: string) => {
+        const firstGroup = (): Promise<string | undefined> => evaluate(() => document.querySelector(".context-menu .menu-column .group-name")?.textContent);
+        const assertMenu = async (point: Point, kind: string, group: string, root: string): Promise<void> => {
             await tap(point, 0, "right");
             const path = (await frame()).selectionPath;
             assert.deepEqual([path?.[0].id, path?.at(-1)?.kind], [root, kind]);
@@ -108,7 +108,7 @@ export function checkDeepMapMenus(url: string) {
     });
 }
 
-export function checkSelectionHierarchy(url: string) {
+export function checkSelectionHierarchy(url: string): Promise<void> {
     const design: Design = syntheticDesign(), landform = design.geoNodes[1];
     assert(landform.construction.type === "outline");
     const secondOutline = rect(1, -32, 11, -20).outlines[0];
@@ -121,7 +121,7 @@ export function checkSelectionHierarchy(url: string) {
         replacement
     );
     design.marks.push(fixtureMark(design, { id: "P", label: "标记 A", kind: "text", point: [32, -12], follow: "map" }));
-    const curveId = (d: Design, id: string) => {
+    const curveId = (d: Design, id: string): string => {
         const { construction } = d.geoNodes.find(n => n.id === id)!;
         assert(construction.type === "outline" && "curve" in construction.outlines[0]);
         return construction.outlines[0].curve;
@@ -131,31 +131,31 @@ export function checkSelectionHierarchy(url: string) {
         const p: Point = [-14, -8], away: Point = [0, 54], row = "[data-outline] > .subitem-heading";
         const curveInput = "#properties .geometry-box[aria-label=曲线]", tab = "[data-property-tab=geometry]";
         const parts = "[data-curve-node], [data-curve-segment]";
-        const move = async (point: Point) => {
+        const move = async (point: Point): Promise<void> => {
             await pointer("mouseMoved", pixels(await frame(), point), 0, "none");
             await paint();
         };
-        const active = (selector: string) => evaluate(s => document.querySelector(s)?.getAttribute("aria-pressed"), selector);
-        const title = () => evaluate(() => document.querySelector<HTMLInputElement>(".property-title input")?.value);
-        const fills = () => evaluate(() => window.curveMapProbe.geometryFills);
-        const strokes = () => evaluate(() => window.curveMapProbe.strokes);
-        const hoverStroke = async (width: number) => {
+        const active = (selector: string): Promise<string | null | undefined> => evaluate(s => document.querySelector(s)?.getAttribute("aria-pressed"), selector);
+        const title = (): Promise<string | undefined> => evaluate(() => document.querySelector<HTMLInputElement>(".property-title input")?.value);
+        const fills = (): Promise<number[]> => evaluate(() => window.curveMapProbe.geometryFills);
+        const strokes = (): Promise<Stroke[]> => evaluate(() => window.curveMapProbe.strokes);
+        const hoverStroke = async (width: number): Promise<void> => {
             const lines = (await strokes()).filter(s => s.alpha === overlay.segmentHoverOpacity);
             assert.deepEqual(lines.map(s => [s.color, s.width, s.dash]), [[mapColors.light.accent, width, []]]);
         };
-        const depth = async () => (await frame()).selectionPath?.length ?? 0;
+        const depth = async (): Promise<number> => (await frame()).selectionPath?.length ?? 0;
         const outlineId = curveId(design, "T"), outline = literalCurve(design, outlineId), vertex = outline.nodes[0].p;
         const otherVertex = secondOutline.curve.nodes[0].p;
-        const dotsAt = async (point: Point) => {
+        const dotsAt = async (point: Point): Promise<string[]> => {
             const at = pixels(await frame(), point, true);
             return (await evaluate(() => window.curveMapProbe.dots)).filter(dot => distance(dot.point, at) < .02).map(dot => dot.color);
         };
-        const resetLandform = async () => {
+        const resetLandform = async (): Promise<void> => {
             await click("[data-geo-node=T]");
             await paint();
             assert.equal(await depth(), 1);
         };
-        const accentStroke = async () => {
+        const accentStroke = async (): Promise<Stroke | undefined> => {
             const start = pixels(await frame(), vertex, true);
             return (await strokes()).find(s => s.color === mapColors.light.accent && s.width === 4 &&
                 s.points.some(point => distance(point, start) < .02));
@@ -178,9 +178,9 @@ export function checkSelectionHierarchy(url: string) {
 
         const dx = 30 / (await frame()).scale, [x, y] = vertex, moved: Point = [x + dx, y];
         const landformPath = (await frame()).selectionPath;
-        const propertyTab = () => evaluate(() => document.querySelector("[data-property-tab][aria-pressed=true]")?.getAttribute("data-property-tab"));
+        const propertyTab = (): Promise<string | null | undefined> => evaluate(() => document.querySelector("[data-property-tab][aria-pressed=true]")?.getAttribute("data-property-tab"));
         const landformTab = await propertyTab();
-        const assertLandformSelected = async () => {
+        const assertLandformSelected = async (): Promise<void> => {
             assert.deepEqual((await frame()).selectionPath, landformPath);
             assert.equal(await title(), "T");
             assert.equal(await propertyTab(), landformTab);
@@ -324,7 +324,7 @@ export function checkSelectionHierarchy(url: string) {
         assert.equal(await depth(), 4);
         assert.equal(await text("[data-curve-node] .part-title"), "山脊 1");
         assert.equal(await text("[data-curve-node] .subitem-label"), "节点 1");
-        const height = () => evaluate(point => {
+        const height = (): Promise<number> => evaluate(point => {
             const { terrain } = window.curveMapProbe.editor!.project;
             return terrain.fields.height.values[terrain.grid.index(...point)];
         }, ridgeNode);
@@ -351,7 +351,7 @@ export function checkSelectionHierarchy(url: string) {
     }, design);
 }
 
-export function checkHoverStyles(url: string) {
+export function checkHoverStyles(url: string): Promise<void> {
     const design = syntheticDesign("ground");
     const point: Point = [-31, 29], peak: Point = [-28, -12];
     const points: Point[] = [[-27, 14], [-18, 20], [-9, 14]];
@@ -374,11 +374,11 @@ export function checkHoverStyles(url: string) {
     const outlineId = construction.outlines[0].curve;
     return withCurveMap(url, "round43-hover-styles", async ({ click, evaluate, frame, key, paint, pixels, pointer, screenshot, tap }) => {
         const { accent, bgPanel } = mapColors.light, alpha = overlay.segmentHoverOpacity;
-        const move = async (p: Point) => {
+        const move = async (p: Point): Promise<void> => {
             await pointer("mouseMoved", pixels(await frame(), p), 0, "none");
             await paint();
         };
-        const moveTo = async (selector: string) => {
+        const moveTo = async (selector: string): Promise<void> => {
             const target = await evaluate(selector => {
                 const element = document.querySelector(selector)!;
                 element.scrollIntoView({ block: "nearest" });
@@ -388,11 +388,11 @@ export function checkHoverStyles(url: string) {
             await pointer("mouseMoved", target, 0, "none");
             await paint();
         };
-        const capture = async (name: string, p: Point, width: number, height: number) => {
+        const capture = async (name: string, p: Point, width: number, height: number): Promise<void> => {
             const [x, y] = pixels(await frame(), p);
             await screenshot("round43-fix5-" + name, { x: Math.round(x - width / 2), y: Math.round(y - height / 2), width, height });
         };
-        const verifyPoint = async (p: Point) => {
+        const verifyPoint = async (p: Point): Promise<void> => {
             const at = pixels(await frame(), p, true);
             const { dots, arcs } = await evaluate(() => ({ dots: window.curveMapProbe.dots, arcs: window.curveMapProbe.arcStrokes }));
             assert.deepEqual(dots.filter(dot => distance(dot.point, at) < .02).map(dot => dot.color), [bgPanel, bgPanel, accent]);
@@ -400,7 +400,7 @@ export function checkHoverStyles(url: string) {
                 .map(arc => [arc.color, arc.radius, arc.width, arc.alpha, arc.dash]),
             Array.from({ length: 2 }, () => [accent, overlay.handleRadius, overlay.handleOutline, 1, []]));
         };
-        const verifyCurve = async (start: Point, width: number, base: "solid" | "dashed" | "outline" = "solid") => {
+        const verifyCurve = async (start: Point, width: number, base: "solid" | "dashed" | "outline" = "solid"): Promise<void> => {
             const at = pixels(await frame(), start, true);
             const { geometryFills, strokes } = await evaluate(() => {
                 const { geometryFills, strokes } = window.curveMapProbe;
@@ -412,7 +412,7 @@ export function checkHoverStyles(url: string) {
             assert.deepEqual(traces.map(trace => [trace.color, trace.width, trace.alpha, trace.dash]), [...expected, [accent, width, alpha, []]]);
             assert.deepEqual(geometryFills, []);
         };
-        const landform = async (id: string, tab: string) => {
+        const landform = async (id: string, tab: string): Promise<void> => {
             await click("[data-tab=terrain]");
             await click("[data-geo-node=" + id + "]");
             await click("[data-property-tab=" + tab + "]");
@@ -421,7 +421,7 @@ export function checkHoverStyles(url: string) {
         const fill: Point = [18.5, 21], inside: Point = [16.5, -13];
         const pointRow = ".subitem:has([aria-label=删除山峰])", ridgeRow = ".subitem:has([aria-label=删除山脊])";
         const outlineRow = "#properties [data-outline]";
-        const referenceOption = (id: string) => ".reference-menu [data-option=" + JSON.stringify("curve:" + id) + "]";
+        const referenceOption = (id: string): string => ".reference-menu [data-option=" + JSON.stringify("curve:" + id) + "]";
 
         await click("[data-tab=layers]");
         await click("input[data-layer=geometry]");
@@ -485,7 +485,7 @@ export function checkHoverStyles(url: string) {
     }, design);
 }
 
-export function checkVisibleCurvePicker(url: string) {
+export function checkVisibleCurvePicker(url: string): Promise<void> {
     const design = syntheticDesign();
     const other = addLayer(design, "B", rect(-34, 8, -12, 30), { type: "flat", amount: 3 });
     other.outline = true;
@@ -494,11 +494,11 @@ export function checkVisibleCurvePicker(url: string) {
     design.geometry.freeClosed = { label: "独立闭合曲线", curve: free, independent: true };
     return withCurveMap(url, "round43-visible-picker", async ({ authored, click, disk, evaluate, frame, key, paint, pixels, pointer, saved, screenshot, tap, text }) => {
         const pick = ".property-title button[aria-label=选取或重画轮廓]", freePoint: Point = [21, 20];
-        const move = async (p: Point) => {
+        const move = async (p: Point): Promise<void> => {
             await pointer("mouseMoved", pixels(await frame(), p), 0, "none");
             await paint();
         };
-        const openOutline = async () => {
+        const openOutline = async (): Promise<void> => {
             await click("[data-tab=terrain]");
             await click("[data-geo-node=T]");
             await click("[data-property-tab=region]");
@@ -506,9 +506,9 @@ export function checkVisibleCurvePicker(url: string) {
             await pointer("mouseMoved", [16, 18], 0, "none");
             await paint();
         };
-        const hovered = () => evaluate(() => window.curveMapProbe.editor!.geoDraft?.curve?.pick?.hovered);
-        const canvasImage = () => evaluate(() => document.querySelector<HTMLCanvasElement>("#map")!.toDataURL());
-        const verifyHighlight = async () => {
+        const hovered = (): Promise<string | undefined> => evaluate(() => window.curveMapProbe.editor!.geoDraft?.curve?.pick?.hovered);
+        const canvasImage = (): Promise<string> => evaluate(() => document.querySelector<HTMLCanvasElement>("#map")!.toDataURL());
+        const verifyHighlight = async (): Promise<void> => {
             const strokes = await evaluate(() => window.curveMapProbe.strokes);
             assert.deepEqual(strokes.filter(s => s.alpha === overlay.segmentHoverOpacity).map(s => [s.width, s.color, s.dash]),
                 [[4, mapColors.light.accent, []]]);
@@ -555,7 +555,7 @@ export function checkVisibleCurvePicker(url: string) {
     }, design);
 }
 
-export function checkBranchHoverPause(url: string) {
+export function checkBranchHoverPause(url: string): Promise<void> {
     const design = syntheticDesign("ground");
     const ridge = openCurve([{ p: [-26, 6], h: 9 }, { p: [-12, 6], h: 8 }]);
     const mountain = addLayer(design, "M", rect(-33, -6, -6, 22), {
@@ -567,7 +567,7 @@ export function checkBranchHoverPause(url: string) {
         const face: Point = [-19, 1], edge: Point = [-19, -6], line: Point = [-19, 6];
         const root = { kind: "geoNode", id: "M" } as const;
         const outline = [root, holderLayer("outlines")], ridgePath = [root, holderLayer("ridges")];
-        const move = async (p: Point) => {
+        const move = async (p: Point): Promise<void> => {
             await pointer("mouseMoved", pixels(await frame(), p), 0, "none");
             await paint();
         };
@@ -618,13 +618,13 @@ export function checkBranchHoverPause(url: string) {
     }, design);
 }
 
-export function checkMapHints(url: string) {
+export function checkMapHints(url: string): Promise<void> {
     return withCurveMap(url, "round43-map-hints", async ({ cdp, evaluate, moveOverMap, paint, pointer, screenshot, wait }) => {
         const bar = "#mode-hint", popup = "[data-mode-hint-details]";
         const primaries = ["逐层选中", "退回一层", "切换重叠的对象"];
         const all = [...primaries, "打开菜单", "拖动平移", "缩放"];
-        const texts = (selector: string) => evaluate(s => [...document.querySelectorAll(s + " .hint-text")].map(el => el.textContent), selector);
-        const hoverBar = async () => {
+        const texts = (selector: string): Promise<string[]> => evaluate(s => [...document.querySelectorAll(s + " .hint-text")].map(el => el.textContent), selector);
+        const hoverBar = async (): Promise<void> => {
             const at = await evaluate(s => {
                 const box = document.querySelector(s + " .hint-entry")!.getBoundingClientRect();
                 return [box.left + box.width / 2, box.top + box.height / 2] as Point;
@@ -632,7 +632,7 @@ export function checkMapHints(url: string) {
             await pointer("mouseMoved", at, 0, "none");
             await wait(s => document.querySelector(s + ":popover-open"), popup);
         };
-        const clip = (selectors: string[]) => evaluate(selectors => {
+        const clip = (selectors: string[]): Promise<{ x: number; y: number; width: number; height: number; }> => evaluate(selectors => {
             const boxes = selectors.map(s => document.querySelector(s)!.getBoundingClientRect());
             const x = Math.max(0, Math.floor(Math.min(...boxes.map(b => b.left))) - 8);
             const y = Math.max(0, Math.floor(Math.min(...boxes.map(b => b.top))) - 8);

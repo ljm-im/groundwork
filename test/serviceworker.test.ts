@@ -15,10 +15,23 @@ type Event = {
     respondWith?: (response: Promise<Response>) => void;
 };
 
-function startWorker() {
+type WorkerState = {
+    entries: Map<string, Map<string, Response>>;
+    calls: { url: string; cache: string; }[];
+    dispatch: (name: string, event?: Omit<Event, "waitUntil">) => Promise<unknown[]>;
+    state: () => { installed: boolean; claimed: boolean; };
+    network: (handler: (request: RequestInfo) => Response | Promise<Response>) => (request: RequestInfo) => Response | Promise<Response>;
+    request(path?: string, { method, mode, headers } ?: {
+        method?: string | undefined;
+        mode?: string | undefined;
+        headers?: Headers | undefined;
+    }): Promise<Response | undefined>;
+};
+
+function startWorker(): WorkerState {
     const handlers = new Map<string, (event: Event) => void>(), entries = new Map<string, Map<string, Response>>();
     const calls: { url: string; cache: string }[] = [];
-    const key = (request: string | RequestInfo) => typeof request === "string" ? request : request.url;
+    const key = (request: string | RequestInfo): string => typeof request === "string" ? request : request.url;
     let network: (request: RequestInfo) => Response | Promise<Response> = () => new Response("fresh"), installed = false, claimed = false;
     runInNewContext(source, {
         URL, Headers, Response,
@@ -46,7 +59,7 @@ function startWorker() {
             return network(request);
         }
     });
-    function dispatch(name: string, event: Omit<Event, "waitUntil"> = {}) {
+    function dispatch(name: string, event: Omit<Event, "waitUntil"> = {}): Promise<unknown[]> {
         const tasks: Promise<unknown>[] = [];
         handlers.get(name)!({ ...event, waitUntil: task => tasks.push(task) });
         return Promise.all(tasks);
@@ -68,7 +81,7 @@ function startWorker() {
     };
 }
 
-function isolation(response: Response) {
+function isolation(response: Response): void {
     assert.equal(response.headers.get("Cross-Origin-Opener-Policy"), "same-origin");
     assert.equal(response.headers.get("Cross-Origin-Embedder-Policy"), "require-corp");
 }

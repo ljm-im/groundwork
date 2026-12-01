@@ -12,23 +12,23 @@ type PopupPosition = { close: () => void } & (
 
 const clearance = 16;
 
-export function menuDirection(event: KeyboardEvent) {
+export function menuDirection(event: KeyboardEvent): boolean {
     return !composingKey(event) && ["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key);
 }
 
-export function popupButtons(popup: HTMLElement) {
+export function popupButtons(popup: HTMLElement): HTMLButtonElement[] {
     return [...popup.querySelectorAll<HTMLButtonElement>("button:enabled")];
 }
 
 export function movePopupButton(targets: HTMLButtonElement[], focused: HTMLButtonElement | undefined, key: string,
-    fallback: HTMLButtonElement | undefined) {
+    fallback: HTMLButtonElement | undefined): HTMLButtonElement {
     const at = focused ? targets.indexOf(focused) : -1;
     const index = key === "Home" ? 0 : key === "End" ? targets.length - 1 : at < 0 ?
         (fallback ? Math.max(0, targets.indexOf(fallback)) : 0) : (at + (key === "ArrowDown" ? 1 : targets.length - 1)) % targets.length;
     return targets[index];
 }
 
-export function focusPopupOnOpen(popup: HTMLElement, pointerOpened: boolean, openingKey?: string, focusFirst = false) {
+export function focusPopupOnOpen(popup: HTMLElement, pointerOpened: boolean, openingKey?: string, focusFirst = false): void {
     if (!popup?.isConnected) return;
     const targets = popupButtons(popup);
     const selected = targets.find(button => button.getAttribute("aria-checked") === "true" || button.getAttribute("aria-selected") === "true");
@@ -36,32 +36,38 @@ export function focusPopupOnOpen(popup: HTMLElement, pointerOpened: boolean, ope
     (pointerOpened ? popup : initial ?? popup).focus({ preventScroll: true });
 }
 
-export function focusPopupButton(popup: HTMLElement, button: HTMLButtonElement, reveal: boolean) {
+export function focusPopupButton(popup: HTMLElement, button: HTMLButtonElement, reveal: boolean): void {
     button.focus({ preventScroll: true });
     if (!reveal) return;
     const viewport = popup.getBoundingClientRect(), item = button.getBoundingClientRect();
     popup.scrollTop += Math.min(0, item.top - viewport.top) + Math.max(0, item.bottom - viewport.bottom);
 }
 
-export function contextMenuPoint(event: MouseEvent) {
+export function contextMenuPoint(event: MouseEvent): { x: number; y: number; pointerOpened: boolean; } {
     return { x: event.clientX, y: event.clientY, pointerOpened: event.button === 2 || event instanceof PointerEvent && !!event.pointerType };
 }
 
-export function popupBounds(box: AnchorBounds, top: number, bottom: number, desiredHeight: number, gap = 2) {
+export function popupBounds(box: AnchorBounds, top: number, bottom: number, desiredHeight: number, gap = 2): {
+    left: number;
+    top: number;
+    width: number;
+    height: number;
+    upwards: boolean;
+} {
     const above = Math.max(0, box.top - top - gap - clearance), below = Math.max(0, bottom - box.bottom - gap - clearance);
     const upwards = desiredHeight > below && above > below;
     const height = Math.min(desiredHeight, upwards ? above : below);
     return { left: box.left, top: upwards ? box.top - gap - height : box.bottom + gap, width: box.width, height, upwards };
 }
 
-export function placePopup(menu: HTMLElement, config: PopupPosition) {
+export function placePopup(menu: HTMLElement, config: PopupPosition): { destroy(): void; } {
     const anchor = "anchor" in config ? config.anchor : null;
     const trigger = "anchor" in config ? config.trigger ?? anchor : null;
     const surface = "point" in config ? config.surface : undefined;
     const expanded = "expanded" in config && config.expanded;
     const panel = "viewport" in config && config.viewport ? null : anchor?.closest<HTMLElement>(".panel-content");
     const inset = panel ? parseFloat(getComputedStyle(panel).getPropertyValue("--panel-inset")) : 12;
-    function reveal() {
+    function reveal(): void {
         if (!expanded || !panel || !anchor) return;
         const space = innerHeight - anchor.getBoundingClientRect().bottom;
         if (space < 116) {
@@ -71,7 +77,7 @@ export function placePopup(menu: HTMLElement, config: PopupPosition) {
     }
     reveal();
     menu.showPopover();
-    function position() {
+    function position(): void {
         if ("point" in config) {
             const { x, y } = config.point, edge = Math.min(Math.max(clearance, y), innerHeight - clearance);
             const columns = [...menu.querySelectorAll(".menu-column")];
@@ -114,13 +120,13 @@ export function placePopup(menu: HTMLElement, config: PopupPosition) {
         menu.style.top = r.top + "px";
         menu.style.maxHeight = r.height + "px";
     }
-    function outside(event: PointerEvent) {
+    function outside(event: PointerEvent): void {
         const path = event.composedPath();
         if (trigger && path.includes(trigger) || path.includes(menu) ||
             expanded && path.some(n => n instanceof Element && n.matches(".reference-menu"))) return;
         config.close();
     }
-    function resizeWindow() {
+    function resizeWindow(): void {
         reveal();
         position();
     }

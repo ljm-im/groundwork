@@ -10,7 +10,7 @@ import { doubleClickTools, draftPointer, updatePreview } from "./geoTools.ts";
 import { controlSnap, sectionSnap, type SnapModifiers } from "./mapSnaps.ts";
 import { type GeoDraft } from "../../core/edit/types.ts";
 import { dragMapHit, hitsCurveControl, mapControlDrag, mapHoverHit, nextMapHit, type MapHit } from "../../render/map.ts";
-import { errorText, type Point } from "../types.ts";
+import { errorText, type Point, type Issue } from "../types.ts";
 import * as session from "./session.svelte.ts";
 import { wheelInput } from "./wheel.ts";
 
@@ -49,14 +49,14 @@ export function attachController(editor: session.Editor, canvas: HTMLCanvasEleme
         pinchScale = 0;
     }, { signal });
 
-    function beginPan(ev: PointerEvent, screen: Point, pan: "middle" | "space" | "stationary", click?: () => void) {
+    function beginPan(ev: PointerEvent, screen: Point, pan: "middle" | "space" | "stationary", click?: () => void): void {
         ev.preventDefault();
         editor.clearSectionReading("map");
         editor.pausedHoverPath = undefined;
         editor.hoverSelection();
         editor.gesture = { pan, screen, center: map.center.slice(), pointer: ev.pointerId, click };
     }
-    function stopSpacePan() {
+    function stopSpacePan(): void {
         if (!spaceHeld) return;
         spaceHeld = false;
         const gesture = editor.gesture;
@@ -65,7 +65,7 @@ export function attachController(editor: session.Editor, canvas: HTMLCanvasEleme
         if (hoverPoint) hoverFrame ||= requestAnimationFrame(updateHover);
     }
 
-    function pick(screen: Point, alternate: boolean, hover = false) {
+    function pick(screen: Point, alternate: boolean, hover = false): ReturnType<typeof nextMapHit> | { issues: Issue[] } {
         const view = editor.mapView!, hits = map.objectHits(view, screen);
         let hit: ReturnType<typeof nextMapHit>;
         if (hover) {
@@ -82,7 +82,7 @@ export function attachController(editor: session.Editor, canvas: HTMLCanvasEleme
         }
         return hit;
     }
-    function updateHover() {
+    function updateHover(): void {
         hoverFrame = 0;
         if (!editor.mapView || !editor.mapCurrent || !hoverPoint || editor.tool !== "select" || editor.gesture || editor.busy || spaceHeld) return;
         const reading = map.sectionLineReading(editor.mapView, hoverPoint, editor.plotSections);
@@ -94,9 +94,9 @@ export function attachController(editor: session.Editor, canvas: HTMLCanvasEleme
         const path = hit.pointCurve && part && selected ? [...geometrySelectionPath(selected), part] as const : hit.path;
         editor.hoverSelectionPath(path, role === "in" || role === "out" || role === "arc" ? role : undefined);
     }
-    function selectionChanged() {
+    function selectionChanged(): void {
         if (!hoverPoint) return;
-        const schedule = () => {
+        const schedule = (): void => {
             if (!signal.aborted && hoverPoint) hoverFrame ||= requestAnimationFrame(updateHover);
         };
         const work = editor.finishWork();
@@ -104,7 +104,7 @@ export function attachController(editor: session.Editor, canvas: HTMLCanvasEleme
         else queueMicrotask(schedule);
     }
     editor.selectionChanged = selectionChanged;
-    function hoverModifier(ev: KeyboardEvent) {
+    function hoverModifier(ev: KeyboardEvent): void {
         if (ev.key !== "Alt" || hoverAlternate === ev.altKey) return;
         hoverAlternate = ev.altKey;
         if (hoverPoint) hoverFrame ||= requestAnimationFrame(updateHover);
@@ -118,10 +118,10 @@ export function attachController(editor: session.Editor, canvas: HTMLCanvasEleme
         if (hit && (hit.path[0].kind === "mark" || selectionLayers(hit.path).part || !map.issueHits(view, screen).length))
             editor.openMapMenu(hit.path, ev, localCurveControl(hit));
     }, { signal });
-    function localCurveControl({ control, pointCurve }: MapHit) {
+    function localCurveControl({ control, pointCurve }: MapHit): MapHit["control"] {
         return control && pointCurve?.offset ? { ...control, point: geometryLocalPoint(pointCurve.offset, control.point) } : control;
     }
-    function beginPointer(ev: PointerEvent) {
+    function beginPointer(ev: PointerEvent): void {
         const screen = localPoint(ev), p = map.world(...screen);
         if (ev.button === 1) {
             beginPan(ev, screen, "middle");
@@ -146,14 +146,14 @@ export function attachController(editor: session.Editor, canvas: HTMLCanvasEleme
             return;
         }
     }
-    function selectClick(screen: Point, alternate: boolean) {
+    function selectClick(screen: Point, alternate: boolean): void {
         if (!editor.mapCurrent) return;
         const hit = pick(screen, alternate);
         if (hit && "issues" in hit) editor.pickMarkers(hit.issues);
         else editor.selectMapPath(hit?.path ?? null, hit?.fullPath);
         if (hoverPoint) hoverFrame ||= requestAnimationFrame(updateHover);
     }
-    function beginSelectionDrag(down: PointerEvent, screen: Point) {
+    function beginSelectionDrag(down: PointerEvent, screen: Point): void {
         editor.pausedHoverPath = undefined;
         editor.clearSectionReading("map");
         if (!editor.mapCurrent) return;
@@ -313,7 +313,7 @@ export function attachController(editor: session.Editor, canvas: HTMLCanvasEleme
         }
         moveGesture(ev, screen, p);
     }, { signal });
-    function moveGesture(ev: SnapModifiers & { pointerId: number }, screen: Point, p: Point) {
+    function moveGesture(ev: SnapModifiers & { pointerId: number }, screen: Point, p: Point): void {
         if (!editor.gesture) return;
         if (editor.gesture.pointer !== ev.pointerId) return;
         if ("pan" in editor.gesture) {
@@ -384,7 +384,7 @@ export function attachController(editor: session.Editor, canvas: HTMLCanvasEleme
         editor.hoverSelection();
     }, { signal });
 
-    async function finishGesture(ev: PointerEvent) {
+    async function finishGesture(ev: PointerEvent): Promise<void> {
         if (!editor.busy && editor.geoDraft?.down && !editor.gesture) {
             if (ev.type !== "pointercancel") {
                 try {
@@ -440,13 +440,13 @@ export function attachController(editor: session.Editor, canvas: HTMLCanvasEleme
             clearDrag();
         }
     }
-    function clearDrag() {
+    function clearDrag(): void {
         editor.dragMark = editor.dragLabel = editor.dragSection = undefined;
         editor.dragPreview = undefined;
         editor.dragCommitting = false;
         if (pointerInside && hoverPoint) hoverFrame ||= requestAnimationFrame(updateHover);
     }
-    function releasePointer(ev: PointerEvent, current = press) {
+    function releasePointer(ev: PointerEvent, current = press): void {
         if (current?.selectFrom && current.down.pointerId === ev.pointerId && editor.tool === "select") {
             const screen = localPoint(ev);
             if (!current.dragged && distance(screen, current.selectFrom) <= dragThreshold) {
@@ -485,7 +485,7 @@ export function attachController(editor: session.Editor, canvas: HTMLCanvasEleme
     canvas.addEventListener("auxclick", ev => ev.preventDefault(), { signal });
     document.addEventListener("keydown", hoverModifier, { signal });
     document.addEventListener("keyup", hoverModifier, { signal });
-    function refreshSnap(ev: KeyboardEvent) {
+    function refreshSnap(ev: KeyboardEvent): void {
         if ((ev.key !== "Shift" && ev.key !== "Control") || !lastPointer || editor.busy || spaceHeld) return;
         const { screen, pointerId } = lastPointer, at = map.world(...screen), gesture = editor.gesture;
         if (gesture && "snap" in gesture && gesture.snap && gesture.changed)

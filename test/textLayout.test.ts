@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { type Box } from "../src/core/math/geometry.ts";
 import { layoutText, textGap } from "../src/render/textLayout.ts";
 
-const entry = (id: string, priority: number, box: Box) => ({ id, priority, box });
+const entry = (id: string, priority: number, box: Box): { id: string; priority: number; box: Box; } => ({ id, priority, box });
 
 test("Map text sorts by priority and preserves input order at the same priority", () => {
     const box: Box = [0, 0, 12, 10];

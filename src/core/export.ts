@@ -48,7 +48,7 @@ export type GroundworkExport = {
 
 const text = new TextEncoder();
 
-function precision(n: number) {
+function precision(n: number): number {
     if (!Number.isFinite(n)) throw new Error("Geometry contains a non-finite value");
     return Number(n.toFixed(3)) || 0;
 }
@@ -82,7 +82,10 @@ function triangulatedGround({ origin: [west, north], step, width, height }: Expo
     };
 }
 
-function terrainArrays(terrain: Terrain) {
+function terrainArrays(terrain: Terrain): {
+    heights: Uint8Array<ArrayBuffer>;
+    surface: Uint8Array<ArrayBuffer>;
+} {
     const { width, height, size } = terrain.grid, { values, defined } = terrain.fields[heightId];
     const heights = npy(width, height, "<f4"), surface = npy(width, height, "|u1");
     const heightData = new DataView(heights.bytes.buffer, heights.dataAt);
@@ -95,7 +98,7 @@ function terrainArrays(terrain: Terrain) {
     return { heights: heights.bytes, surface: surface.bytes };
 }
 
-async function sha256(bytes: Uint8Array<ArrayBuffer>) {
+async function sha256(bytes: Uint8Array<ArrayBuffer>): Promise<string> {
     const hash = new Uint8Array(await crypto.subtle.digest("SHA-256", bytes));
     return Array.from(hash, byte => byte.toString(16).padStart(2, "0")).join("");
 }
@@ -106,7 +109,7 @@ export type ExportLocale = {
     readme: string;
 };
 
-export function exportProjectImage(terrain: Terrain, design: Design, image: ImageExport, { render }: ExportLocale) {
+export function exportProjectImage(terrain: Terrain, design: Design, image: ImageExport, { render }: ExportLocale): Promise<Uint8Array<ArrayBuffer>> {
     const { grid } = terrain, { width, height, step, size } = grid;
     if (image.kind === "relief") {
         const pixels = new Uint8ClampedArray(size * 4);
@@ -121,7 +124,7 @@ export function exportProjectImage(terrain: Terrain, design: Design, image: Imag
     }, options);
 }
 
-export async function exportProject({ design, resolved, terrain, issues }: ExportProject, commit: string, { render, readme }: ExportLocale) {
+export async function exportProject({ design, resolved, terrain, issues }: ExportProject, commit: string, { render, readme }: ExportLocale): Promise<Uint8Array<ArrayBuffer>> {
     const { grid } = terrain, { width, height, step } = grid;
     const terrainInfo: ExportTerrain = {
         origin: [grid.x(0), grid.y(0)], step, width, height, rowOrder: "north-to-south", triangulation: "northwest-southeast",

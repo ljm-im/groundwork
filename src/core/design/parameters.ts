@@ -1,4 +1,4 @@
-import { indexedName, MessageError, message, sequence, type MessagePart } from "../message.ts";
+import { indexedName, MessageError, message, sequence, type MessagePart, type Message } from "../message.ts";
 import { readAt, writeAt, type Address } from "./address.ts";
 import { declarationLabel, fieldSettings } from "./defaults.ts";
 import { expandKeys, functionParameters, functionTable, markParameters, matchesKey, parameterDefault, stripWidths, type NumericParameter } from "./functionTable.ts";
@@ -14,7 +14,7 @@ type Interpolation = { from: string; to: string; t: number };
 export type Slot = { key: string; owner: Owner; id: string; name: MessagePart; label: MessagePart; field: boolean; type: NumericParameter["type"];
     path: Address; resolvedPath: Address; aliases?: Address[]; location: Location; value: Expression; output?: Interpolation | true; spec?: NumericParameter };
 
-export function geoParameter(node: GeoNode, path: Address) {
+export function geoParameter(node: GeoNode, path: Address): ReturnType<typeof functionParameters>[number] | undefined {
     const [group, ...key] = path;
     const c = node.construction;
     if (group === "construction" && c.type === "strip") return stripWidths(c.of?.length === 2).find(p => matchesKey(p.key, key));
@@ -43,10 +43,10 @@ export function geoParameterName(d: Design, node: GeoNode, path: Address, contex
     return prefix.length ? sequence([...prefix, label], path.includes("nodes") ? "." : " ") : label;
 }
 
-export function parameters(d: Design, geoIndex?: number, curves = curveGraph(d), includeInactive = false) {
+export function parameters(d: Design, geoIndex?: number, curves = curveGraph(d), includeInactive = false): Map<string, Slot> {
     const slots = new Map<string, Slot>();
     function add(location: Location & { kind: Owner; id: string }, name: MessagePart, root: Address, property: Address, label: MessagePart,
-        type: NumericParameter["type"], fallback: Expression, output?: Slot["output"], spec?: NumericParameter, resolvedAt = location.path, aliases?: Address[]) {
+        type: NumericParameter["type"], fallback: Expression, output?: Slot["output"], spec?: NumericParameter, resolvedAt = location.path, aliases?: Address[]): void {
         const path = [...root, ...location.path], input = readAt(d, path);
         const { kind: owner, id } = location;
         const key = owner + ":" + id + (property.length ? "." + property.join(".") : "");
@@ -61,7 +61,7 @@ export function parameters(d: Design, geoIndex?: number, curves = curveGraph(d),
         const f = n.function, c = n.construction;
         const at = (path: Address): Location & { kind: "geo" } => ({ kind: "geo", id: n.id, index, path });
         check(f && Object.hasOwn(functionTable, f.type), "errors.invalid", at(["function", "type"]));
-        const addGeo = (path: Address, property: Address, p: NumericParameter, fallback = parameterDefault(p, n.id), output?: Slot["output"], resolvedAt = path, holder?: HolderSlot, labelAt = path) => {
+        const addGeo = (path: Address, property: Address, p: NumericParameter, fallback = parameterDefault(p, n.id), output?: Slot["output"], resolvedAt = path, holder?: HolderSlot, labelAt = path): void => {
             const aliases = holder && curves.holderPlacements(holder).filter(item => item !== holder && item.active)
                 .map(item => [...item.path, ...resolvedAt.slice(holder.location.path.length)]);
             const name = geoParameterName(d, n, labelAt) ?? message(p.label);
@@ -89,7 +89,7 @@ export function parameters(d: Design, geoIndex?: number, curves = curveGraph(d),
                     if (interpolates(v, quantity)) {
                         profile ??= lineProfile(line, d.grid.step / 8, quantity);
                         const span = profile.span(profile.nodeStation(j), ease);
-                        const ref = (k: number) => "geo:" + n.id + "." + keyFor(k).join(".");
+                        const ref = (k: number): string => "geo:" + n.id + "." + keyFor(k).join(".");
                         output = span ? { from: ref(span.a.index), to: ref(span.b.index), t: span.t } : true;
                     }
                     addGeo(["function", ...key], key, p, undefined, output, resolvedAt, slot.holder, ["function", ...lineKey, "nodes", j, quantity]);
@@ -109,10 +109,10 @@ export function parameters(d: Design, geoIndex?: number, curves = curveGraph(d),
     return slots;
 }
 
-export const slotDependencies = (slot: Slot) => typeof slot.output === "object" ? [slot.output.from, slot.output.to] : references(slot.value);
+export const slotDependencies = (slot: Slot): string[] => typeof slot.output === "object" ? [slot.output.from, slot.output.to] : references(slot.value);
 
-export const slotName = (s: Slot) => quotedLocation(s.name, s.owner === "input" ? undefined : s.label);
-export function canReference(slots: Map<string, Slot>, from: string | undefined, to: string) {
+export const slotName = (s: Slot): Message => quotedLocation(s.name, s.owner === "input" ? undefined : s.label);
+export function canReference(slots: Map<string, Slot>, from: string | undefined, to: string): boolean {
     const seen = new Set<string>();
     function reaches(key: string): boolean {
         if (key === from) return true;
@@ -123,7 +123,7 @@ export function canReference(slots: Map<string, Slot>, from: string | undefined,
     }
     return !from || !reaches(to);
 }
-export function parameterUsers(d: Design, match: (location: Location) => boolean, field?: string) {
+export function parameterUsers(d: Design, match: (location: Location) => boolean, field?: string): Slot[] {
     const curves = curveGraph(d), slots = parameters(d, undefined, curves, true);
     return [...slots.values()].filter(s => {
         const formula = readAt(d, s.path);
@@ -138,10 +138,10 @@ export function parameterUsers(d: Design, match: (location: Location) => boolean
     });
 }
 
-export const referenceSlots = (d: Design, kind: Owner | "field", id: string) =>
+export const referenceSlots = (d: Design, kind: Owner | "field", id: string): Slot[] =>
     parameterUsers(d, at => at.kind === kind && at.id === id, kind === "field" ? id : undefined);
 
-export function expressionLookup(d: Design, slot: (key: string) => Slot | undefined, unchanged?: (key: string) => Value | undefined, canonical = (key: string) => key) {
+export function expressionLookup(d: Design, slot: (key: string) => Slot | undefined, unchanged?: (key: string) => Value | undefined, canonical = (key: string) => key): (key: string) => Value {
     const values = new Map<string, Value>(), visiting: string[] = [];
     function get(key: string): Value {
         if (key.startsWith("field:")) {
@@ -178,7 +178,7 @@ export function expressionLookup(d: Design, slot: (key: string) => Slot | undefi
             visiting.pop();
         }
     }
-    function interpolation({ from, to, t }: Interpolation) {
+    function interpolation({ from, to, t }: Interpolation): number {
         const a = get(from) as number;
         const value = from === to ? a : profileMix(a, get(to) as number, t);
         if (!Number.isFinite(value)) throw new MessageError("errors.finite");
@@ -187,19 +187,25 @@ export function expressionLookup(d: Design, slot: (key: string) => Slot | undefi
     return get;
 }
 
-export function expressionGraph(d: Design, slots?: Map<string, Slot>, curves = curveGraph(d)) {
+type ExpressionGraph = {
+    slots: Map<string, Slot>;
+    key: (key: string, includeInactive?: boolean) => string;
+    get: (key: string) => Value;
+};
+
+export function expressionGraph(d: Design, slots?: Map<string, Slot>, curves = curveGraph(d)): ExpressionGraph {
     const all = slots ?? parameters(d, undefined, curves), key = curves.parameterKey;
     return { slots: all, key, get: expressionLookup(d, id => all.get(id), undefined, key) };
 }
 
-export const resolvedPaths = (slot: Slot) => [slot.resolvedPath, ...slot.aliases ?? []];
+export const resolvedPaths = (slot: Slot): Address[] => [slot.resolvedPath, ...slot.aliases ?? []];
 
-function resolvedReference(value: Value) {
+function resolvedReference(value: Value): string {
     if (typeof value === "number") return String(value);
     return [value.offset, ...value.terms.map(([field, coefficient]) => coefficient + " * {field:" + field + "}")].join(" + ");
 }
 
-export function resolveParameterValues(slots: Iterable<Slot>, get: (key: string) => Value) {
+export function resolveParameterValues(slots: Iterable<Slot>, get: (key: string) => Value): Map<Slot, Expression> {
     const values = new Map<Slot, Expression>(), errors: DesignProblem[] = [];
     for (const slot of slots) {
         try {
@@ -222,7 +228,7 @@ export function resolveDesign(source: Design, slots?: Map<string, Slot>, curves 
     const { get, slots: all } = expressionGraph(source, slots, curves), design = { ...source };
     // A placed curve can still share nodes with its authored shape. Copy each branch before writing.
     const copied = new WeakSet<object>([design]);
-    function replace(path: Address, value: unknown) {
+    function replace(path: Address, value: unknown): void {
         let parent: object = design;
         for (const [i, part] of path.slice(0, -1).entries()) {
             let child = readAt(parent, [part]) as object | undefined;

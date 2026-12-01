@@ -1,6 +1,6 @@
 import { type Point } from "./geometry.ts";
 
-export function insidePolygon(polygon: { points: Point[] }, point: Point) {
+export function insidePolygon(polygon: { points: Point[] }, point: Point): boolean {
     const [x, y] = point, points = polygon.points;
     let inside = false;
     for (let i = 0, j = points.length - 1; i < points.length; j = i++) {
@@ -10,7 +10,7 @@ export function insidePolygon(polygon: { points: Point[] }, point: Point) {
     return inside;
 }
 
-export function polygonArea(points: readonly Point[]) {
+export function polygonArea(points: readonly Point[]): number {
     const edges = points.flatMap((a, i) => {
         const b = points[(i + 1) % points.length];
         if (a[0] === b[0]) return [];
@@ -18,7 +18,7 @@ export function polygonArea(points: readonly Point[]) {
         return [{ left, right, slope: (right[1] - left[1]) / (right[0] - left[0]) }];
     }).sort((a, b) => a.left[0] - b.left[0]);
     const cuts = new Set(points.map(p => p[0]));
-    const yAt = ({ left, slope }: typeof edges[number], x: number) => left[1] + (x - left[0]) * slope;
+    const yAt = ({ left, slope }: typeof edges[number], x: number): number => left[1] + (x - left[0]) * slope;
     for (const [i, a] of edges.entries()) {
         for (let j = i + 1; j < edges.length && edges[j].left[0] < a.right[0]; j++) {
             const b = edges[j], start = b.left[0], end = Math.min(a.right[0], b.right[0]);

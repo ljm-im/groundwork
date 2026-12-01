@@ -23,7 +23,7 @@ declare global {
 
 // Installed before the editor loads on every navigation. Only the pickers, permission decision,
 // example response and injected failures are simulated. Successful writes close real OPFS streams.
-export function installPickers() {
+export function installPickers(): void {
     const state: Probe = {
         openName: "海岛 A.json", saveName: "新岛 B.json", permission: "granted", cancel: false, cancelOpen: false,
         fail: false, hold: false, release: null, exampleReads: 0, opens: 0, writes: 0, closes: 0, suggestions: [], events: []
@@ -33,7 +33,9 @@ export function installPickers() {
         const root = await navigator.storage.getDirectory(), file = await root.getFileHandle(name);
         return new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(await (await file.getFile()).arrayBuffer());
     };
-    async function handle(name: string, create: boolean) {
+    async function handle(name: string, create: boolean): Promise<FileSystemFileHandle & {
+        requestPermission(options: { mode: "readwrite" }): Promise<PermissionState>;
+    }> {
         const root = await navigator.storage.getDirectory(), file = await root.getFileHandle(name, { create });
         const read = file.getFile.bind(file), write = file.createWritable.bind(file);
         return Object.assign(file, {

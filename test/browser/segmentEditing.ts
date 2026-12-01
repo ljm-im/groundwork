@@ -4,11 +4,11 @@ import { arcGeometry, degreesFromBulge, pathBezier, pathHandle, segmentType, spl
 import { geometryPath } from "../../src/core/edit/geoControls.ts";
 import { defaultFunction, holdPoint } from "../../src/core/edit/geoNodes.ts";
 import { arcHandle } from "../../src/core/edit/paths.ts";
-import { type Curve, type Point } from "../../src/core/design/v5.ts";
+import { type Curve, type Point, type ResolvedDesign } from "../../src/core/design/v5.ts";
 import { distance } from "../../src/core/math/geometry.ts";
 import { mapColors, overlay, type Theme } from "../../src/render/palette.ts";
 import { fixtureSection, withNodeSlope, addLayer, openCurve, rect, syntheticDesign, fixtureCurve } from "../scenarios.ts";
-import { withCurveMap } from "./curveMapFixture.ts";
+import { withCurveMap, type Stroke } from "./curveMapFixture.ts";
 
 function segmentPoint(path: Curve, index: number, t = .5): Point {
     const a = path.nodes[index], b = path.nodes[(index + 1) % path.nodes.length];
@@ -17,7 +17,7 @@ function segmentPoint(path: Curve, index: number, t = .5): Point {
     return [cx + radius * Math.cos(at), cy + radius * Math.sin(at)];
 }
 
-function scene() {
+function scene(): Omit<import("../../src/app/types.ts").Design, "inputs"> & Pick<ResolvedDesign, "inputs"> {
     const design = syntheticDesign(), region = rect(-45, -18, -10, 12), hole = rect(-36, -8, -25, 4).outlines[0];
     for (const node of hole.curve.nodes) node.id = "hole-" + node.id;
     region.outlines.push(hole);
@@ -42,27 +42,27 @@ function scene() {
     return design;
 }
 
-export async function checkSegmentEditing(url: string) {
+export async function checkSegmentEditing(url: string): Promise<void> {
     await withCurveMap(url, "segment-editing", async page => {
         const { authored, boundary, cdp, click, curve, disk, drag, evaluate, frame, key, nodeTitles, paint, pixels, pointer,
             saved, screenshot, tap, tapLayer, text, translated, undo, wait } = page;
         const menu = ".context-menu", row = "[data-curve-segment]", prop = "#property-content";
-        const segmentTitle = () => text(row + " .subitem-label");
+        const segmentTitle = (): Promise<string> => text(row + " .subitem-label");
         const deleteButton = row + " [aria-label=删除线段]", removeItem = menu + " [data-option=delete-segment]";
-        const highlights = () => evaluate(width => window.curveMapProbe.strokes.filter(s => s.width > width), overlay.selectedWidth);
-        async function selectedStroke(dashed: boolean, theme: Theme = "light") {
+        const highlights = (): Promise<Stroke[]> => evaluate(width => window.curveMapProbe.strokes.filter(s => s.width > width), overlay.selectedWidth);
+        async function selectedStroke(dashed: boolean, theme: Theme = "light"): Promise<Stroke> {
             const strokes = (await highlights()).filter(s => s.alpha === 1);
             assert.equal(strokes.length, 1);
             const [stroke] = strokes;
             assert.deepEqual([stroke.width, stroke.color, stroke.alpha, stroke.dash], [4, mapColors[theme].accent, 1, dashed ? [...overlay.dash] : []]);
             return stroke;
         }
-        const menuGroups = () => evaluate(() => [...document.querySelectorAll(".context-menu .menu-column")].map(column =>
+        const menuGroups = (): Promise<string[][][]> => evaluate(() => [...document.querySelectorAll(".context-menu .menu-column")].map(column =>
             [...column.querySelectorAll(".menu-group")].map(group => [
                 group.querySelector(".group-name")!.textContent,
                 ...[...group.querySelectorAll("button")].map(button => button.textContent!.trim())
             ])));
-        const active = () => evaluate(() => {
+        const active = (): Promise<(string | number | undefined)[]> => evaluate(() => {
             const option = document.activeElement as HTMLElement;
             return [option.dataset.option, [...document.querySelectorAll(".context-menu .menu-column")].indexOf(option.closest(".menu-column")!)];
         });
@@ -259,7 +259,7 @@ export async function checkSegmentEditing(url: string) {
         assert.deepEqual(await evaluate(selector =>
             [...document.querySelectorAll(selector + " .param-name")].map(el => el.textContent),
         peak), ["位置", "高度", "半径", "半径起伏", "噪声尺度"]);
-        const height = () => evaluate(async () => (await window.terrainFieldHashes!()).fields.height);
+        const height = (): Promise<{ readonly values: string; readonly defined: string; }> => evaluate(async () => (await window.terrainFieldHashes!()).fields.height);
         const originalHeight = await height();
         await click(peak + " .numeric-face[aria-label=高度]");
         await wait(() => document.activeElement?.matches(".numeric-edit[aria-label=高度]"));
@@ -430,9 +430,9 @@ export async function checkSegmentEditing(url: string) {
         await key("Escape");
 
         const angleFace = row + " .numeric-face[aria-label=圆心角]", tangent = row + " button[aria-label=相切]";
-        const readShore = () => authored().then(d => geometryPath(page.owner(d, "C"), -1)!);
-        const readAngle = async () => Number(await text(angleFace));
-        const enterAngle = async (value: string) => {
+        const readShore = (): Promise<Curve> => authored().then(d => geometryPath(page.owner(d, "C"), -1)!);
+        const readAngle = async (): Promise<number> => Number(await text(angleFace));
+        const enterAngle = async (value: string): Promise<void> => {
             await click(angleFace);
             await wait(() => document.activeElement?.matches(".numeric-edit[aria-label=圆心角]"));
             await evaluate(() => document.getSelection()!.selectAllChildren(document.activeElement!));

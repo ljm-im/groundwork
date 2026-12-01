@@ -51,14 +51,14 @@ function linePoint(pointer: Point, edge: IndexedSegment<SnapLine>): Point {
     return mixPoint(a, b, segmentProjection(...pointer, edge));
 }
 
-function addToBucket<T>(buckets: Map<number, T[]>, bin: number, entry: T) {
+function addToBucket<T>(buckets: Map<number, T[]>, bin: number, entry: T): void {
     const bucket = buckets.get(bin);
     if (bucket) bucket.push(entry);
     else buckets.set(bin, [entry]);
 }
 
 export function indexSnapTargets(points: readonly SnapPoint[], lines: readonly SnapLine[], startScale: number) {
-    const cellSize = 4 * snapPixels / startScale, bin = (value: number) => Math.floor(value / cellSize);
+    const cellSize = 4 * snapPixels / startScale, bin = (value: number): number => Math.floor(value / cellSize);
     const columns = new Map<number, Map<number, SnapPoint[]>>();
     for (const target of points) {
         const i = bin(target.point[0]), j = bin(target.point[1]);
@@ -67,7 +67,7 @@ export function indexSnapTargets(points: readonly SnapPoint[], lines: readonly S
         addToBucket(column, j, target);
     }
     const segments = indexSegments(lines, cellSize);
-    function* bucketsNear<T>(buckets: Map<number, T>, value: number, gap: number) {
+    function* bucketsNear<T>(buckets: Map<number, T>, value: number, gap: number): Generator<T, void, unknown> {
         const first = bin(value - gap), last = bin(value + gap);
         if (last - first + 1 <= buckets.size && Number.isSafeInteger(first) && Number.isSafeInteger(last)) {
             for (let i = first; i <= last; i++) {
@@ -80,12 +80,12 @@ export function indexSnapTargets(points: readonly SnapPoint[], lines: readonly S
 
     return function snap(at: Point, scale: number, { alignmentPoints = [], exclude }: SnapOptions = {}): SnapResult {
         const gap = snapPixels / scale;
-        const excluded = (target: SnapPoint) => target.group === exclude?.group && exclude.indices?.includes(target.index);
+        const excluded = (target: SnapPoint): boolean | undefined => target.group === exclude?.group && exclude.indices?.includes(target.index);
         const nearby: SnapPoint[] = [];
         for (const column of bucketsNear(columns, at[0], gap))
             for (const bucket of bucketsNear(column, at[1], gap)) for (const target of bucket) nearby.push(target);
         const blocked = nearby.filter(excluded);
-        const collapses = (point: Point) => blocked.some(({ point: p }) => p[0] === point[0] && p[1] === point[1]);
+        const collapses = (point: Point): boolean => blocked.some(({ point: p }) => p[0] === point[0] && p[1] === point[1]);
         let closestPoint: SnapPoint | undefined, best = gap;
         for (const target of nearby) {
             if (excluded(target)) continue;
@@ -97,7 +97,7 @@ export function indexSnapTargets(points: readonly SnapPoint[], lines: readonly S
         if (closestPoint) return { point: [...closestPoint.point],
             snapped: true, guides: [{ kind: "point", point: closestPoint.point }] };
 
-        function metric(_x: number, _y: number, edge: IndexedSegment<SnapLine>) {
+        function metric(_x: number, _y: number, edge: IndexedSegment<SnapLine>): number {
             if (edge.segment.group === exclude?.group) return Infinity;
             const point = linePoint(at, edge);
             return collapses(point) ? Infinity : distance(point, at) ** 2;
@@ -115,7 +115,12 @@ export function indexSnapTargets(points: readonly SnapPoint[], lines: readonly S
         }
         if (edge) return { point: linePoint(at, edge), snapped: true };
 
-        function alignment(axis: 0 | 1) {
+        function alignment(axis: 0 | 1): {
+            from: Point;
+            point: Point;
+            gap: number;
+            distance: number;
+        } | undefined {
             let best: { from: Point; point: Point; gap: number; distance: number } | undefined;
             for (const from of alignmentPoints) {
                 const correction = Math.abs(from[axis] - at[axis]);

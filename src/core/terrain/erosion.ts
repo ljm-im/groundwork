@@ -3,7 +3,7 @@ import { createGrid, sample, gridSpec, type Grid, type GridSpec } from "../math/
 import { random } from "../math/noise.ts";
 import { workBuffer } from "../math/work.ts";
 
-export function erode(grid: Grid, eligible: Uint8Array, surface: Float32Array, config: Erosion, seed: number, shared = false) {
+export function erode(grid: Grid, eligible: Uint8Array, surface: Float32Array, config: Erosion, seed: number, shared = false): Float32Array {
     const { width, height, size, step } = grid;
     const scaled = new Float32Array(size);
     for (let k = 0; k < size; k++) scaled[k] = surface[k] / 30;
@@ -24,7 +24,7 @@ export function erode(grid: Grid, eligible: Uint8Array, surface: Float32Array, c
         }
     for (let i = 0; i < weights.length; i++) weights[i] /= sum;
     if (width <= 2 * rim || height <= 2 * rim) return delta;
-    const supported = (k: number) => eligible[k] && eligible[k + 1] && eligible[k + width] && eligible[k + width + 1];
+    const supported = (k: number): number => eligible[k] && eligible[k + 1] && eligible[k + width] && eligible[k + width + 1];
     const next = random(seed + 7),
         lifetime = Math.ceil(config.lifetime / step);
     const { inertia, capacity, minCapacity, deposition, erosion, evaporation, gravity } = config;
@@ -134,6 +134,6 @@ export function erosionSampler({ delta, coarse, eligible }: ErosionData) {
 }
 
 export function erodeAtSpacing(grid: Grid, eligible: Uint8Array, surface: Float32Array, config: Erosion & { spacing: number },
-    seed: number, cells: Int32Array) {
+    seed: number, cells: Int32Array): (k: number, x: number, y: number) => number {
     return erosionSampler(prepareErosion(grid, eligible, surface, config, seed, cells, false));
 }

@@ -9,7 +9,7 @@ import { indexSegments } from "../src/core/math/segmentIndex.ts";
 import { random } from "../src/core/math/noise.ts";
 import { addLayer, polygon, rect, resolvedRect, syntheticDesign } from "./scenarios.ts";
 
-function scan(p: Point, edges: Segment[], radius: number) {
+function scan(p: Point, edges: Segment[], radius: number): { index: number; at: Point; distance: number; } | undefined {
     let best = Infinity, index = -1, at: Point | undefined;
     for (const [i, { a, b }] of edges.entries()) {
         const q = mixPoint(a, b, projection(p[0], p[1], a, b));
@@ -24,7 +24,7 @@ function scan(p: Point, edges: Segment[], radius: number) {
 }
 
 const tolerance = .125;
-function shape(id: string, construction: Construction<number, "resolved">, below = new Map<string, RegionShape>()) {
+function shape(id: string, construction: Construction<number, "resolved">, below = new Map<string, RegionShape>()): RegionShape {
     return makeShape({ id, label: id, field: "height", construction, function: { type: "ground", value: 0 } }, below, tolerance);
 }
 
@@ -75,7 +75,7 @@ test("A strip range takes the first outline containing both of its node IDs", ()
     const outlines = [first, second];
     d.geoNodes.push(addLayer(d, "A", { type: "outline", outlines }, { type: "flat", amount: 1 }),
         addLayer(d, "B", { type: "strip", of: ["A"], widths: [1, 2], range: { from: "0", to: "1" } }, { type: "blend" }));
-    const spine = () => {
+    const spine = (): Point[][] => {
         const [source, strip] = resolveDesign(parseDesign(d)).geoNodes.slice(-2);
         const upper = makeShape(source, new Map(), tolerance);
         return makeShape(strip, new Map([["A", upper]]), tolerance).spine!.map(({ a, b }) => [a, b]);
@@ -91,7 +91,7 @@ test("Nested strips trace the same ordered segments as a full scan", () => {
     const a = shape("A", { type: "outline", outlines: [polygon([[-8, -4], [2, -7], [8, 3], [-3, 9]])] });
     const b = shape("B", resolvedRect(-7, -8, 10, 10));
     const c = shape("C", { type: "strip", of: ["A"], widths: [1, 2] }, new Map([["A", a]]));
-    const dense = (region: RegionShape) => ({ ...region, reach: undefined, boundary: () => trace({ ...region, reach: undefined }, tolerance) });
+    const dense = (region: RegionShape): RegionShape => ({ ...region, reach: undefined, boundary: () => trace({ ...region, reach: undefined }, tolerance) });
     assert.deepEqual(c.boundary(), dense(c).boundary());
     for (const references of [["C"], ["B", "C"]] satisfies Strip<number>["of"][]) {
         const construction: Construction<number> = { type: "strip", of: references, widths: [.5, 1.5] };

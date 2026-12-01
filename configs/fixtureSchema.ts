@@ -57,6 +57,6 @@ function check(value: unknown, type: ts.Type, path: string): string | undefined 
     return path + " does not match " + checker.typeToString(type);
 }
 
-export function undeclaredDesignField(value: unknown, name: string) {
+export function undeclaredDesignField(value: unknown, name: string): string | undefined {
     return check(value, design, name);
 }

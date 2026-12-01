@@ -26,7 +26,7 @@
     let linkedNode = $derived(page?.point && "node" in page.point && editor.vertex ? { id: page.id, control: editor.vertex } : undefined);
     let columns = $derived(menu?.issue ? issueMenuColumns(menu.issue) :
         menu && editor.selection ? contextMenuColumns(editor.project.resolved, editor.selection, !!menu.map, menu.control, linkedNode) : []);
-    function choose(id: string) {
+    function choose(id: string): void {
         const action = columns.flat().flatMap(group => group.items).find(item => item.id === id);
         editor.menu = null;
         action?.run(editor);

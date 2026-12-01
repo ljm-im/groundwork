@@ -12,7 +12,27 @@ export const layerNames = {
 
 const storageKey = "groundwork/map-display-v1";
 
-export function readDisplaySettings() {
+type DisplaySettings = {
+    layers: {
+        geoNodes: boolean;
+        geometry: boolean;
+        sections: boolean;
+        contours: boolean;
+        contourLabels: boolean;
+        labels: boolean;
+        marks: boolean;
+        issues: boolean;
+        grid: boolean;
+        fineGrid: boolean;
+    };
+    grid: {
+        mode: "meters" | "pixels";
+        meters: number;
+        pixels: number;
+    };
+};
+
+export function readDisplaySettings(): DisplaySettings {
     const layers = { ...layerDefaults }, grid = { ...gridDefaults };
     try {
         const stored = JSON.parse(localStorage.getItem(storageKey) ?? "null");
@@ -28,7 +48,7 @@ export function readDisplaySettings() {
     return { layers, grid };
 }
 
-export function saveDisplaySettings(layers: typeof layerDefaults, grid: GridDisplay) {
+export function saveDisplaySettings(layers: typeof layerDefaults, grid: GridDisplay): void {
     try {
         localStorage.setItem(storageKey, JSON.stringify({ layers, grid }));
     }

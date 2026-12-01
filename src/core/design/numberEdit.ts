@@ -1,7 +1,7 @@
 import { readAt, type Address } from "./address.ts";
 import { isBuiltin } from "./defaults.ts";
 import { gridStep, numericValid } from "./functionTable.ts";
-import { literalPattern } from "./expression.ts";
+import { literalPattern, type Value } from "./expression.ts";
 import { expressionGraph, expressionLookup, resolveParameterValues, resolvedPaths, slotDependencies, type Slot } from "./parameters.ts";
 import { check, type Location } from "./problems.ts";
 import { validFieldPrecision, validInputRange, validStripWidths } from "./validateGeo.ts";
@@ -29,7 +29,15 @@ function literalChange(design: Design, address: Address, value: Expression): Num
     return { address, value, resolved: [{ address, value }] };
 }
 
-export function numberEdits(design: Design, resolved: ResolvedDesign) {
+type NumberEdits = {
+    slots: Map<string, Slot>;
+    key: (key: string, includeInactive?: boolean) => string;
+    get: (key: string) => Value;
+    affected: (roots: Iterable<string>) => Set<string>;
+    validate: (address: Address, value: Expression) => NumberChange;
+};
+
+export function numberEdits(design: Design, resolved: ResolvedDesign): NumberEdits {
     const graph = expressionGraph(design), slots = graph.slots;
     const byAddress = new Map<string, Slot>(), order = new Map<string, number>(), readers = new Map<string, string[]>();
     for (const slot of slots.values()) {
@@ -43,7 +51,7 @@ export function numberEdits(design: Design, resolved: ResolvedDesign) {
         }
     }
 
-    function affected(roots: Iterable<string>) {
+    function affected(roots: Iterable<string>): Set<string> {
         const dirty = new Set([...roots].map(key => graph.key(key)));
         for (const key of dirty) for (const reader of readers.get(key) ?? []) dirty.add(reader);
         return dirty;
@@ -56,7 +64,7 @@ export function numberEdits(design: Design, resolved: ResolvedDesign) {
         check(!slot.output, "errors.overrideInterpolation", slot.location);
         const replacement = { ...slot, value };
         const dirty = affected([slot.key]);
-        const lookup = (key: string) => key === slot.key ? replacement : slots.get(key);
+        const lookup = (key: string): Slot | undefined => key === slot.key ? replacement : slots.get(key);
         const get = expressionLookup(design, lookup, key => dirty.has(key) ? undefined : graph.get(key), graph.key);
         const ordered = [...dirty].sort((a, b) => order.get(a)! - order.get(b)!);
         const values = resolveParameterValues(ordered.map(key => lookup(key)!), get);

@@ -5,7 +5,7 @@ import { parseDesign, serializeDesign } from "../../src/core/design/model.ts";
 import { geometryPath, type GeoControl, type GeometryTarget } from "../../src/core/edit/geoControls.ts";
 import { defaultFunction } from "../../src/core/edit/geoNodes.ts";
 import { setNodeMode, setSegment } from "../../src/core/edit/paths.ts";
-import { type Design, type Point } from "../../src/core/design/v5.ts";
+import { type Design, type Point, type ResolvedGeoNode, type Curve } from "../../src/core/design/v5.ts";
 import { distance } from "../../src/core/math/geometry.ts";
 import { mapColors, overlay } from "../../src/render/palette.ts";
 import { fixtureSection, withNodeSlope, addLayer, openCurve, rect, syntheticDesign, fixtureCurve } from "../scenarios.ts";
@@ -64,7 +64,7 @@ declare global {
     interface Window { curveMapProbe: Probe }
 }
 
-async function observeCurveMap() {
+async function observeCurveMap(): Promise<void> {
     const probe: Probe = { strokes: [], pathStrokes: [], arcStrokes: [], dots: [], ticks: [], mapText: [], geometryFills: [] };
     window.curveMapProbe = probe;
     const mapModule = "/src/render/map.ts", editorModule = "/src/app/state/session.svelte.ts", selectionModule = "/src/core/edit/selection.ts";
@@ -143,12 +143,12 @@ async function observeCurveMap() {
         draw.call(this, view, theme);
         const localOrigin = this.screen([0, 0]), box = this.canvas.getBoundingClientRect();
         const { root, holder, leaf } = selectionLayers(view.selectionPath), hover = selectionLayers(view.hoverPath);
-        const target = (selection: typeof root, placed: typeof holder) => {
+        const target = (selection: typeof root, placed: typeof holder): GeometryTarget | undefined => {
             const owner = selection?.kind === "geoNode" && view.project.design.geoNodes.find(n => n.id === selection.id);
             return owner && placed ? holderTarget(owner, placed) : undefined;
         };
         const geometry = target(root, holder), hoverKind = target(hover.root, hover.holder)?.kind;
-        const endpoint = (selection: typeof root, holder: typeof hover.holder) => selection?.kind === "section" && holder ?
+        const endpoint = (selection: typeof root, holder: typeof hover.holder): import("../../src/app/types.ts").Selection | undefined => selection?.kind === "section" && holder ?
             { ...selection, index: holder.index, role: "vertex" } : selection;
         const hoverRole = view.hoverHandle ?? hover.part?.kind ?? (hover.leaf?.kind === "holder" ? hoverKind : undefined);
         probe.frame = {
@@ -162,7 +162,7 @@ async function observeCurveMap() {
     };
 }
 
-function sample() {
+function sample(): Design {
     const design: Design = syntheticDesign(), mountain = defaultFunction(design, "mountain", newGeometryName);
     assert(mountain.type === "mountain");
     const line = openCurve(([[-40, 25], [-30, 25], [-20, 31], [-10, 25], [0, 25], [10, 30], [20, 25], [30, 25]] as Point[])
@@ -185,45 +185,69 @@ function sample() {
     ];
     design.sections = [fixtureSection(design, { id: "Q", label: "剖面线 Q", points: [[-28, 25], [26, 25]], showLabel: false })];
     return design;
-
 }
 
-function curveMap(browser: Chromium, design: Design, name: string, url: string) {
+type CurveMap = Chromium & {
+    frame: () => Promise<Frame>;
+    paint: () => Promise<void>;
+    disk: () => Promise<string>;
+    text: (selector: string) => Promise<string>;
+    authored: () => Promise<Design>;
+    owner: (d: Design, id: string) => ResolvedGeoNode;
+    curve: () => Promise<Curve>;
+    boundary: (d: Design, id: string) => Curve;
+    undo: () => Promise<void>;
+    penMode: () => Promise<string>;
+    nodeTitles: () => Promise<string[]>;
+    pixels: (f: Frame, [x, y]: Point, local?: boolean) => Point;
+    tap: (p: Point, modifiers?: number, button?: string, count?: number) => Promise<void>;
+    tapLayer: (p: Point, kind: NonNullable<View["selectionPath"]>[number]["kind"], owner?: string) => Promise<void>;
+    drag: (p: Point, modifiers?: number, preview?: () => Promise<void>) => Promise<void>;
+    tool: (category: "\u5730\u4EF6" | "\u6807\u8BB0", id: string) => Promise<void>;
+    open: (first?: boolean) => Promise<void>;
+    translated: (before: Point[], after: Point[], dx: number) => void;
+    assertSectionStroke: () => Promise<void>;
+    moveOverMap: () => Promise<void>;
+    pointer: (type: string, [x, y]: Point, modifiers?: number, button?: string, clickCount?: number) => Promise<void>;
+
+};
+
+function curveMap(browser: Chromium, design: Design, name: string, url: string): CurveMap {
     const { cdp, click, evaluate, wait, saved, fileAction } = browser;
-    const frame = () => evaluate((): Frame => {
+    const frame = (): Promise<Frame> => evaluate((): Frame => {
         const current = window.curveMapProbe.frame!, { left, top } = document.querySelector("#map")!.getBoundingClientRect();
         return { ...current, origin: [left + current.localOrigin[0], top + current.localOrigin[1]] };
     });
-    const paint = () => evaluate(() => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
-    const disk = () => evaluate(name => window.disk(name), name);
-    const text = (selector: string) => evaluate(s => document.querySelector<HTMLElement>(s)?.innerText.trim() ?? "", selector);
-    const authored = async () => parseDesign(await disk(), true);
-    const owner = (d: Design, id: string) => resolveDesign(d).geoNodes.find(n => n.id === id)!;
-    const curve = async () => geometryPath(owner(await authored(), "M"), -1)!;
-    const boundary = (d: Design, id: string) => geometryPath(owner(d, id), 0)!;
-    const undo = async () => {
+    const paint = (): Promise<void> => evaluate(() => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
+    const disk = (): Promise<string> => evaluate(name => window.disk(name), name);
+    const text = (selector: string): Promise<string> => evaluate(s => document.querySelector<HTMLElement>(s)?.innerText.trim() ?? "", selector);
+    const authored = async (): Promise<Design> => parseDesign(await disk(), true);
+    const owner = (d: Design, id: string): ResolvedGeoNode => resolveDesign(d).geoNodes.find(n => n.id === id)!;
+    const curve = async (): Promise<Curve> => geometryPath(owner(await authored(), "M"), -1)!;
+    const boundary = (d: Design, id: string): Curve => geometryPath(owner(d, id), 0)!;
+    const undo = async (): Promise<void> => {
         await click("#undo");
         await saved();
         await paint();
     };
     const group = "[aria-label=单击放置的节点]";
-    const penMode = () => text(group + " [aria-pressed=true]");
-    const nodeTitles = () => evaluate(() => [...document.querySelectorAll("[data-curve-node] .subitem-label")].map(el => el.textContent));
+    const penMode = (): Promise<string> => text(group + " [aria-pressed=true]");
+    const nodeTitles = (): Promise<string[]> => evaluate(() => [...document.querySelectorAll("[data-curve-node] .subitem-label")].map(el => el.textContent));
     const pixels = (f: Frame, [x, y]: Point, local = false): Point => {
         const [a, b] = local ? f.localOrigin : f.origin;
         return [a + x * f.scale, b - y * f.scale];
     };
-    async function mouse(type: string, [x, y]: Point, modifiers = 0, button = "left", clickCount = 1) {
+    async function mouse(type: string, [x, y]: Point, modifiers = 0, button = "left", clickCount = 1): Promise<void> {
         await cdp("Input.dispatchMouseEvent", { type, x, y, modifiers, button, clickCount,
             buttons: type === "mouseReleased" || button === "none" ? 0 : button === "right" ? 2 : 1 });
     }
-    async function tap(p: Point, modifiers = 0, button = "left", count = 1) {
+    async function tap(p: Point, modifiers = 0, button = "left", count = 1): Promise<void> {
         const at = pixels(await frame(), p);
         await mouse("mousePressed", at, modifiers, button, count);
         await mouse("mouseReleased", at, modifiers, button, count);
         await paint();
     }
-    async function tapLayer(p: Point, kind: NonNullable<View["selectionPath"]>[number]["kind"], owner?: string) {
+    async function tapLayer(p: Point, kind: NonNullable<View["selectionPath"]>[number]["kind"], owner?: string): Promise<void> {
         for (let i = 0; i < 4; i++) {
             await tap(p);
             const path = (await frame()).selectionPath;
@@ -231,7 +255,7 @@ function curveMap(browser: Chromium, design: Design, name: string, url: string) 
         }
         assert.fail("No " + kind + " layer at " + p.join(",") + " for " + (owner ?? "any object"));
     }
-    async function drag(p: Point, modifiers = 0, preview?: () => Promise<void>) {
+    async function drag(p: Point, modifiers = 0, preview?: () => Promise<void>): Promise<void> {
         const [x, y] = pixels(await frame(), p), to: Point = [x + 30, y];
         await mouse("mousePressed", [x, y], modifiers);
         await mouse("mouseMoved", to, modifiers);
@@ -243,7 +267,7 @@ function curveMap(browser: Chromium, design: Design, name: string, url: string) 
         await saved();
         await paint();
     }
-    async function open(first = false) {
+    async function open(first = false): Promise<void> {
         await cdp("Page.navigate", { url: url + "?scene=" + name + "&first=" + first });
         await wait(() => document.querySelector(".empty-state"));
         await evaluate(observeCurveMap);
@@ -262,16 +286,16 @@ function curveMap(browser: Chromium, design: Design, name: string, url: string) 
         await click("#fit");
         await paint();
     }
-    async function tool(category: "地件" | "标记", id: string) {
+    async function tool(category: "地件" | "标记", id: string): Promise<void> {
         await click(category === "地件" ? "[data-tab=terrain]" : "[data-tab=marks]");
         await click("button[aria-label=新建" + category + "]");
         await click(".creation-menu [data-option=" + id + "]");
     }
-    function translated(before: Point[], after: Point[], dx: number) {
+    function translated(before: Point[], after: Point[], dx: number): void {
         assert.equal(after.length, before.length);
         for (const [i, [x, y]] of before.entries()) assert(distance(after[i], [x + dx, y]) < .02, JSON.stringify({ before, after, dx }));
     }
-    async function assertSectionStroke() {
+    async function assertSectionStroke(): Promise<void> {
         const f = await frame(), endpoints = f.section!.map(p => pixels(f, p, true));
         const strokes = await evaluate(() => window.curveMapProbe.strokes);
         const lines = strokes.filter(s => s.points.length === 2 && s.color === mapColors.light.accent && s.width === overlay.selectedWidth &&
@@ -279,7 +303,7 @@ function curveMap(browser: Chromium, design: Design, name: string, url: string) 
         assert.equal(lines.length, 1, "The section body is one stroke at its current position");
         assert.deepEqual(lines[0].dash, []);
     }
-    async function moveOverMap() {
+    async function moveOverMap(): Promise<void> {
         const center = await evaluate(() => {
             const box = document.querySelector("#map")!.getBoundingClientRect();
             return [box.left + box.width * .42, box.top + box.height * .4] as Point;
@@ -290,7 +314,7 @@ function curveMap(browser: Chromium, design: Design, name: string, url: string) 
     return { ...browser, frame, paint, disk, text, authored, owner, curve, boundary, undo, penMode, nodeTitles, pixels, tap, tapLayer, drag, tool, open, translated, assertSectionStroke, moveOverMap, pointer: mouse };
 }
 
-export async function withCurveMap(url: string, scene: string, check: (page: ReturnType<typeof curveMap>) => Promise<void>, design = sample(), platform?: string) {
+export async function withCurveMap(url: string, scene: string, check: (page: ReturnType<typeof curveMap>) => Promise<void>, design = sample(), platform?: string): Promise<void> {
     const browser = await startChromium(), page = curveMap(browser, design, scene + ".json", url);
     const { cdp } = browser;
     try {

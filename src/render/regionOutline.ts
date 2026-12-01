@@ -7,11 +7,11 @@ type Vertex = {
     edges: number[];
 };
 
-export function tracePaths(segments: readonly Segment[], step: number) {
+export function tracePaths(segments: readonly Segment[], step: number): { points: Point[]; closed: boolean; }[] {
     if (!segments.length) return [];
     const tolerance = step / 1000, size = step / 2, [x0, y0] = segments[0].a;
     const buckets = new Map<number, Map<number, Vertex[]>>();
-    function vertex(point: Point) {
+    function vertex(point: Point): Vertex {
         const x = point[0] - x0, y = point[1] - y0;
         for (let j = Math.round((y - tolerance) / size); j <= Math.round((y + tolerance) / size); j++) {
             const row = buckets.get(j);
@@ -36,7 +36,7 @@ export function tracePaths(segments: readonly Segment[], step: number) {
         return [start, end] as const;
     });
     const used = new Uint8Array(edges.length), paths: { points: Point[]; closed: boolean }[] = [];
-    function walk(start: Vertex, edge: number) {
+    function walk(start: Vertex, edge: number): void {
         const points = [start.point];
         let at = start;
         while (edge >= 0) {
@@ -61,7 +61,7 @@ export function tracePaths(segments: readonly Segment[], step: number) {
 
 const outlines = new WeakMap<Region, { path: Path2D; closed: boolean }>();
 
-export function regionOutline(region: Region, spacing: number) {
+export function regionOutline(region: Region, spacing: number): { path: Path2D; closed: boolean; } {
     const cached = outlines.get(region);
     if (cached) return cached;
     const path = new Path2D(), edges = region.shape.boundary();

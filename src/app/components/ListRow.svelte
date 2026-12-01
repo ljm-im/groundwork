@@ -180,7 +180,7 @@
         onmouseenter,
         onmouseleave
     }: Props = $props();
-    function menu(event: MouseEvent) {
+    function menu(event: MouseEvent): void {
         if (!onmenu) return;
         event.preventDefault();
         onmenu(event);

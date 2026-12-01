@@ -13,7 +13,17 @@ export type GridSpec = {
     /** Square cell width in metres. */
     step: number;
 };
-export type Grid = ReturnType<typeof createGrid>;
+export type Grid = GridSpec & {
+    width: number;
+    height: number;
+    size: number;
+    x: (i: number) => number;
+    y: (j: number) => number;
+    col: (px: number) => number;
+    row: (py: number) => number;
+    index: (px: number, py: number) => number;
+    point: (k: number) => Point;
+};
 export function gridSpec({ xMin, xMax, yMin, yMax, step }: Grid): GridSpec {
     return { xMin, xMax, yMin, yMax, step };
 }
@@ -29,15 +39,15 @@ export function canvasFrame(grid: Grid): GridFrame {
     return { left: 0, top: 0, width: grid.width, height: grid.height };
 }
 
-export const clamp = (x: number, lo = 0, hi = 1) => Math.max(lo, Math.min(hi, x));
-export const smooth = (x: number) => {
+export const clamp = (x: number, lo = 0, hi = 1): number => Math.max(lo, Math.min(hi, x));
+export const smooth = (x: number): number => {
     const t = clamp(x);
     return t * t * (3 - 2 * t);
 };
-export const distance = (a: Point, b: Point) => Math.hypot(b[0] - a[0], b[1] - a[1]);
+export const distance = (a: Point, b: Point): number => Math.hypot(b[0] - a[0], b[1] - a[1]);
 export const mixPoint = (a: Point, b: Point, t: number): Point => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
 export const advance = (p: Point, angle: number, length: number): Point => [p[0] + Math.cos(angle) * length, p[1] + Math.sin(angle) * length];
-export const bearing = (a: Point, b: Point) => Math.atan2(b[1] - a[1], b[0] - a[0]);
+export const bearing = (a: Point, b: Point): number => Math.atan2(b[1] - a[1], b[0] - a[0]);
 
 export function bounds(points: Point[]): Box {
     let x0 = Infinity,
@@ -53,13 +63,13 @@ export function bounds(points: Point[]): Box {
     return [x0, y0, x1, y1];
 }
 
-export function projection(x: number, y: number, a: Point, b: Point) {
+export function projection(x: number, y: number, a: Point, b: Point): number {
     const dx = b[0] - a[0],
         dy = b[1] - a[1];
     return clamp(((x - a[0]) * dx + (y - a[1]) * dy) / (dx * dx + dy * dy || 1));
 }
 
-export function nearest(x: number, y: number, points: Point[], closed = false) {
+export function nearest(x: number, y: number, points: Point[], closed = false): { distance: number; segment: number; t: number; } {
     let squared = Infinity,
         segment = 0,
         t = 0;
@@ -174,7 +184,7 @@ export function normalProjection(points: Point[], closed = false, corners?: Read
     };
 }
 
-export function stations(points: Point[]) {
+export function stations(points: Point[]): Float64Array<ArrayBuffer> {
     const s = new Float64Array(points.length);
     for (let i = 1; i < s.length; i++) s[i] = s[i - 1] + distance(points[i - 1], points[i]);
     return s;
@@ -183,7 +193,7 @@ export function stations(points: Point[]) {
 export function spline(points: Point[], closed: boolean, divisions: number): Point[] {
     const count = points.length,
         out = [];
-    const get = (i: number) => points[closed ? (i + count) % count : clamp(i, 0, count - 1)];
+    const get = (i: number): Point => points[closed ? (i + count) % count : clamp(i, 0, count - 1)];
     for (let i = 0; i < (closed ? count : count - 1); i++) {
         const a = get(i - 1),
             b = get(i),
@@ -200,14 +210,14 @@ export function spline(points: Point[], closed: boolean, divisions: number): Poi
     return out;
 }
 
-export function createGrid(spec: GridSpec) {
+export function createGrid(spec: GridSpec): Grid {
     const { xMin, xMax, yMin, yMax, step } = spec;
     const width = Math.round((xMax - xMin) / step),
         height = Math.round((yMax - yMin) / step);
-    const x = (i: number) => xMin + (i + .5) * step,
-        y = (j: number) => yMax - (j + .5) * step;
-    const col = (px: number) => clamp(Math.floor((px - xMin) / step), 0, width - 1);
-    const row = (py: number) => clamp(Math.floor((yMax - py) / step), 0, height - 1);
+    const x = (i: number): number => xMin + (i + .5) * step,
+        y = (j: number): number => yMax - (j + .5) * step;
+    const col = (px: number): number => clamp(Math.floor((px - xMin) / step), 0, width - 1);
+    const row = (py: number): number => clamp(Math.floor((yMax - py) / step), 0, height - 1);
     return {
         ...spec,
         width,
@@ -222,7 +232,7 @@ export function createGrid(spec: GridSpec) {
     };
 }
 
-export function sample(grid: Grid, field: ArrayLike<number>, px: number, py: number) {
+export function sample(grid: Grid, field: ArrayLike<number>, px: number, py: number): number {
     const fx = clamp((px - grid.xMin) / grid.step - .5, 0, grid.width - 1);
     const fy = clamp((grid.yMax - py) / grid.step - .5, 0, grid.height - 1);
     const i = Math.floor(fx), j = Math.floor(fy), k = j * grid.width + i;
@@ -232,7 +242,7 @@ export function sample(grid: Grid, field: ArrayLike<number>, px: number, py: num
         (field[k + down] * (1 - ax) + field[k + down + right] * ax) * ay;
 }
 
-export function onCanvas(grid: Grid, mask: Uint8Array, x: number, y: number) {
+export function onCanvas(grid: Grid, mask: Uint8Array, x: number, y: number): boolean {
     return x >= grid.xMin && x < grid.xMax && y > grid.yMin && y <= grid.yMax && !!mask[grid.index(x, y)];
 }
 
@@ -267,7 +277,7 @@ export function sampleDefined(grid: Grid, field: ArrayLike<number>, mask: Uint8A
 }
 
 // The visitor receives row-major indices relative to the frame.
-export function eachCell(grid: Grid, box: Box, margin: number, visit: (index: number, x: number, y: number) => void, frame = canvasFrame(grid)) {
+export function eachCell(grid: Grid, box: Box, margin: number, visit: (index: number, x: number, y: number) => void, frame = canvasFrame(grid)): void {
     const left = Math.max(frame.left, grid.col(box[0] - margin)),
         right = Math.min(frame.left + frame.width - 1, grid.col(box[2] + margin));
     const top = Math.max(frame.top, grid.row(box[3] + margin)),
@@ -280,7 +290,7 @@ export function eachCell(grid: Grid, box: Box, margin: number, visit: (index: nu
 
 // Restrict exact segment-distance work to the band where the caller uses it.
 export function polygonField(grid: Grid, polygon: Point[], reach: number, frame = canvasFrame(grid),
-    dist: Float32Array = new Float32Array(frame.width * frame.height)) {
+    dist: Float32Array = new Float32Array(frame.width * frame.height)): Float32Array {
     const { left, top, width, height } = frame;
     dist.fill(reach);
     for (let i = 0; i < polygon.length; i++) {

@@ -18,8 +18,8 @@ export function messageRenderer(translate: (key: TranslationKey, params?: Record
     return render;
 }
 
-export const renderMessages = (instance: i18n) => messageRenderer((key, params) => instance.t(key, { ...params } as TOptions));
+export const renderMessages = (instance: i18n): RenderMessage => messageRenderer((key, params) => instance.t(key, { ...params } as TOptions));
 
-export function renderIssue(issue: Issue, render: RenderMessage) {
+export function renderIssue(issue: Issue, render: RenderMessage): Omit<Issue, "message" | "label"> & { message: string; label: string | undefined } {
     return { ...issue, message: render(issue.message), label: issue.label && render(issue.label) };
 }

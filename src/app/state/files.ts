@@ -31,7 +31,7 @@ declare global {
 export type FileAction = "new" | "open";
 export type SaveState = "saved" | "dirty" | "saving" | "failed";
 
-function cancelled(error: unknown) {
+function cancelled(error: unknown): boolean {
     return typeof error === "object" && error !== null && "name" in error && error.name === "AbortError";
 }
 
@@ -51,7 +51,7 @@ export class DesignFiles {
     constructor(editor: session.Editor) {
         this.editor = editor;
     }
-    async start() {
+    async start(): Promise<void> {
         if (!this.supported) return;
         let stored: string | null;
         try {
@@ -75,7 +75,7 @@ export class DesignFiles {
             this.editor.message(i18n.t("files.draftFailed", { reason: errorText(error) }));
         }
     }
-    remember(pending?: Design | string) {
+    remember(pending?: Design | string): void {
         const e = this.editor, keep = this.unbound || e.dirty || pending !== undefined;
         try {
             if (keep) localStorage.setItem(draftKey, JSON.stringify({
@@ -89,13 +89,13 @@ export class DesignFiles {
             if (keep) e.message(i18n.t("files.draftUnavailable"));
         }
     }
-    private status(state: SaveState) {
+    private status(state: SaveState): void {
         const e = this.editor;
         e.saveState = state;
         e.dirty = e.history.dirty || state === "saving" || state === "failed";
         this.remember();
     }
-    syncHistory(changed: boolean) {
+    syncHistory(changed: boolean): void {
         const e = this.editor;
         if (changed) {
             this.original = null;
@@ -107,7 +107,7 @@ export class DesignFiles {
         if (e.saveState === "saving" || !changed && e.saveState === "failed") this.status(e.saveState);
         else this.status(e.history.dirty || this.handle && !this.writable ? "dirty" : "saved");
     }
-    private restore(text: string, filename: string, unbound: boolean, dirty: boolean, pending?: string) {
+    private restore(text: string, filename: string, unbound: boolean, dirty: boolean, pending?: string): Promise<void> | undefined {
         const e = this.editor;
         return e.working(i18n.t("files.restoringDraft"), async () => {
             let recovered = false;
@@ -126,7 +126,7 @@ export class DesignFiles {
     }
     private install(design: Design | string, filename: string, source: {
         handle?: DesignHandle; writable?: boolean; original?: string; unbound?: boolean; recovered?: "clean" | "dirty";
-    } = {}) {
+    } = {}): Promise<void> {
         const e = this.editor;
         return session.timed("terrain-editor:first", async () => {
             const project = await e.replace(design, true);
@@ -149,7 +149,7 @@ export class DesignFiles {
             flushSync();
         });
     }
-    async choose(action: FileAction, confirmed = false) {
+    async choose(action: FileAction, confirmed = false): Promise<void> {
         const e = this.editor;
         if (!this.supported || e.busy || e.gesture) return;
         commitFocusedInput();
@@ -174,7 +174,7 @@ export class DesignFiles {
             if (!cancelled(error)) e.message(i18n.t(action === "new" ? "files.createFailed" : "files.openFailed", { reason: errorText(error) }));
         });
     }
-    private async permission(handle: DesignHandle) {
+    private async permission(handle: DesignHandle): Promise<boolean> {
         try {
             return await handle.requestPermission({ mode: "readwrite" }) === "granted";
         }
@@ -182,7 +182,7 @@ export class DesignFiles {
             return false;
         }
     }
-    async open(handle: DesignHandle) {
+    async open(handle: DesignHandle): Promise<void> {
         const writable = await this.permission(handle);
         const file = await handle.getFile();
         // Keep a UTF-8 BOM, original whitespace and line endings for an untouched design.
@@ -190,7 +190,7 @@ export class DesignFiles {
         await this.install(text.replace(/^\uFEFF/, ""), file.name, { handle, writable, original: text });
         this.editor.message(writable ? i18n.t("files.opened", { name: file.name }) : permissionWarning);
     }
-    private writeTo(target: DesignHandle, manual = false, bind = false) {
+    private writeTo(target: DesignHandle, manual = false, bind = false): Promise<void> {
         const e = this.editor, handle = this.handle, history = e.history;
         const canonical = history.states[history.index];
         this.status("saving");
@@ -219,11 +219,11 @@ export class DesignFiles {
             }
         });
     }
-    async export(image?: ImageExport) {
+    async export(image?: ImageExport): Promise<void> {
         const e = this.editor;
         if (!this.supported || !e.project || e.busy || e.gesture || e.fileRequest || this.choosingExport) return;
         const history = e.history, baseName = this.unbound ? "project" : e.filename.replace(/\.json$/i, "") || "project";
-        const report = (error: unknown) => e.message(i18n.t("files.exportFailed", { reason: errorText(error) }));
+        const report = (error: unknown): void => e.message(i18n.t("files.exportFailed", { reason: errorText(error) }));
         this.choosingExport = true;
         try {
             const suffix = !image ? i18n.t("export.materialsSuffix") : image.kind === "relief" ? i18n.t("export.reliefSuffix") :
@@ -247,7 +247,7 @@ export class DesignFiles {
         }
     }
 
-    async save(saveAs = false) {
+    async save(saveAs = false): Promise<void> {
         const e = this.editor;
         if (!e.project || e.busy || e.gesture || e.fileRequest) return;
         const history = e.history, handle = this.handle;

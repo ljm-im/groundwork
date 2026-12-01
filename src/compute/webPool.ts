@@ -1,6 +1,6 @@
 import { ThreadPool, type TaskPort } from "./pool.ts";
 
-export async function webPool() {
+export async function webPool(): Promise<ThreadPool> {
     const size = self.crossOriginIsolated ? Math.max(0, navigator.hardwareConcurrency - 2) : 0;
     const helpers: { worker: Worker; port: MessagePort }[] = [];
     try {

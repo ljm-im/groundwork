@@ -9,18 +9,24 @@ import { addLayer, fixtureMark, rect, syntheticDesign } from "../scenarios.ts";
 import { createBrowserServer } from "./chromium.ts";
 import { withCurveMap } from "./curveMapFixture.ts";
 
-export async function checkWorkerExport(url: string, commit: string, shared: boolean) {
+export async function checkWorkerExport(url: string, commit: string, shared: boolean): Promise<void> {
     const design = syntheticDesign(), authored = "导出时尚未保存的项目描述。", filename = "交付 A.zip";
     const scene = "export-terrain", output = "已导出“" + filename + "”";
     design.prompt = "打开文件时的项目描述。";
     design.geoNodes[0].function = { type: "ground", value: 4.12532 };
     design.marks.push(fixtureMark(design, { id: "A", kind: "text", label: "A", point: [2.1234, 3.5678], follow: "map" }));
     await withCurveMap(url, scene, async ({ cdp, click, evaluate, idle, saved, wait, text, disk, fileAction }) => {
-        const read = async (name = filename) => Uint8Array.from(await evaluate(async name => {
+        const read = async (name = filename): Promise<Uint8Array<ArrayBuffer>> => Uint8Array.from(await evaluate(async name => {
             const root = await navigator.storage.getDirectory(), handle = await root.getFileHandle(name);
             return Array.from(new Uint8Array(await (await handle.getFile()).arrayBuffer()));
         }, name));
-        const snapshot = () => evaluate(() => {
+        const snapshot = (): Promise<{
+            index: number;
+            saved: string;
+            states: string[];
+            filename: string;
+            saveState: import("../../src/app/state/files.ts").SaveState;
+        }> => evaluate(() => {
             const e = window.curveMapProbe.editor!;
             return { index: e.history.index, saved: e.history.saved, states: e.history.states, filename: e.filename, saveState: e.saveState };
         });
@@ -76,7 +82,7 @@ export async function checkWorkerExport(url: string, commit: string, shared: boo
 
         const project = new Project(parseDesign({ ...design, prompt: authored }));
         const { values, defined } = project.terrain.fields.height;
-        const hash = (data: Float32Array | Uint8Array) =>
+        const hash = (data: Float32Array | Uint8Array): string =>
             createHash("sha256").update(new Uint8Array(data.buffer, data.byteOffset, data.byteLength)).digest("hex");
         assert.deepEqual(state.fields.height, { values: hash(values), defined: hash(defined) });
         assert.deepEqual(state.issues, JSON.parse(JSON.stringify(project.issues)));
@@ -160,7 +166,7 @@ declare global {
     interface Window { releaseImageRange?: () => void }
 }
 
-export function checkImageExport(url: string) {
+export function checkImageExport(url: string): Promise<void> {
     const design = syntheticDesign("ground");
     design.fields.F = { label: "基质", unit: "%", precision: .25 };
     design.fields.U = { label: "空场" };
@@ -188,9 +194,9 @@ export function checkImageExport(url: string) {
         assert(await evaluate(() => [...document.querySelectorAll<HTMLInputElement>("#image-min, #image-max")].every(input => input.disabled)));
         assert.equal(await text(dialog + " [aria-label=场]"), "基质");
         await evaluate(() => window.releaseImageRange!());
-        const range = () => evaluate(() => ["#image-min", "#image-max"].map(s => document.querySelector<HTMLInputElement>(s)!.valueAsNumber));
-        const ready = () => wait(() => !document.querySelector<HTMLInputElement>("#image-min")?.disabled);
-        const selectField = async (id: string) => {
+        const range = (): Promise<number[]> => evaluate(() => ["#image-min", "#image-max"].map(s => document.querySelector<HTMLInputElement>(s)!.valueAsNumber));
+        const ready = (): Promise<void> => wait(() => !document.querySelector<HTMLInputElement>("#image-min")?.disabled);
+        const selectField = async (id: string): Promise<void> => {
             await click(dialog + " [aria-label=场]");
             await click(dialog + " .choices [data-option=" + id + "]");
             await ready();
@@ -225,7 +231,7 @@ export function checkImageExport(url: string) {
         await click(submit);
         await wait(() => document.querySelector("#toast")?.textContent === "已导出“A.png”");
         await idle();
-        const read = async (name: string) => Uint8Array.from(await evaluate(async name => {
+        const read = async (name: string): Promise<Uint8Array<ArrayBuffer>> => Uint8Array.from(await evaluate(async name => {
             const entry = await (await navigator.storage.getDirectory()).getFileHandle(name);
             return Array.from(new Uint8Array(await (await entry.getFile()).arrayBuffer()));
         }, name));
@@ -246,7 +252,7 @@ export function checkImageExport(url: string) {
     }, design);
 }
 
-export async function checkUnsharedExport() {
+export async function checkUnsharedExport(): Promise<void> {
     const server = await createBrowserServer(false);
     try {
         await server.listen();

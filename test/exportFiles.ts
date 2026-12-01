@@ -3,12 +3,12 @@ import { crc32, inflateSync } from "node:zlib";
 import { type GroundworkExport } from "../src/core/export.ts";
 
 const text = new TextDecoder();
-const viewOf = (bytes: Uint8Array) => new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+const viewOf = (bytes: Uint8Array): DataView => new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
 
-export function readZip(bytes: Uint8Array) {
+export function readZip(bytes: Uint8Array): Map<string, Uint8Array> {
     const view = viewOf(bytes), end = bytes.length - 22;
-    const u16 = (offset: number) => view.getUint16(offset, true);
-    const u32 = (offset: number) => view.getUint32(offset, true);
+    const u16 = (offset: number): number => view.getUint16(offset, true);
+    const u32 = (offset: number): number => view.getUint32(offset, true);
     assert.equal(u32(end), 0x06054b50);
     assert.deepEqual([u16(end + 4), u16(end + 6), u16(end + 20)], [0, 0, 0]);
     const count = u16(end + 10), directory = u32(end + 16);
@@ -49,7 +49,13 @@ export function readProject(files: ReturnType<typeof readZip>): GroundworkExport
     return JSON.parse(text.decode(metadata));
 }
 
-export function readNpy(bytes: Uint8Array) {
+export function readNpy(bytes: Uint8Array): {
+    dtype: string;
+    width: number;
+    height: number;
+    data: Uint8Array;
+    view: DataView;
+} {
     const view = viewOf(bytes);
     assert.deepEqual([...bytes.subarray(0, 8)], [0x93, 0x4e, 0x55, 0x4d, 0x50, 0x59, 1, 0]);
     const offset = 10 + view.getUint16(8, true);
@@ -63,7 +69,16 @@ export function readNpy(bytes: Uint8Array) {
     return { dtype, width, height, data, view: viewOf(data) };
 }
 
-export function decodePng(bytes: Uint8Array) {
+type PngImage = {
+    width: number;
+    height: number;
+    bitDepth: number;
+    colorType: number;
+    internationalText: { keyword: string; value: string; } | undefined;
+    pixels: Uint8Array<ArrayBuffer>;
+};
+
+export function decodePng(bytes: Uint8Array): PngImage {
     assert.deepEqual([...bytes.subarray(0, 8)], [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
     const view = viewOf(bytes), data: Uint8Array[] = [];
     let offset = 8, width = 0, height = 0, bitDepth = 0, colorType = 0, ended = false;
@@ -113,7 +128,11 @@ export function decodePng(bytes: Uint8Array) {
     return { width, height, bitDepth, colorType, internationalText, pixels };
 }
 
-export function decodePreview(bytes: Uint8Array) {
+export function decodePreview(bytes: Uint8Array): {
+    width: number;
+    height: number;
+    pixels: Uint8Array<ArrayBuffer>;
+} {
     const { width, height, pixels, bitDepth, colorType, internationalText } = decodePng(bytes);
     assert.deepEqual([bitDepth, colorType, internationalText], [8, 6, undefined]);
     return { width, height, pixels };

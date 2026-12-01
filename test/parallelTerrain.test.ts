@@ -76,7 +76,7 @@ test("The thread pool assigns every block once and recovers after a block throws
             worker.once("error", reject);
         })));
         const pool = new ThreadPool(workers.map(worker => ({ send: message => worker.postMessage(message), close() {} })));
-        function run(blocks: number, failAt?: number) {
+        function run(blocks: number, failAt?: number): number[] {
             const counts = new Int32Array(new SharedArrayBuffer(blocks * 4));
             const task: CountBlocks = { kind: "count", counts, failAt };
             pool.run(task, blocks, countBlocks(task));
@@ -91,7 +91,7 @@ test("The thread pool assigns every block once and recovers after a block throws
     }
 });
 
-function parallelDesign() {
+function parallelDesign(): import("../src/app/types.ts").Design {
     const d = syntheticDesign(), full = rect(-58, -43, 58, 43), left = rect(-56, -42, -3, 42);
     const shore = polygon([[-53, -39], [37, -35], [42, 31], [-47, 39]]);
     for (const node of shore.nodes) node.id = "shore-" + node.id;
@@ -112,11 +112,17 @@ function parallelDesign() {
     return parseDesign(d);
 }
 
-function digest(data: Uint8Array | Int32Array | Float32Array) {
+function digest(data: Uint8Array | Int32Array | Float32Array): string {
     return createHash("sha256").update(new Uint8Array(data.buffer, data.byteOffset, data.byteLength)).digest("hex");
 }
 
-function hashes({ terrain, issues }: Project) {
+function hashes({ terrain, issues }: Project): {
+    fields: string[][];
+    shore: string;
+    issues: string;
+    residuals: string;
+    regions: string[][];
+} {
     return {
         fields: Object.values(terrain.fields).map(f => [digest(f.values), digest(f.defined)]),
         shore: digest(terrain.shore), issues: createHash("sha256").update(JSON.stringify(issues)).digest("hex"),

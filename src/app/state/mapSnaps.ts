@@ -12,18 +12,23 @@ type Editor = import("./session.svelte.ts").Editor;
 export type SnapModifiers = Pick<PointerEvent, "ctrlKey" | "shiftKey">;
 export type DragSnap = (pointer: Point, modifiers: SnapModifiers) => SnapResult;
 
-export function modifiedSnapPoint(pointer: Point, { ctrlKey, shiftKey }: SnapModifiers, origin?: Point, square = false) {
+export function modifiedSnapPoint(pointer: Point, { ctrlKey, shiftKey }: SnapModifiers, origin?: Point, square = false): Point | undefined {
     if (ctrlKey) return pointer;
     if (!shiftKey) return;
     if (!origin) return pointer;
     return square ? squareCorner(origin, pointer) : projectToRay(directionRay(origin, pointer), pointer);
 }
 
-const placement = (kind: string, id: string, path: number) => kind + ":" + id + "." + path;
-export const parameterSnapGroup = (id: string) => "parameter:" + id;
-const sectionSnapGroup = (id: string) => "section:" + id;
+const placement = (kind: string, id: string, path: number): string => kind + ":" + id + "." + path;
+export const parameterSnapGroup = (id: string): string => "parameter:" + id;
+const sectionSnapGroup = (id: string): string => "section:" + id;
 
-export function mapSnapTargets(editor: Editor) {
+type MapSnapTargets = {
+    snap: ReturnType<typeof indexSnapTargets>;
+    curveGroup: (kind: string, id: string, path: number) => string;
+};
+
+export function mapSnapTargets(editor: Editor): MapSnapTargets {
     const { map, mapView, curves } = editor, view = mapView!;
     const { design, terrain } = view.project, selection = view.selectionPath?.[0];
     const margin = 4 * snapPixels;
@@ -38,15 +43,15 @@ export function mapSnapTargets(editor: Editor) {
         if (location.kind === "geo" || location.kind === "geometry")
             slots.set(placement(location.kind === "geo" ? "geoNode" : "geometry", location.id, geometryIndex(slot)), slot);
     }
-    function curveGroup(kind: string, id: string, path: number) {
+    function curveGroup(kind: string, id: string, path: number): string {
         const key = placement(kind, id, path), slot = slots.get(key);
         return slot ? curves.source(slot).slot.key : key;
     }
-    function pointInView(point: Point, group: string, index: number) {
+    function pointInView(point: Point, group: string, index: number): void {
         const [x, y] = point;
         if (x >= left && x <= right && y >= bottom && y <= top) points.push({ point, group, index });
     }
-    function addCurve(curve: Curve, group: string) {
+    function addCurve(curve: Curve, group: string): void {
         for (const [i, node] of curve.nodes.entries()) pointInView(node.p, group, i);
         for (const { a, b } of flattenPath(curve, tolerance)) {
             if (Math.min(a[0], b[0]) <= right && Math.max(a[0], b[0]) >= left &&

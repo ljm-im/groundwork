@@ -157,16 +157,16 @@
     onDestroy(() => {
         if (opened) hover();
     });
-    function hover(id?: string) {
+    function hover(id?: string): void {
         if (pointReference) pointReference.editor.hoverPointReference(id?.startsWith("point:") ? id.slice(6) : undefined);
         else curveReference?.editor.hoverCurveReference(id);
     }
-    function close(focus?: boolean) {
+    function close(focus?: boolean): void {
         opened = false;
         hover();
         if (focus) toggle.focus({ preventScroll: true });
     }
-    async function choose(id: string) {
+    async function choose(id: string): Promise<void> {
         close(true);
         if (pointReference && pointSlot) {
             const { value } = pointSlot, target = id === "unlink" ? undefined : id.slice(6);

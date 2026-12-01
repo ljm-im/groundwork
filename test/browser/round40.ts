@@ -5,11 +5,11 @@ import { defaultFunction } from "../../src/core/edit/geoNodes.ts";
 import { distance } from "../../src/core/math/geometry.ts";
 import { mapColors, overlay, type Theme } from "../../src/render/palette.ts";
 import { withNodeSlope, addLayer, openCurve, rect, syntheticDesign } from "../scenarios.ts";
-import { withCurveMap } from "./curveMapFixture.ts";
+import { withCurveMap, type Stroke } from "./curveMapFixture.ts";
 
 type Page = Parameters<Parameters<typeof withCurveMap>[2]>[0];
 
-async function screenshot(page: Page, selector: string, name: string) {
+async function screenshot(page: Page, selector: string, name: string): Promise<void> {
     const clip = await page.evaluate(selector => {
         const { x, y, width, height } = document.querySelector(selector)!.getBoundingClientRect();
         return { x: x + scrollX, y: y + scrollY, width, height };
@@ -17,7 +17,7 @@ async function screenshot(page: Page, selector: string, name: string) {
     await page.screenshot(name, clip);
 }
 
-export function checkMapParameterOverlays(url: string) {
+export function checkMapParameterOverlays(url: string): Promise<void> {
     const design = syntheticDesign(), shore = rect(11, -16, 38, 17).outlines[0].curve;
     shore.nodes[0].bulge = .3;
     const harbor: Point = [27, 0], firstPeak: Point = [-29, -5], nextPeak: Point = [-13, -6];
@@ -36,13 +36,13 @@ export function checkMapParameterOverlays(url: string) {
         await click("[data-tab=terrain]");
         await paint();
 
-        async function visibleDash(point: Point, theme: Theme) {
+        async function visibleDash(point: Point, theme: Theme): Promise<boolean> {
             const start = pixels(await frame(), point, true), colors = mapColors[theme];
             const all = await evaluate(() => window.curveMapProbe.strokes);
             return all.some(stroke => distance(stroke.points[0], start) < .01 && stroke.color === colors.parameterGeometry &&
                 stroke.width === overlay.parameterWidth && stroke.dash.join(",") === "6,4");
         }
-        async function checkHarbor(theme: Theme) {
+        async function checkHarbor(theme: Theme): Promise<void> {
             const view = await frame(), center = pixels(view, harbor, true);
             const { color, strokes } = await evaluate(css => {
                 const ctx = new OffscreenCanvas(1, 1).getContext("2d")!;
@@ -78,7 +78,7 @@ export function checkMapParameterOverlays(url: string) {
         await checkHarbor("light");
         await key("Escape");
 
-        async function handleColors(point: Point) {
+        async function handleColors(point: Point): Promise<string[]> {
             const at = pixels(await frame(), point, true), dots = await evaluate(() => window.curveMapProbe.dots);
             return dots.filter(dot => distance(dot.point, at) < .01).map(dot => dot.color);
         }
@@ -102,7 +102,7 @@ export function checkMapParameterOverlays(url: string) {
     }, design);
 }
 
-export function checkSingleOutlineAndButtons(url: string) {
+export function checkSingleOutlineAndButtons(url: string): Promise<void> {
     const design = syntheticDesign();
     design.geometry.A = { label: "A", independent: true, curve: rect(-7, -5, 8, 7).outlines[0].curve };
     return withCurveMap(url, "round40-outline-and-buttons", async page => {
@@ -122,7 +122,7 @@ export function checkSingleOutlineAndButtons(url: string) {
         await pointer("mouseMoved", pixels(await frame(), [-13, -8]), 0, "none");
         await paint();
         assert.equal((await frame()).hoverPart?.role, "outline");
-        const outlineStroke = () => evaluate(accent => window.curveMapProbe.strokes.find(stroke =>
+        const outlineStroke = (): Promise<Stroke | undefined> => evaluate(accent => window.curveMapProbe.strokes.find(stroke =>
             stroke.color === accent && stroke.width === 4 && !stroke.dash.length), accent);
         assert.equal((await outlineStroke())?.alpha, .3);
         await tap(inside);
@@ -147,11 +147,11 @@ export function checkSingleOutlineAndButtons(url: string) {
         await page.tool("地件", "pen");
 
         const pen = "[aria-label=单击放置的节点]", node = "[role=group][aria-label=节点类型]";
-        const gaps = (selector: string) => evaluate(selector => {
+        const gaps = (selector: string): Promise<number[]> => evaluate(selector => {
             const boxes = [...document.querySelectorAll(selector + " button")].map(button => button.getBoundingClientRect());
             return boxes.slice(1).map((box, i) => box.left - boxes[i].right);
         }, selector);
-        const focusedAndPressed = (selector: string) => evaluate(selector => [document.activeElement?.getAttribute("aria-label"),
+        const focusedAndPressed = (selector: string): Promise<(string | null | undefined)[]> => evaluate(selector => [document.activeElement?.getAttribute("aria-label"),
             document.querySelector(selector + " [aria-pressed=true]")?.getAttribute("aria-label")], selector);
         assert.deepEqual(await gaps(pen), [4]);
         await screenshot(page, ".drawing-status", "round40-pen-buttons");
@@ -174,7 +174,7 @@ export function checkSingleOutlineAndButtons(url: string) {
     }, design);
 }
 
-export function checkOutlineHoleHits(url: string) {
+export function checkOutlineHoleHits(url: string): Promise<void> {
     const design = syntheticDesign(), outer = rect(-25, -20, 26, 21), hole = rect(-8, -7, 9, 8).outlines[0];
     for (const node of hole.curve.nodes) node.id = "hole-" + node.id;
     outer.outlines.push(hole);

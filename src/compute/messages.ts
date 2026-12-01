@@ -45,7 +45,7 @@ export function failure(error: unknown): Failure {
     return { name: "Error", message: String(error) };
 }
 
-export function replyError(error: Failure) {
+export function replyError(error: Failure): Error & { name: string; } {
     if ("problems" in error) return new DesignError(error.problems);
     if ("detail" in error) return new MessageError(error.detail);
     return Object.assign(Error(error.message), { name: error.name });
@@ -71,7 +71,7 @@ export class TerrainSender {
     }
 }
 
-export function transfers({ terrain }: ViewData) {
+export function transfers({ terrain }: ViewData): ArrayBuffer[] {
     const buffers = [terrain.shore.buffer, ...Object.values(terrain.fields).flatMap(({ values, defined }) => [values.buffer, defined.buffer])];
     return buffers.filter(buffer => buffer instanceof ArrayBuffer);
 }

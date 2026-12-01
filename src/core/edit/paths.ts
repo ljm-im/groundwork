@@ -23,10 +23,10 @@ export function penPath(nodes: CurveNode[], closed: boolean): Curve {
     if (!closed) cleanHandles(path);
     return path;
 }
-export const isEndpoint = (curve: Curve, index: number) =>
+export const isEndpoint = (curve: Curve, index: number): boolean =>
     !curve.closed && (index === 0 || index === curve.nodes.length - 1);
 
-export function extendCurve(curve: Curve, nodes: CurveNode[], start: number, closed: boolean) {
+export function extendCurve(curve: Curve, nodes: CurveNode[], start: number, closed: boolean): Curve {
     const additions = start === 0 ? nodes.toReversed().map(({ in: incoming, out: outgoing, ...node }) => ({
         ...node, ...(outgoing && { in: outgoing }), ...(incoming && { out: incoming })
     })) : nodes;
@@ -51,10 +51,10 @@ export function shapePath(tool: Exclude<ShapeTool, "pen">, a: Point, b: Point, i
     return { closed: true, nodes: [corner(a), arc(b, Math.tan(angle / 4)), corner(advance(a, bearing(a, b) + angle, distance(a, b)))] };
 }
 
-export const canSetManual = (path: Curve, i: number) => hasHandleSide(path, i, "in") && hasHandleSide(path, i, "out");
-export const canRemoveNode = (path: Curve) => path.nodes.length > (path.closed ? 3 : 2);
+export const canSetManual = (path: Curve, i: number): boolean => hasHandleSide(path, i, "in") && hasHandleSide(path, i, "out");
+export const canRemoveNode = (path: Curve): boolean => path.nodes.length > (path.closed ? 3 : 2);
 
-export function cleanHandles(path: Curve) {
+export function cleanHandles(path: Curve): void {
     for (const [i, node] of path.nodes.entries()) {
         if (neighbor(path, i, 1) === undefined) delete node.bulge;
         if (!hasHandleSide(path, i, "in")) delete node.in;
@@ -63,7 +63,7 @@ export function cleanHandles(path: Curve) {
     }
 }
 
-export function setNodeMode(path: Curve, i: number, mode: CurveNode["mode"]) {
+export function setNodeMode(path: Curve, i: number, mode: CurveNode["mode"]): void {
     const node = path.nodes[i];
     if (node.mode === mode || mode === "manual" && !canSetManual(path, i)) return;
     const incoming = handleOffset(path, i, "in"), outgoing = handleOffset(path, i, "out");
@@ -85,7 +85,7 @@ export function setNodeMode(path: Curve, i: number, mode: CurveNode["mode"]) {
     }
 }
 
-export function editWholeCurve(path: Curve, action: "auto" | "line") {
+export function editWholeCurve(path: Curve, action: "auto" | "line"): boolean {
     let changed = false;
     for (const [index, node] of path.nodes.entries()) {
         if (action === "auto") {
@@ -104,7 +104,7 @@ export function editWholeCurve(path: Curve, action: "auto" | "line") {
     return changed;
 }
 
-export function moveHandle(path: Curve, i: number, side: Side, target: Point, independent: boolean) {
+export function moveHandle(path: Curve, i: number, side: Side, target: Point, independent: boolean): void {
     if (!hasHandleSide(path, i, side)) return;
     const v = path.nodes[i], other = side === "in" ? "out" : "in";
     if (v.mode === "auto") setNodeMode(path, i, canSetManual(path, i) ? "manual" : "corner");
@@ -116,7 +116,7 @@ export function moveHandle(path: Curve, i: number, side: Side, target: Point, in
     v[side] = delta;
 }
 
-export function retractHandle(path: Curve, i: number, side: Side) {
+export function retractHandle(path: Curve, i: number, side: Side): void {
     if (handleOffset(path, i, side) === undefined) return;
     setNodeMode(path, i, "corner");
     delete path.nodes[i][side];
@@ -125,7 +125,7 @@ export function retractHandle(path: Curve, i: number, side: Side) {
 export function arcHandle(a: Point, b: Point, bulge: number): Point {
     return [(a[0] + b[0] + (b[1] - a[1]) * bulge) / 2, (a[1] + b[1] - (b[0] - a[0]) * bulge) / 2];
 }
-export function setSegment(path: Curve, i: number, type: SegmentType | "tangent") {
+export function setSegment(path: Curve, i: number, type: SegmentType | "tangent"): void {
     const j = neighbor(path, i, 1);
     if (j === undefined) return;
     const node = path.nodes[i], next = path.nodes[j];
@@ -159,13 +159,13 @@ export function setSegment(path: Curve, i: number, type: SegmentType | "tangent"
     if (type === "arc") node.bulge = arc;
     else delete node.bulge;
 }
-export function setBulge(a: CurveNode, b: Point, at: Point) {
+export function setBulge(a: CurveNode, b: Point, at: Point): void {
     const dx = b[0] - a.p[0], dy = b[1] - a.p[1];
     const value = 2 * ((at[0] - a.p[0]) * dy - (at[1] - a.p[1]) * dx) / (dx * dx + dy * dy);
     if (Number.isFinite(value) && Math.abs(value) > .0001) a.bulge = value;
 }
 
-function nearestBezierParameter(curve: Bezier, at: Point) {
+function nearestBezierParameter(curve: Bezier, at: Point): number {
     const [a, b, c, d] = curve;
     const tolerance = Math.max(distance(a, d), distance(a, b), distance(c, d)) / 256 || 1;
     let previous = a, start = 0, gap = Infinity, low = 0, high = 1;
@@ -179,7 +179,7 @@ function nearestBezierParameter(curve: Bezier, at: Point) {
         previous = point;
         start = t;
     });
-    const error = (t: number) => distance(splitBezier(curve, t)[0][3], at);
+    const error = (t: number): number => distance(splitBezier(curve, t)[0][3], at);
     for (let i = 0; i < 48; i++) {
         const left = (2 * low + high) / 3, right = (low + 2 * high) / 3;
         if (error(left) < error(right)) high = right;
@@ -188,11 +188,11 @@ function nearestBezierParameter(curve: Bezier, at: Point) {
     return (low + high) / 2;
 }
 
-function newNodeMode(a: CurveNode, b: CurveNode) {
+function newNodeMode(a: CurveNode, b: CurveNode): "corner" | "auto" | "manual" {
     return a.mode === b.mode ? a.mode : "auto";
 }
 
-export function insertPathNode(path: Curve, i: number, at: Point, id: string, beforeInsert?: () => void) {
+export function insertPathNode(path: Curve, i: number, at: Point, id: string, beforeInsert?: () => void): CurveNode | undefined {
     const j = neighbor(path, i, 1);
     if (j === undefined) return;
     const a = path.nodes[i], b = path.nodes[j], type = segmentType(path, i);
@@ -237,12 +237,12 @@ export function insertPathNode(path: Curve, i: number, at: Point, id: string, be
     return v;
 }
 
-export function removePathNode(path: Curve, index: number) {
+export function removePathNode(path: Curve, index: number): void {
     path.nodes.splice(index, 1);
     cleanHandles(path);
 }
 
-export function segmentRemovalIndex(path: Curve, index: number) {
+export function segmentRemovalIndex(path: Curve, index: number): number | undefined {
     if (!canRemoveNode(path) || !path.nodes[index]) return;
     const next = neighbor(path, index, 1);
     if (path.closed || next === path.nodes.length - 1) return next;
@@ -265,7 +265,7 @@ function segmentMidpoint(path: Curve, index: number, next: number): Point {
     return b.p;
 }
 
-export function removePathSegment(path: Curve, index: number) {
+export function removePathSegment(path: Curve, index: number): CurveNode | undefined {
     const removed = segmentRemovalIndex(path, index);
     if (removed === undefined) return;
     if (!path.closed) {
@@ -285,7 +285,7 @@ export function removePathSegment(path: Curve, index: number) {
     return a;
 }
 
-export function nearestSegment(edges: Segment[], at: Point) {
+export function nearestSegment(edges: Segment[], at: Point): { edge: Segment; point: Point; distance: number; } | undefined {
     let best: { edge: Segment; point: Point; distance: number } | undefined;
     for (const edge of edges) {
         const point = mixPoint(edge.a, edge.b, projection(...at, edge.a, edge.b)), gap = distance(at, point);

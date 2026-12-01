@@ -5,17 +5,17 @@ import { noise } from "../math/noise.ts";
 
 type Mountain = Extract<ResolvedFunction, { type: "mountain" }>;
 
-function roundedMaximum(a: number, b: number, width: number) {
+function roundedMaximum(a: number, b: number, width: number): number {
     const highest = Math.max(a, b), gap = Math.abs(a - b);
     if (width <= 0 || gap >= width) return highest;
     return highest + (width - gap) ** 2 / (4 * width);
 }
 
-function roundedMinimum(a: number, b: number, width: number) {
+function roundedMinimum(a: number, b: number, width: number): number {
     return -roundedMaximum(-a, -b, width);
 }
 
-function roundCrest(d: number, slope: number, radius: number) {
+function roundCrest(d: number, slope: number, radius: number): number {
     const normal = Math.hypot(1, slope), tangent = radius * (slope / normal), drop = radius * (1 - 1 / normal);
     // The circular crown meets the straight flank at exactly the authored slope.
     return d < tangent ? radius * (1 - Math.sqrt(1 - (d / radius) ** 2)) : drop + (d - tangent) * slope;

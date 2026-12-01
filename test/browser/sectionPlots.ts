@@ -7,9 +7,9 @@ import { Project } from "../../src/core/project.ts";
 import { interfaceColors, mapColors, sectionColors } from "../../src/render/palette.ts";
 import { addLayer, fixtureSection, rect, syntheticDesign } from "../scenarios.ts";
 import { withLayeredMap } from "./layeredMapFixture.ts";
-import { withCurveMap } from "./curveMapFixture.ts";
+import { withCurveMap, type Reading } from "./curveMapFixture.ts";
 
-export async function checkSectionPlots(url: string) {
+export async function checkSectionPlots(url: string): Promise<void> {
     await withLayeredMap(url, "custom-field-section", async ({ at, authored, click, drag, evaluate, fit, inMap, paint, panel, pickField, saved, screenshot, text }) => {
         const section = "[data-section=S]";
         console.log("section endpoints outside height and plots from the displayed field");
@@ -77,9 +77,9 @@ declare global {
     interface Window { chartProbe: ChartProbe }
 }
 
-function observeChart({ border, ground }: { border: string; ground: string }) {
+function observeChart({ border, ground }: { border: string; ground: string }): void {
     const ctx = CanvasRenderingContext2D.prototype, { beginPath, moveTo, lineTo, clearRect, stroke, fill, arc, roundRect, fillText } = ctx;
-    const isPlot = (target: CanvasRenderingContext2D) => !!target.canvas.closest("#plots");
+    const isPlot = (target: CanvasRenderingContext2D): boolean => !!target.canvas.closest("#plots");
     let points: Point[] = [], readoutWidth: number | undefined;
     window.chartProbe = { line: [], bottom: [], samples: 0, widthPairs: [] };
     ctx.clearRect = function (...args) {
@@ -129,7 +129,7 @@ function observeChart({ border, ground }: { border: string; ground: string }) {
     };
 }
 
-async function checkSectionReadings(url: string) {
+async function checkSectionReadings(url: string): Promise<void> {
     const design = syntheticDesign("ground"), ends: [Point, Point] = [[-43, -20], [43, -20]];
     design.geoNodes.push(addLayer(design, "A", rect(-41, -25, -27, -15), { type: "flat", amount: 20 }));
     design.sections = [
@@ -138,7 +138,7 @@ async function checkSectionReadings(url: string) {
     ];
     await withCurveMap(url, "section-readings", async ({ authored, click, evaluate, frame, paint, pixels, pointer, saved, screenshot, tap, wait }) => {
         const colors = mapColors.light;
-        async function drag(from: Point, to: Point, preview?: () => Promise<void>) {
+        async function drag(from: Point, to: Point, preview?: () => Promise<void>): Promise<void> {
             await pointer("mousePressed", from, 2);
             await pointer("mouseMoved", to, 2);
             await paint();
@@ -146,11 +146,11 @@ async function checkSectionReadings(url: string) {
             await pointer("mouseReleased", to, 2);
             await paint();
         }
-        async function move(p: Point) {
+        async function move(p: Point): Promise<void> {
             await pointer("mouseMoved", p, 0, "none");
             await paint();
         }
-        const resolve = async () => resolveDesign(await authored()).sections[0].points;
+        const resolve = async (): Promise<[Point, Point]> => resolveDesign(await authored()).sections[0].points;
         const group = [{ kind: "section", id: "Q" }];
         await drag(pixels(await frame(), ends[0]), pixels(await frame(), [-38, -20]), async () => {
             assert.deepEqual((await frame()).selectionPath, group);
@@ -178,19 +178,26 @@ async function checkSectionReadings(url: string) {
         await click("[data-tab=marks]");
         await click("[data-section=Q]");
         await wait(() => window.chartProbe.line.length > 0);
-        const bounds = () => evaluate(() => {
+        const bounds = (): Promise<{
+            left: number;
+            right: number;
+            top: number;
+            bottom: number;
+            x: number;
+            y: number;
+        }> => evaluate(() => {
             const { line } = window.chartProbe, box = document.querySelector("#plots canvas")!.getBoundingClientRect();
             return { left: line[0][0], right: line[1][0], top: line.at(-1)![1], bottom: line[0][1], x: box.left, y: box.top };
         });
         const chart = await bounds(), width = chart.right - chart.left;
         const target = (t: number): Point => [chart.x + chart.left + width * t, chart.y + (chart.top + chart.bottom) / 2];
-        function near(value: number, expected: number, tolerance = 1e-5) {
+        function near(value: number, expected: number, tolerance = 1e-5): void {
             assert(Math.abs(value - expected) <= tolerance, value + " differs from " + expected);
         }
-        const ticks = () => evaluate(() => window.curveMapProbe.ticks);
-        const reading = () => evaluate(() => window.curveMapProbe.editor!.sectionReading);
-        const ranges = () => evaluate(() => [...window.curveMapProbe.editor!.sectionRanges]);
-        const range = async () => (await ranges()).find(([id]) => id === "Q")?.[1] ?? [0, len] as const;
+        const ticks = (): Promise<Reading[]> => evaluate(() => window.curveMapProbe.ticks);
+        const reading = (): Promise<{ section: string; s: number; source: "plot" | "map"; } | undefined> => evaluate(() => window.curveMapProbe.editor!.sectionReading);
+        const ranges = (): Promise<[string, import("../../src/core/edit/display.ts").SectionRange][]> => evaluate(() => [...window.curveMapProbe.editor!.sectionRanges]);
+        const range = async (): Promise<import("../../src/core/edit/display.ts").SectionRange> => (await ranges()).find(([id]) => id === "Q")?.[1] ?? [0, len] as const;
         const originalY = (await ticks()).filter(t => t.align === "right" && t.baseline === "middle").map(t => Number(t.text));
         await move(target(.01));
         assert.equal((await reading())?.source, "plot");
@@ -218,7 +225,7 @@ async function checkSectionReadings(url: string) {
         assert.deepEqual((await ticks()).filter(t => t.align === "right" && t.baseline === "middle").map(t => Number(t.text)), originalY);
 
         const center = target(.68);
-        const wheel = async (dx: number, dy: number, options: WheelEventInit = {}) => {
+        const wheel = async (dx: number, dy: number, options: WheelEventInit = {}): Promise<void> => {
             assert(await evaluate(({ dx, dy, options, x, y }) => {
                 const event = new WheelEvent("wheel", { clientX: x, clientY: y, deltaX: dx, deltaY: dy, cancelable: true, ...options });
                 document.querySelector("#plots canvas")!.dispatchEvent(event);
@@ -226,19 +233,19 @@ async function checkSectionReadings(url: string) {
             }, { dx, dy, options, x: center[0], y: center[1] }));
             await paint();
         };
-        const reset = async () => {
+        const reset = async (): Promise<void> => {
             await evaluate(() => document.querySelector("#plots canvas")!.dispatchEvent(new MouseEvent("dblclick")));
             await paint();
             assert.deepEqual(await ranges(), []);
         };
-        const span = async () => {
+        const span = async (): Promise<number> => {
             const [a, b] = await range();
             return b - a;
         };
         await move(center);
         const anchor = (await reading())!.s;
         const beforeZoom = await authored();
-        const history = () => evaluate(() => window.curveMapProbe.editor!.history.index);
+        const history = (): Promise<number> => evaluate(() => window.curveMapProbe.editor!.history.index);
         const index = await history();
         await wheel(0, -100);
         await wheel(0, -100);
@@ -272,7 +279,7 @@ async function checkSectionReadings(url: string) {
         for (const i of [0, 2]) near(distance(marks.points[i], marks.points[i + 1]), 12);
         await screenshot("round45-section-zoomed");
 
-        const cursor = () => evaluate(() => getComputedStyle(document.querySelector("#plots canvas")!).cursor);
+        const cursor = (): Promise<string> => evaluate(() => getComputedStyle(document.querySelector("#plots canvas")!).cursor);
         assert.equal(await cursor(), "grab");
         const beforePan = await range();
         await drag(target(.08), target(.92), async () => {

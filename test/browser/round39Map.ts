@@ -1,16 +1,16 @@
 import { resolveDesign } from "../../src/core/design/parameters.ts";
 import assert from "node:assert/strict";
-import { type Design, type Point } from "../../src/core/design/v5.ts";
+import { type Design, type Point, type CurveNode } from "../../src/core/design/v5.ts";
 import { distance } from "../../src/core/math/geometry.ts";
 import { mapColors } from "../../src/render/palette.ts";
 import { addLayer, openCurve, rect, syntheticDesign } from "../scenarios.ts";
-import { withCurveMap } from "./curveMapFixture.ts";
+import { withCurveMap, type Stroke } from "./curveMapFixture.ts";
 
 type Page = Parameters<Parameters<typeof withCurveMap>[2]>[0];
 const ctrl = 2, shift = 8;
 const pointerTolerance = .0001;
 
-async function mapScreenshot(page: Page, name: string) {
+async function mapScreenshot(page: Page, name: string): Promise<void> {
     const clip = await page.evaluate(() => {
         const { x, y, width, height } = document.querySelector("#map")!.getBoundingClientRect();
         return { x: x + scrollX, y: y + scrollY, width, height };
@@ -18,7 +18,7 @@ async function mapScreenshot(page: Page, name: string) {
     await page.screenshot(name, clip);
 }
 
-export function checkSegmentDragAndGuides(url: string) {
+export function checkSegmentDragAndGuides(url: string): Promise<void> {
     const d: Design = syntheticDesign();
     d.geoNodes.push(addLayer(d, "A", rect(-29, 17, -14.4, 28), { type: "flat", amount: 1 }),
         addLayer(d, "B", rect(10, -20, 32, -7), { type: "flat", amount: 1 }));
@@ -29,10 +29,10 @@ export function checkSegmentDragAndGuides(url: string) {
         await click("input[data-layer=issues]");
         await click("[data-tab=terrain]");
         await click("[data-geo-node=T]");
-        const points = async () => boundary(await authored(), "T").nodes.map(node => node.p);
+        const points = async (): Promise<Point[]> => boundary(await authored(), "T").nodes.map(node => node.p);
         const before = await points(), f = await frame(), middle: Point = [-14, -14];
         const from = pixels(f, middle), to: Point = [from[0] + 44, from[1] - 26];
-        const assertPositions = (actual: Point[], dx: number, dy: number, segment: boolean) => {
+        const assertPositions = (actual: Point[], dx: number, dy: number, segment: boolean): void => {
             for (const [i, p] of before.entries()) {
                 const expected: Point = segment && i >= 2 ? p : [p[0] + dx / f.scale, p[1] + dy / f.scale];
                 assert(distance(actual[i], expected) < pointerTolerance, JSON.stringify({ i, actual: actual[i], expected }));
@@ -52,12 +52,12 @@ export function checkSegmentDragAndGuides(url: string) {
         await pointer("mousePressed", from, ctrl);
         await pointer("mouseMoved", to, ctrl);
         await paint();
-        const preview = () => evaluate(() => {
+        const preview = (): Promise<Point[]> => evaluate(() => {
             const region = window.curveMapProbe.editor?.dragNode?.construction;
             return region?.type === "outline" ? region.outlines[0].nodes.map(node => node.p) : [];
         });
         assertPositions(await preview(), 44, 26, true);
-        const modifier = (key: "Shift" | "Control", pressed: boolean, modifiers: number) => cdp("Input.dispatchKeyEvent", {
+        const modifier = (key: "Shift" | "Control", pressed: boolean, modifiers: number): Promise<unknown> => cdp("Input.dispatchKeyEvent", {
             type: pressed ? "keyDown" : "keyUp", key, code: key + "Left", windowsVirtualKeyCode: key === "Shift" ? 16 : 17, modifiers
         });
         await modifier("Shift", true, ctrl | shift);
@@ -88,7 +88,7 @@ export function checkSegmentDragAndGuides(url: string) {
         await page.tapLayer(before[0], "vertex", "T");
         const view = await frame(), start = pixels(view, before[0]);
         const unrelated = pixels(view, [-28, -7.4]), related = pixels(view, [-31, -2.4]);
-        const checkPoint = (actual: Point, expected: Point) => assert(distance(actual, expected) < .001, JSON.stringify({ actual, expected }));
+        const checkPoint = (actual: Point, expected: Point): void => assert(distance(actual, expected) < .001, JSON.stringify({ actual, expected }));
         await pointer("mousePressed", start);
         await pointer("mouseMoved", unrelated);
         await paint();
@@ -97,7 +97,7 @@ export function checkSegmentDragAndGuides(url: string) {
         await pointer("mouseMoved", related);
         await wait(() => window.curveMapProbe.editor?.snapGuides?.length === 1);
         await paint();
-        const visible = () => evaluate(accent => window.curveMapProbe.strokes.filter(stroke =>
+        const visible = (): Promise<Stroke[]> => evaluate(accent => window.curveMapProbe.strokes.filter(stroke =>
             stroke.color === accent && stroke.width === 1 && stroke.dash.join(",") === "4,4"), mapColors.light.accent);
         assert.equal((await visible()).length, 1);
         checkPoint((await preview())[0], [-31, -2]);
@@ -115,16 +115,16 @@ export function checkSegmentDragAndGuides(url: string) {
     }, d);
 }
 
-export function checkDrawingConstraints(url: string) {
+export function checkDrawingConstraints(url: string): Promise<void> {
     return withCurveMap(url, "round39-shift-drawing", async page => {
         const { authored, boundary, evaluate, frame, key, paint, pixels, pointer, saved, tap, tool, undo } = page;
-        const hintKeys = () => evaluate(() => Object.fromEntries([...document.querySelectorAll("[data-mode-hint-details] li")]
+        const hintKeys = (): Promise<Record<string, string | undefined>> => evaluate(() => Object.fromEntries([...document.querySelectorAll("[data-mode-hint-details] li")]
             .map(row => [row.querySelector(".hint-text")?.textContent, row.querySelector("kbd")?.textContent])));
-        const latest = async () => {
+        const latest = async (): Promise<CurveNode[]> => {
             const d = await authored();
             return boundary(d, d.geoNodes.find(n => n.id.startsWith("geo-"))!.id).nodes;
         };
-        const checkPoint = (actual: Point, expected: Point) => assert(distance(actual, expected) < pointerTolerance, JSON.stringify({ actual, expected }));
+        const checkPoint = (actual: Point, expected: Point): void => assert(distance(actual, expected) < pointerTolerance, JSON.stringify({ actual, expected }));
 
         await tool("地件", "rect");
         const rectKeys = await hintKeys();
@@ -197,7 +197,7 @@ export function checkDrawingConstraints(url: string) {
     }, syntheticDesign());
 }
 
-export function checkContourScales(url: string) {
+export function checkContourScales(url: string): Promise<void> {
     const d: Design = syntheticDesign();
     const area = rect(-40, -28, 40, 28);
     d.grid.step = .5;

@@ -15,9 +15,9 @@ import { arcHandle, editWholeCurve, insertPathNode, moveHandle, penNode, penPath
 import { distance, mixPoint, spline, stations } from "../src/core/math/geometry.ts";
 import { fixtureCurve, fixtureFunction, withNodeSlope, literalCurve, openCurve, syntheticDesign } from "./scenarios.ts";
 
-const at = (curve: Bezier, t: number) => splitBezier(curve, t)[0][3];
+const at = (curve: Bezier, t: number): Point => splitBezier(curve, t)[0][3];
 const points: Point[] = [[1, 2], [5, 8], [10, 0], [14, 4], [22, 1]];
-const line = (mode: "corner" | "auto" = "corner") => openCurve(points.map(p => ({ p: [...p] as Point })), mode);
+const line = (mode: "corner" | "auto" = "corner"): ProfileCurve => openCurve(points.map(p => ({ p: [...p] as Point })), mode);
 
 test("An open curve has no closing segment and uses the Catmull-Rom endpoint handles", () => {
     const path = line("auto"), segments = flattenPath(path, .05);

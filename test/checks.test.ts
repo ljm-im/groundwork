@@ -31,7 +31,7 @@ test("Text marks read the current field at their map position", () => {
     fillText: (value: string) => text.push(value) } as unknown as CanvasRenderingContext2D;
     const map = Object.assign(new ProjectMap({ getContext: () => ctx } as unknown as HTMLCanvasElement, () => {}),
         { width: 300, height: 300, center: [0, 0] });
-    function draw(displayField = "height", point?: Point) {
+    function draw(displayField = "height", point?: Point): string | undefined {
         map["textField"] = undefined;
         map["drawMapText"](ctx, { ...view(project, { marks: true }), displayField, dragMark: point && { id: "A", point } }, mapColors.light);
         return text.at(-1);
@@ -95,7 +95,7 @@ test("Selection and hover use the same strokes at each map layer", t => {
     const colors = mapColors.light, accent = colors.accent, hoverAlpha = overlay.segmentHoverOpacity;
     const geo = (id: string) => ({ kind: "geoNode", id } as const);
     const holder = (id: string, group: HolderGroup): SelectionPath => [geo(id), holderLayer(group)];
-    const held = (id: string, group: HolderGroup) => placementSelection(design, base.curves, geo(id), holderLayer(group));
+    const held = (id: string, group: HolderGroup): SelectionPath => placementSelection(design, base.curves, geo(id), holderLayer(group));
     const independent = (id: string): SelectionPath => [{ kind: "geometry", id }];
     const section = { kind: "section", id: "Q" } as const;
     const endpoint = holderLayer("endpoints");
@@ -106,9 +106,9 @@ test("Selection and hover use the same strokes at each map layer", t => {
     Object.defineProperty(globalThis, "Path2D", {
         configurable: true,
         value: class {
-            moveTo() {}
-            lineTo() {}
-            closePath() {}
+            moveTo(): void {}
+            lineTo(): void {}
+            closePath(): void {}
         }
     });
     t.after(() => {
@@ -152,13 +152,13 @@ test("Selection and hover use the same strokes at each map layer", t => {
     };
     const map = Object.assign(new ProjectMap({ getContext: () => ctx } as unknown as HTMLCanvasElement, () => {}),
         { screen: (p: number[]) => p, scale: 1, width: 160, height: 120, center: [0, 0], dpr: 1 });
-    const draw = (patch: Partial<MapView>) => {
+    const draw = (patch: Partial<MapView>): void => {
         fills.length = dots.length = strokes.length = 0;
         map.draw({ ...base, displayField: "", ...patch }, "light");
         assert.equal(ctx.globalAlpha, 1);
         assert.deepEqual(stack, []);
     };
-    const highlights = () => strokes.filter(s => s.color === accent && s.width >= 2).map(s => [s.width, s.dash, s.alpha]);
+    const highlights = (): (number | number[])[][] => strokes.filter(s => s.color === accent && s.width >= 2).map(s => [s.width, s.dash, s.alpha]);
     const dash = [...overlay.dash];
     const cases: { path: SelectionPath; width: number; dashes?: number[]; selectionFill?: number[]; segment?: boolean }[] = [
         { path: [geo(owner.id)], width: 2 },

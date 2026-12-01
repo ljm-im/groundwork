@@ -5,7 +5,7 @@ import { mixPoint } from "../../src/core/math/geometry.ts";
 import { withNodeSlope, addLayer, literalCurve, openCurve, rect, syntheticDesign } from "../scenarios.ts";
 import { withCurveMap } from "./curveMapFixture.ts";
 
-export function checkCurvePlacements(url: string) {
+export function checkCurvePlacements(url: string): Promise<void> {
     const d = syntheticDesign(), mountain = rect(-32, -17, -10, 1);
     mountain.outlines.push(rect(-9, -22, 2, -13).outlines[0]);
     d.geometry.S = { label: "共享环", independent: true, curve: rect(16, 16, 24, 23).outlines[0].curve };
@@ -27,18 +27,18 @@ export function checkCurvePlacements(url: string) {
         const outlineToggle = "[aria-label='为“轮廓 1”引用曲线']";
         const ridgeToggle = "[aria-label='为“山脊线”引用曲线']";
         const outlineHolderMenu = ".reference-menu[aria-label=引用轮廓]", ridgeHolderMenu = ".reference-menu[aria-label=引用山脊]";
-        const option = (id: string, selector = menu) => selector + " [data-option=" + JSON.stringify(id) + "]";
+        const option = (id: string, selector = menu): string => selector + " [data-option=" + JSON.stringify(id) + "]";
         const outlineKey = "geo:M.construction.outlines.0";
         const fixture = d.geoNodes.find(n => n.id === "M")!;
         assert(fixture.construction.type === "outline" && "curve" in fixture.construction.outlines[0] && fixture.function.type === "mountain" && "curve" in fixture.function.ridges[0]);
         const shape = "curve:" + fixture.construction.outlines[0].curve, ridge = "curve:" + fixture.function.ridges[0].curve;
-        const groups = (selector = menu) => evaluate(s => [...document.querySelectorAll(s + " .group-name")].map(n => n.textContent), selector);
-        async function select(id: string) {
+        const groups = (selector = menu): Promise<string[]> => evaluate(s => [...document.querySelectorAll(s + " .group-name")].map(n => n.textContent), selector);
+        async function select(id: string): Promise<void> {
             await click("[data-tab=terrain]");
             await click("[data-geo-node=" + id + "]");
             await paint();
         }
-        async function menuScreenshot(name: string) {
+        async function menuScreenshot(name: string): Promise<void> {
             const clip = await evaluate(selector => {
                 const popup = document.querySelector(selector)!;
                 popup.querySelector(".menu-group:last-child .group-name")!.scrollIntoView({ block: "nearest" });
@@ -47,19 +47,19 @@ export function checkCurvePlacements(url: string) {
             }, menu);
             await screenshot(name, clip);
         }
-        async function openOutlineMenu(id: string) {
+        async function openOutlineMenu(id: string): Promise<void> {
             await select(id);
             await click("[data-property-tab=region]");
             if (!await evaluate(s => !!document.querySelector(s), outlineToggle)) await click("[data-outline] .subitem-toggle");
             assert(await evaluate(() => document.querySelector(".geometry-box[aria-label=曲线]")));
             await click(outlineToggle);
         }
-        const positions = async (ids: string[]) => {
+        const positions = async (ids: string[]): Promise<Point[][]> => {
             const design = await authored();
             return ids.map(id => geometryPath(page.owner(design, id), 0)!.nodes.map(node => node.p));
         };
-        const eastEdge = (points: Point[]) => mixPoint(points[1], points[2], .5);
-        async function whole(id: string, watch: string, verify: () => Promise<void>) {
+        const eastEdge = (points: Point[]): Point => mixPoint(points[1], points[2], .5);
+        async function whole(id: string, watch: string, verify: () => Promise<void>): Promise<void> {
             await select(id);
             const [own, followed] = await positions([id, watch]), f = await frame(), dx = 30 / f.scale;
             const [x, y] = eastEdge(followed);

@@ -28,7 +28,7 @@ export function readPenNodes(): PenNodes {
     }
 }
 
-export function savePenNodes(penNodes: PenNodes) {
+export function savePenNodes(penNodes: PenNodes): void {
     try {
         localStorage.setItem(key, JSON.stringify(penNodes));
     }

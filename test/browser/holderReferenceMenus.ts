@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { addLayer, fixtureCurve, openCurve, rect, syntheticDesign, withNodeSlope } from "../scenarios.ts";
 import { withCurveMap } from "./curveMapFixture.ts";
 
-export function checkHolderMenus(url: string) {
+export function checkHolderMenus(url: string): Promise<void> {
     const d = syntheticDesign(), construction = d.geoNodes[1].construction;
     assert(construction.type === "outline");
     for (const x of [2, 15]) construction.outlines.push(fixtureCurve(d, rect(x, -14, x + 7, -2).outlines[0]));
@@ -12,7 +12,7 @@ export function checkHolderMenus(url: string) {
     }));
     return withCurveMap(url, "round44-holder-menus", async page => {
         const { click, key, evaluate, paint, saved, authored, screenshot } = page;
-        async function checkWidth(row: string, label: string, labels: string[], screenshotName: string) {
+        async function checkWidth(row: string, label: string, labels: string[], screenshotName: string): Promise<void> {
             assert.deepEqual(await evaluate(({ row, label }) => {
                 const heading = document.querySelector(row)!;
                 const menu = document.querySelector<HTMLElement>(".reference-menu[aria-label=\"" + label + "\"]")!;
@@ -52,7 +52,7 @@ export function checkHolderMenus(url: string) {
         await evaluate(sel => document.querySelector<HTMLElement>(sel)?.focus(), outline);
         await key("Enter");
         await paint();
-        const focusText = () => evaluate(() => document.activeElement?.textContent?.trim());
+        const focusText = (): Promise<string | undefined> => evaluate(() => document.activeElement?.textContent?.trim());
         assert.equal(await focusText(), "G.轮廓 1");
         await key("ArrowDown");
         assert.equal(await focusText(), "T.轮廓 2");

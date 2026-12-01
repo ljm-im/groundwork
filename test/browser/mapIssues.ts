@@ -5,7 +5,7 @@ import { Project } from "../../src/core/project.ts";
 import { addLayer, rect } from "../scenarios.ts";
 import { withLayeredMap } from "./layeredMapFixture.ts";
 
-export async function checkMapIssues(url: string) {
+export async function checkMapIssues(url: string): Promise<void> {
     await withLayeredMap(url, "map-issues", async ({ at, cdp, click, d, evaluate, fit, frame, menuFor, openDesign, paint, panel, point, property, tap, text }) => {
         const design = { ...d, sections: [], marks: [], geoNodes: [
             addLayer(d, "G", rect(-60, -38, 60, 38), { type: "ground", value: 3 }),
@@ -20,20 +20,20 @@ export async function checkMapIssues(url: string) {
         await openDesign("off-center-issues.json", design);
         await panel("layers");
         await click("input[data-layer=issues]");
-        const camera = async () => {
+        const camera = async (): Promise<{ center: Point; scale: number; }> => {
             const { center, scale } = await frame();
             return { center, scale };
         };
-        const rows = () => evaluate(() => [...document.querySelectorAll<HTMLElement>("#panel [data-issue][aria-pressed=true]")]
+        const rows = (): Promise<number[]> => evaluate(() => [...document.querySelectorAll<HTMLElement>("#panel [data-issue][aria-pressed=true]")]
             .map(el => Number(el.dataset.issue)).sort((a, b) => a - b));
-        async function panToEdge(p: Point, offset: number) {
+        async function panToEdge(p: Point, offset: number): Promise<void> {
             const [x] = await at(p), left = await evaluate(() => document.querySelector("#map")!.getBoundingClientRect().left);
             const dx = left - offset - x, [sx, sy] = await point("#map", dx < 0 ? .9 : .1);
             for (const [type, shift, buttons] of [["mousePressed", 0, 4], ["mouseMoved", dx, 4], ["mouseReleased", dx, 0]] as const)
                 await cdp("Input.dispatchMouseEvent", { type, x: sx + shift, y: sy, button: "middle", buttons, clickCount: 1 });
             await paint();
         }
-        async function unchanged(action: () => Promise<void>, center?: Point) {
+        async function unchanged(action: () => Promise<void>, center?: Point): Promise<void> {
             const before = await camera();
             await action();
             await paint();
@@ -49,7 +49,7 @@ export async function checkMapIssues(url: string) {
                 await tap(await at(issue.point), 0, "right");
                 assert.equal(await text(".context-menu"), "");
             });
-            const mapHit = () => at(issue.point).then(tap);
+            const mapHit = (): Promise<void> => at(issue.point).then(tap);
             await unchanged(mapHit);
             assert.deepEqual(await rows(), group.map(i => issues.indexOf(i)));
             const listRow = "#panel [data-issue='" + index + "']";
@@ -64,7 +64,7 @@ export async function checkMapIssues(url: string) {
             assert(Math.abs(edgeX - edge + 5) < .5);
             await unchanged(() => tap([edge + 2, edgeY]));
             assert.deepEqual(await rows(), group.map(i => issues.indexOf(i)));
-            async function reveal(selector: string) {
+            async function reveal(selector: string): Promise<void> {
                 await menuFor(selector);
                 assert.equal(await text(".context-menu .group-name"), issue.severity === "error" ? "错误" : "警告");
                 assert.equal(await text(".context-menu button"), "在视野中显示");

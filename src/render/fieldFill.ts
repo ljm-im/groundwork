@@ -5,7 +5,7 @@ import { baseMap, type Theme } from "./palette.ts";
 type FieldFill = { defined: Uint8Array; raster: OffscreenCanvas };
 const fills = { light: new WeakMap<Float32Array, FieldFill>(), dark: new WeakMap<Float32Array, FieldFill>() };
 
-export function fieldFill({ width, height }: Grid, samples: FieldSamples, theme: Theme) {
+export function fieldFill({ width, height }: Grid, samples: FieldSamples, theme: Theme): OffscreenCanvas {
     const { values, defined } = samples;
     const cache = fills[theme], cached = cache.get(values);
     if (cached?.defined === defined && cached.raster.width === width && cached.raster.height === height) return cached.raster;

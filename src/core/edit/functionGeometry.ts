@@ -3,8 +3,8 @@ import { mixPoint } from "../math/geometry.ts";
 import { type RegionShape, type Segment } from "../design/regions.ts";
 import { type Construction, type ClosedCurve, type Point } from "../design/v5.ts";
 
-function closedContours(edges: Segment[], tolerance: number) {
-    const key = ([x, y]: Point) => Math.round(x / tolerance) + "," + Math.round(y / tolerance);
+function closedContours(edges: Segment[], tolerance: number): Point[][] {
+    const key = ([x, y]: Point): string => Math.round(x / tolerance) + "," + Math.round(y / tolerance);
     const ends = new Map<string, number[]>();
     for (const [i, { a, b }] of edges.entries()) for (const p of [a, b]) {
         const id = key(p), at = ends.get(id) ?? [];
@@ -33,7 +33,7 @@ function closedContours(edges: Segment[], tolerance: number) {
     return rings;
 }
 
-function measure(ring: Point[]) {
+function measure(ring: Point[]): { area: number; center: Point; } {
     const [ox, oy] = ring[0];
     let area = 0, x = 0, y = 0;
     for (const [i, a] of ring.entries()) {
@@ -46,7 +46,7 @@ function measure(ring: Point[]) {
     return { area: Math.abs(area), center: [ox + x / (3 * area), oy + y / (3 * area)] as Point };
 }
 
-export function functionGeometry(c: Construction<number, "resolved">, shape: RegionShape, step: number, nextId: () => string) {
+export function functionGeometry(c: Construction<number, "resolved">, shape: RegionShape, step: number, nextId: () => string): { center: Point; shore(): ClosedCurve; } {
     const outline = shape.boundary();
     const rings = c.type === "outline" ? outline.map(path => path.map(e => e.a)) : closedContours(outline.flat(), step * 1e-6);
     const largest = rings.flatMap((ring, i) => ring.length < 3 ? [] : [{ ring, i, ...measure(ring) }]).sort((a, b) => b.area - a.area)[0];

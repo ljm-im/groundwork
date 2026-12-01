@@ -9,7 +9,7 @@ export type WriteHandle = {
 type Result = { ok: true } | { ok: false; error: unknown };
 type Write = { handle: WriteHandle; text: string; finish: (result: Result) => void };
 
-export async function writeFile(handle: WriteHandle, contents: string | Uint8Array<ArrayBuffer>) {
+export async function writeFile(handle: WriteHandle, contents: string | Uint8Array<ArrayBuffer>): Promise<void> {
     const stream = await handle.createWritable();
     try {
         await stream.write(contents);
@@ -26,15 +26,15 @@ export class FileWrites {
     private latest: Write | null = null;
     private running: Promise<void> | null = null;
 
-    request(handle: WriteHandle, text: string, finish: Write["finish"]) {
+    request(handle: WriteHandle, text: string, finish: Write["finish"]): Promise<void> {
         this.latest = { handle, text, finish };
         this.running ??= this.drain();
         return this.running;
     }
-    reset() {
+    reset(): void {
         this.latest = null;
     }
-    private async drain() {
+    private async drain(): Promise<void> {
         try {
             while (this.latest) {
                 const job = this.latest;

@@ -37,7 +37,7 @@ export class TerrainQueue {
         this.commit = commit;
     }
 
-    receive(request: Command) {
+    receive(request: Command): void {
         if (request.kind === "clearPreviews") {
             this.drop(isPreview);
             this.previewCache = this.coarsePreviewCache = undefined;
@@ -53,7 +53,7 @@ export class TerrainQueue {
         this.pump();
     }
 
-    private drop(filter: (request: Request) => boolean) {
+    private drop(filter: (request: Request) => boolean): void {
         for (let i = this.queue.length - 1; i >= 0; i--) {
             const request = this.queue[i];
             if (!filter(request)) continue;
@@ -62,7 +62,7 @@ export class TerrainQueue {
         }
     }
 
-    private pump() {
+    private pump(): void {
         if (this.scheduled || !this.queue.length) return;
         this.scheduled = true;
         this.schedule(() => {
@@ -70,7 +70,7 @@ export class TerrainQueue {
         });
     }
 
-    private async next() {
+    private async next(): Promise<void> {
         let request: Request | undefined;
         try {
             const pool = await this.pool;
@@ -87,7 +87,7 @@ export class TerrainQueue {
         }
     }
 
-    private async calculate(request: Request, pool: WorkPool) {
+    private async calculate(request: Request, pool: WorkPool): Promise<void> {
         const { id } = request;
         if (request.kind === "generate") {
             const design = parseDesign(request.design, true), resolved = resolveDesign(design);
@@ -149,7 +149,7 @@ export class TerrainQueue {
         }
     }
 
-    private sendProject(id: number, project: Project, known: Parameters<TerrainSender["view"]>[1], helpers: number) {
+    private sendProject(id: number, project: Project, known: Parameters<TerrainSender["view"]>[1], helpers: number): void {
         const view = this.sender.view(project.view(), known);
         this.send({ kind: "project", id, project: { design: project.design, view, helpers } }, transfers(view));
     }

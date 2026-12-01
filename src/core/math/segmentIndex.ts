@@ -23,23 +23,30 @@ type BucketRow<T extends Segment> = {
     entries: IndexedSegment<T>[];
 };
 
-export function segmentProjection(x: number, y: number, entry: IndexedSegment<Segment>) {
+export function segmentProjection(x: number, y: number, entry: IndexedSegment<Segment>): number {
     const { segment: { a }, dx, dy, denominator } = entry;
     return clamp(((x - a[0]) * dx + (y - a[1]) * dy) / denominator);
 }
 
-export function segmentSquaredDistance(x: number, y: number, entry: IndexedSegment<Segment>) {
+export function segmentSquaredDistance(x: number, y: number, entry: IndexedSegment<Segment>): number {
     const { segment: { a }, dx, dy } = entry;
     const t = segmentProjection(x, y, entry);
     const ax = a[0] + dx * t, ay = a[1] + dy * t;
     return (x - ax) ** 2 + (y - ay) ** 2;
 }
 
+type SegmentIndex<T extends Segment> = {
+    forRow: (y: number, margin: number, visit: (entry: IndexedSegment<T>) => void) => void;
+    withinRange: (x: number, y: number, near: number, far: number) => number;
+    nearest: (x: number, y: number, limit?: number, metric?: Metric<T>) => IndexedSegment<T> | undefined;
+    within: (x: number, y: number, limit: number) => boolean;
+};
+
 // Register the radius-expanded bounds so a query can read just its own bucket.
-export function indexSegments<T extends Segment>(segments: readonly T[], radius: number) {
+export function indexSegments<T extends Segment>(segments: readonly T[], radius: number): SegmentIndex<T> {
     const rows = new Map<number, BucketRow<T>>();
     const overflow: IndexedSegment<T>[] = [], empty: readonly IndexedSegment<T>[] = [];
-    const bin = (value: number) => Math.floor(value / radius);
+    const bin = (value: number): number => Math.floor(value / radius);
     const entries = segments.map((segment, order): IndexedSegment<T> => {
         const { a, b } = segment, dx = b[0] - a[0], dy = b[1] - a[1];
         const padding = 8 * Number.EPSILON * Math.max(1, radius, Math.abs(a[0]), Math.abs(a[1]), Math.abs(b[0]), Math.abs(b[1]));
@@ -68,7 +75,7 @@ export function indexSegments<T extends Segment>(segments: readonly T[], radius:
         }
     }
 
-    function find(x: number, y: number, limit: number, metric: Metric<T>, firstMatch: boolean) {
+    function find(x: number, y: number, limit: number, metric: Metric<T>, firstMatch: boolean): IndexedSegment<T> | undefined {
         const i = bin(x), j = bin(y), local = rows.get(j)?.columns.get(i);
         let hit: IndexedSegment<T> | undefined, best = limit;
         const fallback = Number.isSafeInteger(i) && Number.isSafeInteger(j) ? overflow : entries;
@@ -86,7 +93,7 @@ export function indexSegments<T extends Segment>(segments: readonly T[], radius:
         return hit;
     }
 
-    function withinRange(x: number, y: number, near: number, far: number) {
+    function withinRange(x: number, y: number, near: number, far: number): number {
         const i = bin(x), j = bin(y);
         let candidates: readonly IndexedSegment<T>[] = rows.get(j)?.columns.get(i) ?? empty;
         const fallback = Number.isSafeInteger(i) && Number.isSafeInteger(j) ? overflow : entries;
@@ -104,7 +111,7 @@ export function indexSegments<T extends Segment>(segments: readonly T[], radius:
     }
 
     const seen = new Set<number>();
-    function forRow(y: number, margin: number, visit: (entry: IndexedSegment<T>) => void) {
+    function forRow(y: number, margin: number, visit: (entry: IndexedSegment<T>) => void): void {
         const bottom = bin(y - margin), top = bin(y + margin);
         if (!Number.isSafeInteger(bottom) || !Number.isSafeInteger(top)) {
             for (const edge of entries) visit(edge);
@@ -115,7 +122,7 @@ export function indexSegments<T extends Segment>(segments: readonly T[], radius:
         }
         else {
             seen.clear();
-            function visitRow(row: BucketRow<T> | undefined) {
+            function visitRow(row: BucketRow<T> | undefined): void {
                 for (const edge of row?.entries ?? empty) {
                     if (seen.has(edge.order)) continue;
                     seen.add(edge.order);

@@ -4,7 +4,7 @@ import { pathHandle } from "../../src/core/design/path.ts";
 import { distance } from "../../src/core/math/geometry.ts";
 import { withCurveMap } from "./curveMapFixture.ts";
 
-export async function checkPenDrawing(url: string) {
+export async function checkPenDrawing(url: string): Promise<void> {
     await withCurveMap(url, "pen-node-modes", async ({ authored, boundary, click, evaluate, frame, key, open, paint, penMode, pixels, pointer, saved, screenshot, tap, tool }) => {
         const ctrl = 2;
         const triangles: [Point, Point, Point][] = [[[-43, -33], [-33, -33], [-38, -24]], [[6, -34], [17, -34], [11, -24]]];

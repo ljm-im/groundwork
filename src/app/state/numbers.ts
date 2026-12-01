@@ -5,9 +5,9 @@ import { type Slot } from "../../core/design/parameters.ts";
 import { isBuiltin } from "../../core/design/defaults.ts";
 import { type Design, type Expression } from "../../core/design/v5.ts";
 
-export const composingKey = (event: KeyboardEvent) => event.isComposing || event.keyCode === 229;
+export const composingKey = (event: KeyboardEvent): boolean => event.isComposing || event.keyCode === 229;
 
-export function numberPreviewFactor(width: number, height: number) {
+export function numberPreviewFactor(width: number, height: number): number {
     const budget = 2 ** 18;
     if (width * height <= budget) return 1;
     let low = 2, high = Math.max(width, height);
@@ -20,14 +20,14 @@ export function numberPreviewFactor(width: number, height: number) {
 }
 
 export type Range = [number, number, number];
-export function numericText(text: string, literal: boolean, unit = "") {
+export function numericText(text: string, literal: boolean, unit = ""): string | number {
     if (literal && unit && text.trimEnd().endsWith(unit)) text = text.trimEnd().slice(0, -unit.length);
     const trimmed = text.trim().replaceAll("×", "*").replaceAll("÷", "/").replaceAll("−", "-");
     if (literalPattern.test(trimmed) && Number.isFinite(Number(trimmed))) return Number(trimmed);
     if (literal) throw Error(i18n.t("errors.numberOnly"));
     return trimmed;
 }
-export function adjustInputStep(value: number, steps: number) {
+export function adjustInputStep(value: number, steps: number): number {
     for (let i = 0; i < Math.abs(steps); i++) {
         const power = Math.floor(Math.log10(value));
         const candidates = [power - 1, power, power + 1].flatMap(exponent =>
@@ -39,7 +39,7 @@ export function adjustInputStep(value: number, steps: number) {
     return value;
 }
 
-const sumSteps = (v: number, delta: number) => Number((v + delta).toPrecision(15));
+const sumSteps = (v: number, delta: number): number => Number((v + delta).toPrecision(15));
 export function adjustNumber(value: Expression, steps: number, step: number, range?: Range): Expression {
     if (!steps) return value;
     if (typeof value === "number") {
@@ -78,11 +78,11 @@ export class NumberDrag {
     private pixels = 0;
     private skipMove = false;
 
-    lockChanged() {
+    lockChanged(): void {
         this.skipMove = true;
     }
 
-    move(dx: number, dy: number, shift: boolean, ctrl: boolean) {
+    move(dx: number, dy: number, shift: boolean, ctrl: boolean): number {
         if (this.skipMove) {
             this.skipMove = false;
             return 0;
@@ -110,7 +110,24 @@ export function repeatButton(change: () => void) {
     };
 }
 
-export function referenceLabel(key: string, d: Design, slots: Map<string, Slot>) {
+type ReferenceLabel = {
+    icon: "field";
+    builtin: boolean;
+    name: string;
+    readonly property?: undefined;
+} | {
+    icon: "inputs";
+    builtin: boolean;
+    name: string;
+    readonly property?: undefined;
+} | {
+    readonly icon: "outputValue" | "property";
+    readonly builtin: false;
+    readonly name: string;
+    readonly property: string | undefined;
+};
+
+export function referenceLabel(key: string, d: Design, slots: Map<string, Slot>): ReferenceLabel {
     const kind = key.slice(0, key.indexOf(":")), id = key.slice(kind.length + 1);
     if (kind === "field") return { icon: "field" as const, builtin: isBuiltin("field", id), name: declarationName(d, "field", id) ?? i18n.t("errors.missingField", { id }) };
     const s = slots.get(key);
@@ -128,7 +145,7 @@ export function selectionOffsets(el: HTMLElement): [number, number] {
     if (!selection?.rangeCount) return [end, end];
     const range = selection.getRangeAt(0);
     if (!el.contains(range.commonAncestorContainer)) return [end, end];
-    function offset(node: Node, at: number) {
+    function offset(node: Node, at: number): number {
         const before = document.createRange();
         before.selectNodeContents(el);
         before.setEnd(node, at);
@@ -136,8 +153,8 @@ export function selectionOffsets(el: HTMLElement): [number, number] {
     }
     return [offset(range.startContainer, range.startOffset), offset(range.endContainer, range.endOffset)];
 }
-export function flagOverflow(el: HTMLElement) {
-    const measure = () => el.toggleAttribute("data-overflow", el.scrollWidth > el.clientWidth);
+export function flagOverflow(el: HTMLElement): { destroy(): void; } {
+    const measure = (): boolean => el.toggleAttribute("data-overflow", el.scrollWidth > el.clientWidth);
     const resize = new ResizeObserver(measure), label = el.firstElementChild;
     const content = label ? undefined : new MutationObserver(measure);
     resize.observe(el);
@@ -151,7 +168,7 @@ export function flagOverflow(el: HTMLElement) {
     } };
 }
 
-export function chipSpans(input: HTMLElement) {
+export function chipSpans(input: HTMLElement): { node: ChildNode; start: number; end: number; }[] {
     let start = 0;
     return Array.from(input.childNodes).flatMap(node => {
         const end = start + editorText(node).length;
@@ -161,10 +178,10 @@ export function chipSpans(input: HTMLElement) {
     });
 }
 
-export function caretOffsetAt(input: HTMLElement, x: number, y: number) {
+export function caretOffsetAt(input: HTMLElement, x: number, y: number): number {
     const range = input.ownerDocument.createRange();
     let start = 0, nearest = 0, best = Infinity;
-    function consider(at: number, left: number, top: number, bottom: number) {
+    function consider(at: number, left: number, top: number, bottom: number): void {
         const dy = Math.max(top - y, y - bottom, 0), distance = Math.hypot(left - x, dy);
         if (distance < best) {
             nearest = at;
@@ -192,7 +209,7 @@ export function caretOffsetAt(input: HTMLElement, x: number, y: number) {
     return nearest;
 }
 
-export function authoredCaret(source: string, displayed: string, offset: number) {
+export function authoredCaret(source: string, displayed: string, offset: number): number {
     if (offset === displayed.length) return source.length;
     if (!offset || source === displayed) return offset;
     try {
@@ -207,7 +224,7 @@ export function authoredCaret(source: string, displayed: string, offset: number)
     return Math.min(offset, source.length);
 }
 
-export function editorSelection(el: HTMLElement, anchor: number, focus = anchor) {
+export function editorSelection(el: HTMLElement, anchor: number, focus = anchor): void {
     function point(at: number): [Node, number] {
         for (const [i, child] of Array.from(el.childNodes).entries()) {
             const length = editorText(child).length;
@@ -219,9 +236,9 @@ export function editorSelection(el: HTMLElement, anchor: number, focus = anchor)
     el.ownerDocument.getSelection()?.setBaseAndExtent(...point(anchor), ...point(focus));
 }
 
-export function numericCaret(input: HTMLElement) {
+export function numericCaret(input: HTMLElement): { destroy(): void; } {
     const wrapper = input.parentElement!;
-    function update() {
+    function update(): void {
         const selection = input.ownerDocument.getSelection();
         const [start, end] = selectionOffsets(input);
         for (const chip of chipSpans(input)) if (chip.node instanceof HTMLElement)
@@ -269,6 +286,6 @@ export function numericCaret(input: HTMLElement) {
 }
 
 export const zoomPercentRange: Range = [5, 3000, 1];
-export function validateZoom(value: number) {
+export function validateZoom(value: number): void {
     if (!Number.isFinite(value) || value < zoomPercentRange[0] || value > zoomPercentRange[1]) throw Error(i18n.t("errors.zoomRange"));
 }

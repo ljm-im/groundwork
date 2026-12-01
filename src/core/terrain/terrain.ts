@@ -9,7 +9,9 @@ import { applyLayer, evaluateLayer, type FieldState } from "./functions.ts";
 import { shoreDistance } from "./shore.ts";
 import { workBuffer, type WorkPool } from "../math/work.ts";
 
-export function layout(d: ResolvedDesign) {
+type TerrainStack = Omit<Terrain, "shore">;
+
+export function layout(d: ResolvedDesign): Pick<Terrain, "grid" | "regions"> {
     const { grid, shapes } = shapeLayout(d);
     const regions = new Map([...shapes].map(([id, shape]) => [id, rasterRegion(grid, shape)]));
     return { grid, regions };
@@ -23,11 +25,11 @@ export function initialFields(d: ResolvedDesign, grid: Grid, shared = false): Fi
     return { grid, fields: Object.fromEntries(fieldIds(d.fields).map(id => [id, emptyField(grid, shared)])) };
 }
 
-export function evaluateStack(source: Design) {
+export function evaluateStack(source: Design): TerrainStack {
     return resolvedStack(resolveDesign(source));
 }
 
-function resolvedStack(d: ResolvedDesign) {
+function resolvedStack(d: ResolvedDesign): TerrainStack {
     const { grid, regions } = layout(d), state = initialFields(d, grid);
     const batterResiduals: Terrain["batterResiduals"] = new Map();
     for (const n of d.geoNodes) {
@@ -39,7 +41,7 @@ function resolvedStack(d: ResolvedDesign) {
     return { ...state, regions, batterResiduals };
 }
 
-export function finishTerrain(stack: ReturnType<typeof evaluateStack>, pool?: WorkPool): Terrain {
+export function finishTerrain(stack: TerrainStack, pool?: WorkPool): Terrain {
     const { grid, regions, batterResiduals, fields } = stack, { values, defined } = fields[heightId];
     const land = new Uint8Array(workBuffer(grid.size, !!pool?.size));
     for (let k = 0; k < land.length; k++) land[k] = +(values[k] > 0);
@@ -47,6 +49,6 @@ export function finishTerrain(stack: ReturnType<typeof evaluateStack>, pool?: Wo
     return { grid, fields, shore, regions, batterResiduals };
 }
 
-export function generateTerrain(d: Design) {
+export function generateTerrain(d: Design): Terrain {
     return finishTerrain(evaluateStack(d));
 }

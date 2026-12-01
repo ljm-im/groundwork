@@ -24,10 +24,10 @@ type CutCache = {
 const sectionCuts = new WeakMap<Section<"resolved">, CutCache>();
 const labelGap = 4, paddingX = 8, paddingY = 3;
 const axisFont = canvasText.xs + "px " + canvasText.font;
-const distanceReading = (value: number) => displayReading(value, displaySteps.section, markParameters.scale.unit);
+const distanceReading = (value: number): string => displayReading(value, displaySteps.section, markParameters.scale.unit);
 
 function sectionCut(section: Section<"resolved">, terrain: Terrain, field: string, length: number, range: SectionRange, count: number,
-    key: "sizing" | "visible") {
+    key: "sizing" | "visible"): Values {
     const [a, b] = section.points;
     let cache = sectionCuts.get(section);
     if (!cache || cache.a !== a || cache.b !== b || cache.terrain !== terrain || cache.field !== field) {
@@ -42,7 +42,12 @@ function sectionCut(section: Section<"resolved">, terrain: Terrain, field: strin
     return values;
 }
 
-export function sectionAxis(values: (number | undefined)[], precision: number, height: number) {
+export function sectionAxis(values: (number | undefined)[], precision: number, height: number): {
+    first: number;
+    last: number;
+    step: number;
+    ticks: string[];
+} {
     let min = Infinity, max = -Infinity;
     for (const value of values) if (value !== undefined) {
         min = Math.min(min, value);
@@ -57,7 +62,7 @@ export function sectionAxis(values: (number | undefined)[], precision: number, h
     const quotient = unitSpan / (rows - 1);
     const multiple = Math.max(Math.floor(quotient * (1 + 2 * Number.EPSILON)) + 1, Math.round(pixelGridSpacing(rows / unitSpan, 1)));
     const step = multiple * precision;
-    function snapIndex(value: number) {
+    function snapIndex(value: number): number {
         const index = value / step, integer = Math.round(index);
         return Math.abs(index - integer) <= Math.abs(index) * Number.EPSILON * 2 ? integer : index;
     }
@@ -87,7 +92,7 @@ function axisLabel(ctx: Context, text: string, x: number, y: number, align: Canv
         x + metrics.actualBoundingBoxRight * scale, y + metrics.actualBoundingBoxDescent] };
 }
 
-function middleTicks(ctx: Context, range: SectionRange, left: number, right: number, y: number, labels: AxisLabel[]) {
+function middleTicks(ctx: Context, range: SectionRange, left: number, right: number, y: number, labels: AxisLabel[]): AxisLabel[] {
     const [start, end] = range, span = end - start, pixels = right - left;
     const minStep = 48 * span / pixels;
     for (let magnitude = 10 ** Math.floor(Math.log10(minStep)); magnitude <= span; magnitude *= 10) {
@@ -108,10 +113,29 @@ function middleTicks(ctx: Context, range: SectionRange, left: number, right: num
     return [];
 }
 
-export type SectionPlot = NonNullable<ReturnType<typeof prepareSection>>;
+export type SectionPlot = {
+    w: number;
+    h: number;
+    left: number;
+    right: number;
+    top: number;
+    bottom: number;
+    length: number;
+    range: SectionRange;
+    precision: number;
+    unit: string | undefined;
+    first: number;
+    last: number;
+    step: number;
+    values: Values;
+    xLabels: AxisLabel[];
+    xTicks: AxisLabel[];
+    yLabels: AxisLabel[];
+    labelY: number;
+};
 
 export function prepareSection(ctx: Context, w: number, h: number, section: Section<"resolved">, terrain: Terrain,
-    field: string, precision: number, unit: string | undefined, savedRange?: SectionRange) {
+    field: string, precision: number, unit: string | undefined, savedRange?: SectionRange): SectionPlot | undefined {
     const length = distance(...section.points), range = visibleSectionRange(length, savedRange);
     const [start, end] = range, zoomed = start > 0 || end < length;
     const right = w - 5;
@@ -152,7 +176,7 @@ export function prepareSection(ctx: Context, w: number, h: number, section: Sect
     return { w, h, left, right, top, bottom, length, range, precision, unit, first, last, step, values, xLabels, xTicks, yLabels, labelY };
 }
 
-function drawLabel(ctx: Context, label: AxisLabel) {
+function drawLabel(ctx: Context, label: AxisLabel): void {
     if (label.width <= 0) return;
     ctx.textAlign = label.align;
     ctx.textBaseline = label.baseline;
@@ -167,7 +191,7 @@ function readingLabel(ctx: Context, text: string, [x, y]: Point, left: number, r
     return { ...label, box: [center - half, label.box[1] - paddingY, center + half, label.box[3] + paddingY] };
 }
 
-function readingAt(ctx: Context, plot: SectionPlot, s: number) {
+function readingAt(ctx: Context, plot: SectionPlot, s: number): { x: number; y: number | undefined; labels: AxisLabel[]; } | undefined {
     const { left, right, bottom, top, labelY, range: [start, end], values, precision, unit, first, last, step } = plot;
     if (s < start || s > end) return;
     const t = (s - start) / (end - start || 1), x = left + t * (right - left);
@@ -179,18 +203,18 @@ function readingAt(ctx: Context, plot: SectionPlot, s: number) {
     return { x, y, labels };
 }
 
-function closeTo([l, t, r, b]: Box, [left, top, right, bottom]: Box) {
+function closeTo([l, t, r, b]: Box, [left, top, right, bottom]: Box): boolean {
     return r + labelGap > left && l - labelGap < right && b + labelGap > top && t - labelGap < bottom;
 }
 
-export function drawSection(ctx: Context, plot: SectionPlot, theme: Theme, s: number | undefined, radius: number) {
+export function drawSection(ctx: Context, plot: SectionPlot, theme: Theme, s: number | undefined, radius: number): void {
     const { w, h, left, right, top, bottom, first, last, step, values, yLabels, xTicks, xLabels } = plot;
     const colors = interfaceColors[theme], { bgPanel, text } = mapColors[theme];
     ctx.clearRect(0, 0, w, h);
     ctx.save();
     ctx.font = axisFont;
     const reading = s === undefined ? undefined : readingAt(ctx, plot, s);
-    function line(x: number, y: number, toX: number, toY: number) {
+    function line(x: number, y: number, toX: number, toY: number): void {
         ctx.moveTo(x, y);
         ctx.lineTo(toX, toY);
     }
@@ -200,8 +224,8 @@ export function drawSection(ctx: Context, plot: SectionPlot, theme: Theme, s: nu
     ctx.lineWidth = .7;
     ctx.stroke();
 
-    const sx = (i: number) => left + i / (values.length - 1) * (right - left);
-    const sy = (v: number) => bottom - (v / step - first) / (last - first) * (bottom - top);
+    const sx = (i: number): number => left + i / (values.length - 1) * (right - left);
+    const sy = (v: number): number => bottom - (v / step - first) / (last - first) * (bottom - top);
     for (let i = 0; i < values.length;) {
         if (values[i] === undefined) {
             i++;

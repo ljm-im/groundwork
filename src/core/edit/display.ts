@@ -25,7 +25,7 @@ export function visibleSectionRange(length: number, range?: SectionRange): Secti
     return [0, length];
 }
 
-export function pixelGridSpacing(scale: number, pixels: number) {
+export function pixelGridSpacing(scale: number, pixels: number): number {
     const target = pixels / scale, decade = 10 ** Math.floor(Math.log10(target));
     return [1, 2, 5, 10].map(n => n * decade).reduce((best, step) =>
         Math.abs(step - target) < Math.abs(best - target) ? step : best);

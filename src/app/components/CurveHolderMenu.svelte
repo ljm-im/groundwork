@@ -51,12 +51,12 @@
     onDestroy(() => {
         if (opened) editor.hoverCurveReference();
     });
-    function close(focus?: boolean) {
+    function close(focus?: boolean): void {
         opened = false;
         editor.hoverCurveReference();
         if (focus) button.focus({ preventScroll: true });
     }
-    async function choose(id: string) {
+    async function choose(id: string): Promise<void> {
         close(true);
         if (id === current) return;
         await editor.changeCurveReference(slot, id === "unlink" ? undefined : id);

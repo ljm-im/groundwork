@@ -25,13 +25,13 @@ export const reliefColors = {
 
 export const maxReliefLight = 1.13;
 
-function slopeLight(nx: number, ny: number) {
+function slopeLight(nx: number, ny: number): number {
     return clamp(.45 + .6 * (-nx * .5 + ny * .5 + .7) / Math.sqrt((nx * nx + ny * ny + 1) * .99), .6, maxReliefLight);
 }
 
 const flatLight = slopeLight(0, 0);
 
-export function reliefLight(nx: number, ny: number, shadowGain: number) {
+export function reliefLight(nx: number, ny: number, shadowGain: number): number {
     const light = slopeLight(nx, ny);
     return shadowGain !== 1 && light < flatLight ? Math.max(0, flatLight - (flatLight - light) * shadowGain) : light;
 }
@@ -46,7 +46,7 @@ const palette = Array.from({ length: 641 }, (_, i) => {
     return [1, 2, 3].map(k => a[k] + (b[k] - a[k]) * t);
 });
 
-export function writeReliefPixels(t: Terrain, theme: keyof typeof reliefThemes, data: Uint8ClampedArray, cellsPerPixel = 1) {
+export function writeReliefPixels(t: Terrain, theme: keyof typeof reliefThemes, data: Uint8ClampedArray, cellsPerPixel = 1): void {
     const { grid } = t, { values: h, defined } = t.fields[heightId], { width, height } = grid;
     const { rasterDim, shadowGain } = reliefThemes[theme];
     const { waterShallow, waterDepthDelta, rock, sand: sandColor } = reliefColors;

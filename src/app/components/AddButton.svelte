@@ -47,7 +47,7 @@
     let { label, options, choose, action, active = false, attributes }: Props = $props();
     let anchor = $state<HTMLButtonElement>(null!), open = $state(false), openingKey = $state<string>();
     let pointerOpened = $state(false);
-    function activate(e: MouseEvent) {
+    function activate(e: MouseEvent): void {
         if (!options) {
             action?.();
             return;
@@ -56,12 +56,12 @@
         openingKey = undefined;
         open = !open;
     }
-    function close(focus = false) {
+    function close(focus = false): void {
         open = false;
         openingKey = undefined;
         if (focus) anchor.focus({ preventScroll: true });
     }
-    function key(e: KeyboardEvent) {
+    function key(e: KeyboardEvent): void {
         if (!open && options && menuDirection(e)) {
             e.preventDefault();
             pointerOpened = false;

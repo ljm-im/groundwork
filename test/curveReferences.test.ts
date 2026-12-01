@@ -1,4 +1,4 @@
-import { errorText } from "../src/app/types.ts";
+import { errorText, type Expression, type Mark } from "../src/app/types.ts";
 import { literal, message } from "../src/core/message.ts";
 import { hasMessage, renderMessage } from "./localization.ts";
 import { copyName, newGeometryName, newTerrainName } from "../src/app/state/defaultNames.ts";
@@ -8,7 +8,7 @@ import { curveGraph, geometryAt, geometryReferenceCount, geometrySlot, geometryU
 import { defaultInputRange } from "../src/core/design/defaults.ts";
 import { parseDesign, serializeDesign } from "../src/core/design/model.ts";
 import { expressionGraph, resolveDesign } from "../src/core/design/parameters.ts";
-import { type Design, type Held, type Point, type PointHolder, type ResolvedDesign } from "../src/core/design/v5.ts";
+import { type Design, type Held, type Point, type PointHolder, type ResolvedDesign, type GeoNode, type CurveHolder, type NodeRecords, type Curve, type Peak } from "../src/core/design/v5.ts";
 import { moveHandle, moveSection } from "../src/core/edit/controls.ts";
 import { curveNodeUsers, editCurveSource, setCurveReference } from "../src/core/edit/curveEdits.ts";
 import { commitControl, controlPreview, copyGeometryItem, geometryPath, insertCurveNode, removeCurveNode, removeCurveSegment, removeGeometryItem, type GeoControl } from "../src/core/edit/geoControls.ts";
@@ -19,22 +19,30 @@ import { Project } from "../src/core/project.ts";
 import { addLayer, fixtureCurve, fixtureMark, fixtureSection, literalCurve, openCurve, rect, syntheticDesign } from "./scenarios.ts";
 import { testTerrainClient } from "./computeFixture.ts";
 
-const outline = (id: string, i = 0) => "geo:" + id + ".construction.outlines." + i;
-const ridge = (id: string, i = 0) => "geo:" + id + ".ridges." + i;
-const ref = (key: string) => ({ ref: "{" + key + "}" });
-const selection = (id: string) => ({ kind: "geoNode" as const, id });
+const outline = (id: string, i = 0): string => "geo:" + id + ".construction.outlines." + i;
+const ridge = (id: string, i = 0): string => "geo:" + id + ".ridges." + i;
+const ref = (key: string): { ref: string; } => ({ ref: "{" + key + "}" });
+const selection = (id: string): { kind: "geoNode"; id: string; } => ({ kind: "geoNode" as const, id });
 const body: GeoControl = { role: "body", path: 0, index: 0, point: [0, 0] };
 const vertex = (point: Point, path = 0, index = 0): GeoControl => ({ role: "vertex", path, index, point });
-const geo = <N extends { id: string }>(d: { geoNodes: N[] }, id: string) => d.geoNodes.find(n => n.id === id)!;
-const positions = (d: ResolvedDesign, id: string, path = 0) => geometryPath(geo(d, id), path)!.nodes.map(n => n.p);
-const shifted = (points: Point[], [x, y]: Point) => points.map(([a, b]): Point => [a + x, b + y]);
+const geo = <N extends { id: string }>(d: { geoNodes: N[] }, id: string): N => d.geoNodes.find(n => n.id === id)!;
+const positions = (d: ResolvedDesign, id: string, path = 0): Point[] => geometryPath(geo(d, id), path)!.nodes.map(n => n.p);
+const shifted = (points: Point[], [x, y]: Point): Point[] => points.map(([a, b]): Point => [a + x, b + y]);
 
 function owned<T extends Held>(holder: T): Exclude<T, { ref: string }> {
     assert(!isHolderRef(holder));
     return holder as Exclude<T, { ref: string }>;
 }
 
-function fixture() {
+type CurveFixture = {
+    d: Design;
+    t: GeoNode;
+    first: CurveHolder<object>;
+    peak: { offset?: Point; } & { point: string; };
+    primary: CurveHolder<NodeRecords & { ease?: boolean; }>;
+};
+
+function fixture(): CurveFixture {
     const d: Design = syntheticDesign(), t = geo(d, "T"), c = t.construction;
     assert(c.type === "outline");
     const first = owned(c.outlines[0]);
@@ -340,7 +348,7 @@ test("Editor deletes exclusive geometry in one undo step and blocks deleting in-
     assert.equal(serializeDesign(editor.project.design), before);
 
     const point = editor.project.design.marks[0].point;
-    const read = () => editor.project.resolved.marks[0].point;
+    const read = (): Point => editor.project.resolved.marks[0].point;
     await editor.setMarkFollow("A", "screen");
     assert.deepEqual(read(), [1, 2]);
     assert.deepEqual(editor.project.design.marks[0].screen, [1, 2]);
@@ -398,7 +406,18 @@ test("Geometry reference count includes the independent reference and prunes one
     assert.deepEqual(removed, unchecked);
 });
 
-function pointFixture() {
+type PointFixture = {
+    d: Omit<Design, "inputs"> & Pick<ResolvedDesign, "inputs">;
+    t: GeoNode;
+    m: GeoNode;
+    outline: CurveHolder<object>;
+    curve: Curve;
+    target: { curve: string; node: string; offset: Point; };
+    peak: Peak<Expression, "authored">;
+    path: (string | number)[];
+};
+
+function pointFixture(): PointFixture {
     const d = syntheticDesign(), t = geo(d, "T");
     assert(t.construction.type === "outline");
     const outline = owned(t.construction.outlines[0]), curve = literalCurve(d, outline);
@@ -462,7 +481,7 @@ test("Referenced nodes block removal, merging and redraw, and survive edits to o
     const { d, target, peak } = pointFixture(), slot = geometrySlot(d, "T", 0)!;
     const at = placedPoint(d, peak.at);
     assert.equal(renderMessage(curveNodeUsers(d, slot, 2).points[0].label), "山峰 1.位置");
-    const original = serializeDesign(d), message = (error: unknown) => hasMessage("errors.referenced")(error) && errorText(error).includes("“M.山峰 1.位置”");
+    const original = serializeDesign(d), message = (error: unknown): boolean => hasMessage("errors.referenced")(error) && errorText(error).includes("“M.山峰 1.位置”");
     assert.throws(() => removeCurveNode(d, selection("T"), vertex(at, 0, 2)), message);
     assert.throws(() => removeCurveSegment(d, selection("T"), { role: "segment", path: 0, index: 1, point: at }), message);
     assert.throws(() => editCurveSource(d, slot.key, shape => {
@@ -480,7 +499,7 @@ test("Referenced nodes block removal, merging and redraw, and survive edits to o
 test("Point switching takes the chosen placement, and unlinking preserves the position", () => {
     const { d, peak, target, path } = pointFixture(), p = placedPoint(d, target);
     assert(canUnlinkPoint(d, peak.at));
-    const count = () => geometryReferenceCount(d, target.curve, geometryUsers(d));
+    const count = (): number => geometryReferenceCount(d, target.curve, geometryUsers(d));
     assert.equal(count(), 2);
     setPointReference(d, path, newGeometryName);
     assert("point" in peak.at);
@@ -567,7 +586,7 @@ test("Mark follow changes move only the mark placement for shared points, indepe
     Object.assign(editor, { map });
     await editor.replace(d, true);
     editor.history = new History(editor.project.design);
-    const read = (id: string) => editor.project.resolved.marks.find(mark => mark.id === id)!;
+    const read = (id: string): Required<Mark<number, "resolved">> => editor.project.resolved.marks.find(mark => mark.id === id)!;
 
     for (const [id, holder] of Object.entries(references)) {
         camera = [20, 24];

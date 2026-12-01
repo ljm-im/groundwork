@@ -106,7 +106,7 @@
     }: Props = $props();
     let toggleTitle = $derived(i18n.t(disabled ? "common.enable" : "common.disable", { name: category }));
     let input = $state<HTMLInputElement>(null!);
-    function commit() {
+    function commit(): void {
         const text = input.value.trim();
         if (text && text !== name) rename?.(text);
         else input.value = name;

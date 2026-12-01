@@ -24,7 +24,7 @@ export function shoreFrame(grid: Grid, region: GridFrame, distance: number): Gri
     return canvas;
 }
 
-export function distanceToOther(frame: GridFrame, step: number, mask: Uint8Array, defined: Uint8Array, side: number, d: Float32Array) {
+export function distanceToOther(frame: GridFrame, step: number, mask: Uint8Array, defined: Uint8Array, side: number, d: Float32Array): void {
     const { width, height } = frame, size = width * height;
     const diagonal = 1.4142 * step;
     for (let k = 0; k < size; k++) if (!defined[k] || mask[k] === side) d[k] = farDistance;
@@ -51,7 +51,7 @@ export type ShoreTask = {
     kind: "shore"; frame: GridFrame; step: number; land: Uint8Array; defined: Uint8Array; distances: [Float32Array, Float32Array];
 };
 
-export function shoreDistance(frame: GridFrame, step: number, land: Uint8Array, defined: Uint8Array, pool?: WorkPool) {
+export function shoreDistance(frame: GridFrame, step: number, land: Uint8Array, defined: Uint8Array, pool?: WorkPool): Float32Array {
     return measureWork(pool, "shoreDistance", () => {
         const size = frame.width * frame.height, shared = !!pool?.size;
         const inside = new Float32Array(workBuffer(size * 4, shared)), outside = new Float32Array(workBuffer(size * 4, shared));

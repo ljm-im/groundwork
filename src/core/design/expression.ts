@@ -24,7 +24,7 @@ export function tokens(source: string): Token[] {
 }
 
 export type Value = number | { offset: number; terms: [string, number][] };
-function checked(n: number) {
+function checked(n: number): number {
     if (!Number.isFinite(n)) throw new MessageError("errors.finite");
     return n;
 }
@@ -54,7 +54,7 @@ export function evaluate(value: Expression, ref: (key: string) => Value): Value 
     if (typeof value !== "string") throw new MessageError("errors.expressionType");
     const parts = tokens(value);
     let i = 0;
-    const peek = () => parts[i]?.text;
+    const peek = (): string => parts[i]?.text;
     function atom(): Value {
         const part = parts[i++];
         if (!part) throw new MessageError("errors.missingOperand");
@@ -82,7 +82,7 @@ export function evaluate(value: Expression, ref: (key: string) => Value): Value 
     if (i < parts.length) throw new MessageError(message("errors.expectedOperator", { position: String(parts[i].start + 1) }));
     return result;
 }
-export function sampleValue(v: Value, read: (field: string) => number | undefined) {
+export function sampleValue(v: Value, read: (field: string) => number | undefined): number | undefined {
     if (typeof v === "number") return v;
     let result = v.offset;
     for (const [field, scale] of v.terms) {
@@ -92,6 +92,6 @@ export function sampleValue(v: Value, read: (field: string) => number | undefine
     }
     return result;
 }
-export function references(v: Expression) {
+export function references(v: Expression): string[] {
     return typeof v === "string" ? tokens(v).filter(t => t.text.startsWith("{")).map(t => t.text.slice(1, -1)) : [];
 }

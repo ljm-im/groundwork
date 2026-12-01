@@ -2,7 +2,7 @@ import { message } from "../src/core/message.ts";
 import { test } from "node:test";
 import { resolveDesign } from "../src/core/design/parameters.ts";
 import assert from "node:assert/strict";
-import { type ClosedCurve, type Point } from "../src/core/design/v5.ts";
+import { type ClosedCurve, type Point, type ResolvedDesign } from "../src/core/design/v5.ts";
 import { parseDesign } from "../src/core/design/model.ts";
 import { createGrid, distance, nearest, normalProjection, sampleDefined, smooth, spline } from "../src/core/math/geometry.ts";
 import { fbm, noise } from "../src/core/math/noise.ts";
@@ -18,13 +18,13 @@ import { terrainSurface } from "../src/core/terrain/surface.ts";
 import { Project } from "../src/core/project.ts";
 import { withNodeSlope, erosion, addLayer, fixtureConstruction, layer, literalCurve, placeLayer, type FixtureLayer, rect, syntheticDesign, openCurve } from "./scenarios.ts";
 
-function design(nodes: FixtureLayer[], step = 1) {
+function design(nodes: FixtureLayer[], step = 1): Omit<import("../src/app/types.ts").Design, "inputs"> & Pick<ResolvedDesign, "inputs"> {
     const d = syntheticDesign("empty");
     d.grid.step = step;
     d.geoNodes = nodes.map(n => placeLayer(d, n));
     return d;
 }
-const base = () => layer("G", rect(-30, -30, 30, 30), { type: "ground", value: 2 });
+const base = (): FixtureLayer => layer("G", rect(-30, -30, 30, 30), { type: "ground", value: 2 });
 const circle = (r: number): ClosedCurve => {
     let i = 0;
     return shapePath("circle", [0, 0], [-r, 0], () => "c" + i++);
@@ -136,7 +136,7 @@ test("Shared strips match touching and overlapping rectangles and ranges survive
     const b = layer("B", right, { type: "flat", amount: 7 });
     const band = layer("C", { type: "strip", of: ["A", "B"], widths: [2, 3] }, { type: "blend" });
     const d = design([base(), left, b, band]);
-    const mask = () => {
+    const mask = (): Uint8Array<ArrayBuffer> => {
         const terrain = evaluateStack(parseDesign(d)), region = terrain.regions.get("C")!;
         return new Uint8Array(terrain.grid.size).map((_, k) => regionMaskAt(region, k));
     };
@@ -172,7 +172,7 @@ test("Blend is monotone, split holds both side values, and a batter measures its
     const plateau = layer("A", rect(-20, -10, 0, 10), { type: "flat", amount: 5 });
     const d = design([base(), plateau, layer("B", { type: "strip", of: ["A"], widths: [2, 6], range: { from: "1", to: "2" } }, { type: "blend" })], .5);
     const strip = d.geoNodes[2];
-    const across = (t: ReturnType<typeof generateTerrain>, xs: number[]) => xs.map(x => t.fields.height.values[t.grid.index(x, 0)]);
+    const across = (t: ReturnType<typeof generateTerrain>, xs: number[]): number[] => xs.map(x => t.fields.height.values[t.grid.index(x, 0)]);
     const xs = Array.from({ length: 16 }, (_, i) => -1.75 + i * .5);
     const blend = across(generateTerrain(d), xs);
     assert(blend[0] > 6.9 && blend.at(-1)! < 2.1 && blend.every((v, i) => !i || v < blend[i - 1]));
@@ -203,7 +203,7 @@ test("Height diagnostics count uncovered cardinal pairs once and ignore non-heig
     const band = layer("B", { type: "strip", of: ["A"], widths: [1, 1] }, { type: "split" }, "f");
     const d = design([base(), top, band]);
     d.fields.f = { label: "F" };
-    const issues = () => {
+    const issues = (): import("../src/app/types.ts").Issue[] => {
         const t = generateTerrain(d);
         return terrainIssues(resolveDesign(d), t).filter(i => i.kind === "untreated-height");
     };
@@ -323,7 +323,7 @@ test("Ridges, valleys and slope lines follow a smooth height profile on both sid
             shape: { box: [-40, -40, 40, 40], contains: () => true, boundary: () => [] },
             cells, mask: defined, left: 0, top: 0, width: count, height: count, canvasWidth: count
         }, { grid: samples, fields: { height: { defined, values: new Float32Array(grid.size) } } }).values;
-        const alongArc = (readings: ArrayLike<number>, reference: number[], name: string) => {
+        const alongArc = (readings: ArrayLike<number>, reference: number[], name: string): void => {
             for (let i = 1; i < count; i++) {
                 const actual = (readings[i] - readings[i - 1]) / step, expected = (reference[i] - reference[i - 1]) / step;
                 assert(Math.abs(actual / expected - 1) <= limit, name + " at radius " + radius + ", sample " + i + ": " + actual + " vs " + expected);
@@ -388,7 +388,7 @@ test("Closed square ridge projections preserve the sharp corner at the seam", ()
 
 test("Profile corners follow authored tangents at line, Bézier and arc joins", () => {
     const path = openCurve([{ p: [-4, 0] }, { p: [0, 0] }, { p: [4, 4] }], "corner");
-    const corners = () => [...lineProfile(path, .0125).corners];
+    const corners = (): number[] => [...lineProfile(path, .0125).corners];
     path.nodes[1].bulge = bulgeFromDegrees(90);
     assert.deepEqual(corners(), []);
     path.nodes[2].p = [4, -4];
@@ -415,7 +415,7 @@ test("Profile corners follow authored tangents at line, Bézier and arc joins", 
 
 test("Noise gullies cut a bounded proportion of positive heights and leave the sea floor unchanged", () => {
     const area = rect(-16, -16, 16, 16);
-    const run = (value: number, carve: number) => generateTerrain(design([
+    const run = (value: number, carve: number): Float32Array => generateTerrain(design([
         layer("A", area, { type: "ground", value }),
         layer("B", area, { type: "noise", amplitude: 0, scale: 9, carve })
     ])).fields.height.values;

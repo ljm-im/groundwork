@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { pathHandle } from "../../src/core/design/path.ts";
-import { type Design, type Point } from "../../src/core/design/v5.ts";
+import { type Design, type Point, type Curve, type GeoNode } from "../../src/core/design/v5.ts";
 import { evaluateStack } from "../../src/core/terrain/terrain.ts";
 import { distance } from "../../src/core/math/geometry.ts";
 import { withNodeSlope, addLayer, fixtureCurve, literalCurve, openCurve, rect, syntheticDesign, fixtureConstruction } from "../scenarios.ts";
@@ -30,14 +30,14 @@ function designFixture(): Design {
 
 type Page = Parameters<typeof withCurveMap>[2] extends (page: infer P) => Promise<void> ? P : never;
 
-async function enterNumber(page: Page, face: string, value: string) {
+async function enterNumber(page: Page, face: string, value: string): Promise<void> {
     await page.click(face);
     await page.wait(() => !!document.activeElement?.matches(".numeric-edit"));
     await page.evaluate(() => document.getSelection()!.selectAllChildren(document.activeElement!));
     await page.cdp("Input.insertText", { text: value });
 }
 
-async function cropped(page: Page, name: string, selector: string) {
+async function cropped(page: Page, name: string, selector: string): Promise<void> {
     const clip = await page.evaluate(selector => {
         const { left, top, width, height } = document.querySelector(selector)!.getBoundingClientRect();
         return { x: left - 3, y: top - 3, width: width + 6, height: height + 6 };
@@ -45,11 +45,11 @@ async function cropped(page: Page, name: string, selector: string) {
     await page.screenshot(name, clip);
 }
 
-export function checkCurveZoom(url: string) {
+export function checkCurveZoom(url: string): Promise<void> {
     return withCurveMap(url, "round37-zoom", async page => {
         const { click, cdp, evaluate, frame, key, paint, tap, drag, saved, authored, boundary, wait, text, undo, nodeTitles } = page;
-        const camera = () => evaluate(() => window.curveMapProbe.editor!.map.center.slice());
-        const viewportCenter = () => evaluate(() => {
+        const camera = (): Promise<number[]> => evaluate(() => window.curveMapProbe.editor!.map.center.slice());
+        const viewportCenter = (): Promise<Point> => evaluate(() => {
             const map = window.curveMapProbe.editor!.map;
             return map.world(map.width / 2, map.height / 2);
         });
@@ -67,7 +67,7 @@ export function checkCurveZoom(url: string) {
         assert.match(await text("#zoom-value [role=alert]"), /5% 到 3000%/);
         assert(Math.abs(await evaluate(() => window.curveMapProbe.editor!.map.zoomFactor()) - 2.5) < 1e-9);
         await key("Escape");
-        const positions = () => evaluate(() => [".zoom-tools", "#minus", "#plus", "#fit"].map(s => {
+        const positions = (): Promise<number[][]> => evaluate(() => [".zoom-tools", "#minus", "#plus", "#fit"].map(s => {
             const { width, x } = document.querySelector(s)!.getBoundingClientRect();
             return [width, x];
         }));
@@ -85,13 +85,13 @@ export function checkCurveZoom(url: string) {
         await paint();
         assert.equal(await text(zoomFace), "100%");
 
-        const wheel = (deltaY: number, deltaX = 0, shiftKey = false, ctrlKey = false) => evaluate(({ deltaY, deltaX, shiftKey, ctrlKey }) => {
+        const wheel = (deltaY: number, deltaX = 0, shiftKey = false, ctrlKey = false): Promise<void> => evaluate(({ deltaY, deltaX, shiftKey, ctrlKey }) => {
             const canvas = document.querySelector("#map")!;
             const { x, y, width, height } = canvas.getBoundingClientRect();
             canvas.dispatchEvent(new WheelEvent("wheel", { clientX: x + width / 2, clientY: y + height / 2,
                 deltaX, deltaY, shiftKey, ctrlKey, bubbles: true, cancelable: true }));
         }, { deltaY, deltaX, shiftKey, ctrlKey });
-        async function exponent(y: number, x: number, shift = false, ctrl = false) {
+        async function exponent(y: number, x: number, shift = false, ctrl = false): Promise<number> {
             await click("#fit");
             await paint();
             const before = (await frame()).scale;
@@ -133,7 +133,7 @@ export function checkCurveZoom(url: string) {
         assert.deepEqual(after.in, other);
         assert.notDeepEqual(after.out, corner.out);
         assert(await evaluate(selector => document.querySelector(selector + " [aria-label=尖角]")?.getAttribute("aria-pressed") === "true", nodeType));
-        const outline = () => authored().then(d => boundary(d, "T"));
+        const outline = (): Promise<Curve> => authored().then(d => boundary(d, "T"));
         const dragged = await outline(), menu = ".context-menu [data-option=retract-handle]";
         const out = pathHandle(dragged, 0, "out");
         await tap(out);
@@ -176,34 +176,34 @@ export function checkCurveZoom(url: string) {
     }, designFixture());
 }
 
-export function checkSharedCurves(url: string) {
+export function checkSharedCurves(url: string): Promise<void> {
     return withCurveMap(url, "round37-shared", async page => {
         const { click, evaluate, key, saved, authored, frame, tap, drag, paint, text, undo, wait } = page;
         const menu = ".reference-menu[aria-label=引用曲线]";
-        const owner = (d: Design, id: string) => d.geoNodes.find(node => node.id === id)!;
-        const option = (id: string) => menu + " [data-option=" + JSON.stringify(id) + "]";
-        const region = async (id: string) => {
+        const owner = (d: Design, id: string): GeoNode => d.geoNodes.find(node => node.id === id)!;
+        const option = (id: string): string => menu + " [data-option=" + JSON.stringify(id) + "]";
+        const region = async (id: string): Promise<void> => {
             await click("[data-geo-node=" + id + "]");
             await click("[data-property-tab=region]");
         };
-        const ridge = async () => {
+        const ridge = async (): Promise<void> => {
             await click("[data-geo-node=M]");
             await click("[data-property-tab=function]");
             if (!await evaluate(() => !!document.querySelector("[aria-label=山脊线]")))
                 await click(".part:has([aria-label=添加山脊]) .subitem-toggle");
         };
-        async function useSource(label: string, id: string) {
+        async function useSource(label: string, id: string): Promise<void> {
             await click("[aria-label=" + JSON.stringify("为“" + label + "”引用曲线") + "]");
             await click(option(id));
             await saved();
             await paint();
         }
-        const terrain = () => evaluate(() => {
+        const terrain = (): Promise<{ values: number[]; defined: number[]; }> => evaluate(() => {
             const samples = window.curveMapProbe.editor!.project.terrain.fields.height;
             return { values: Array.from(samples.values), defined: Array.from(samples.defined) };
         });
 
-        const nameIsSelected = (label: string) => wait(name => {
+        const nameIsSelected = (label: string): Promise<void> => wait(name => {
             const input = document.activeElement;
             return input instanceof HTMLInputElement && input.getAttribute("aria-label") === name &&
                 input.value.length > 0 && input.selectionStart === 0 && input.selectionEnd === input.value.length;

@@ -151,7 +151,7 @@
     onMount(() => {
         if (!preserveFocus) void tick().then(() => focusPopupOnOpen(menu, pointerOpened, openingKey, focusFirst));
     });
-    function keyboard(e: KeyboardEvent) {
+    function keyboard(e: KeyboardEvent): void {
         if (composingKey(e)) return;
         if (e.key === "Escape") {
             e.preventDefault();
@@ -190,7 +190,7 @@
         else button = movePopupButton(targets, focused, e.key, selected);
         if (button) focusPopupButton(menu, button, !!point || pointerOpened);
     }
-    function columnY(button: HTMLButtonElement, column: Element) {
+    function columnY(button: HTMLButtonElement, column: Element): number {
         const box = button.getBoundingClientRect();
         return box.top + box.height / 2 - column.getBoundingClientRect().top;
     }

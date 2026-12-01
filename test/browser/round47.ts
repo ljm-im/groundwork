@@ -2,12 +2,12 @@ import assert from "node:assert/strict";
 import { syntheticDesign } from "../scenarios.ts";
 import { withCurveMap } from "./curveMapFixture.ts";
 
-export async function checkPlatformHistory(url: string) {
+export async function checkPlatformHistory(url: string): Promise<void> {
     for (const platform of ["Windows", "macOS"] as const) {
         const mac = platform === "macOS";
         await withCurveMap(url, "round47-" + platform, async ({ click, evaluate, key, saved, wait }) => {
-            const index = () => evaluate(() => window.curveMapProbe.editor!.history.index);
-            const waitFor = (expected: number) => wait(n => window.curveMapProbe.editor!.history.index === n, expected);
+            const index = (): Promise<number> => evaluate(() => window.curveMapProbe.editor!.history.index);
+            const waitFor = (expected: number): Promise<void> => wait(n => window.curveMapProbe.editor!.history.index === n, expected);
             await click("#menu-edit");
             assert.deepEqual(await evaluate(() => [...document.querySelectorAll(".topbar-menu .menu-reading")].map(item => item.textContent)),
                 mac ? ["⌘Z", "⇧⌘Z"] : ["Ctrl+Z", "Ctrl+Y"]);
@@ -52,7 +52,7 @@ export async function checkPlatformHistory(url: string) {
     }
 }
 
-export async function checkNumericDeclarations(url: string) {
+export async function checkNumericDeclarations(url: string): Promise<void> {
     await withCurveMap(url, "round47-declarations", async ({ click, text, evaluate, key, wait, saved, disk }) => {
         await click("[data-tab=inputs]");
         assert.equal(await text("#panel h3"), "数值");

@@ -1,7 +1,7 @@
 const { userAgentData, platform } = navigator as Navigator & { userAgentData?: { platform?: string } };
 const mac = /mac/i.test(userAgentData?.platform || platform);
 
-export const shortcut = (key: string, shift = false) => mac ? (shift ? "⇧⌘" : "⌘") + key : "Ctrl+" + (shift ? "Shift+" : "") + key;
+export const shortcut = (key: string, shift = false): string => mac ? (shift ? "⇧⌘" : "⌘") + key : "Ctrl+" + (shift ? "Shift+" : "") + key;
 export const redoShortcut = mac ? shortcut("Z", true) : shortcut("Y");
 
 export function historyShortcut(event: KeyboardEvent): "undo" | "redo" | undefined {
