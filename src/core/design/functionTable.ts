@@ -7,26 +7,33 @@ import { shiftDecimal } from "../math/interval.ts";
 type Unit = "" | "m" | "m/m" | "%" | "px" | "field" | "field/m";
 type Constraint = "positive" | "nonnegative" | "positive-integer" | "nonnegative-integer" | "percentage";
 type ParameterStep = number | "field";
-interface ParameterBase {
+type ParameterBase = {
     key: Address;
     label: TranslationKey;
     unit: Unit;
     step: ParameterStep;
     advanced: boolean;
     variant?: "path" | "radial";
-}
-export interface NumericParameter extends ParameterBase {
+};
+export type NumericParameter = ParameterBase & {
     type: "number" | "field" | "seed";
     default: Expression | ((id: string) => Expression);
     constraint?: Constraint;
     create?: Expression;
     profile?: true;
-}
+};
 type GeometryDefault = "boundary" | "center" | "draw-line" | "draw-point" | "empty";
-interface GeometryParameter extends ParameterBase { type: "geometry"; default: GeometryDefault }
+type GeometryParameter = ParameterBase & {
+    type: "geometry";
+    default: GeometryDefault;
+};
 type ParameterSpec = NumericParameter | GeometryParameter;
-interface Toggle { key: Address; label: TranslationKey; default: boolean }
-interface FunctionSpec {
+type Toggle = {
+    key: Address;
+    label: TranslationKey;
+    default: boolean;
+};
+type FunctionSpec = {
     name: TranslationKey;
     initial: boolean;
     writes: "any" | "height";
@@ -34,7 +41,7 @@ interface FunctionSpec {
     readArea?: "canvas";
     construction?: "strip";
     parameters: readonly ParameterSpec[];
-}
+};
 
 const asKey = (key: string): Address => key.split(".").map(part => /^\d+$/.test(part) ? Number(part) : part);
 function number<S extends ParameterStep, D extends NumericParameter["default"]>(key: string, label: TranslationKey, unit: Unit, step: S, value: D,

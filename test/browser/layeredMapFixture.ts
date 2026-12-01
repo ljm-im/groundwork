@@ -8,23 +8,28 @@ import { fixtureSection, fixtureMark, withNodeSlope, addLayer, rect, syntheticDe
 import { startChromium, type Chromium } from "./chromium.ts";
 import { installPickers } from "./filePickers.ts";
 
-interface Frame {
+type Frame = {
     center: Point;
     scale: number;
     width: number;
     height: number;
     labels: { id: string; point: Point }[];
     marks: { id: string; point: Point; box: Box }[];
-}
-interface DragFrame { projectPosition: Point; previewPosition?: Point; committing: boolean; oldPixel: number[] }
-interface LayeredMapProbe {
+};
+type DragFrame = {
+    projectPosition: Point;
+    previewPosition?: Point;
+    committing: boolean;
+    oldPixel: number[];
+};
+type LayeredMapProbe = {
     frame?: Frame;
     watch?: Point;
     drag: DragFrame[];
     resized: { width: number; height: number; alpha: number }[];
     terrain: number;
     plots: { ticks: string[]; fills: number; clears: number };
-}
+};
 declare global {
     interface Window { layeredMapProbe: LayeredMapProbe }
 }

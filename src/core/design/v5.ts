@@ -3,15 +3,21 @@ import { type Point } from "../math/geometry.ts";
 export { type Point } from "../math/geometry.ts";
 export type Expression = number | string;
 type NumericProperties<T, N> = { [K in keyof T]: Exclude<T[K], undefined> extends number ? N : T[K] };
-export interface Labeled { id: string; label: string; showLabel?: boolean }
-interface MapLabel extends Labeled { labelOffset?: Point }
+export type Labeled = {
+    id: string;
+    label: string;
+    showLabel?: boolean;
+};
+type MapLabel = Labeled & {
+    labelOffset?: Point;
+};
 type GeometryState = "authored" | "resolved";
 export type PointHolder = { offset?: Point } & ({ point: string } | { curve: string; node: string });
 type Position<State extends GeometryState> = State extends "resolved" ? Point : PointHolder;
-export interface Section<State extends GeometryState = "authored"> extends MapLabel {
+export type Section<State extends GeometryState = "authored"> = MapLabel & {
     points: [Position<State>, Position<State>];
     prompt?: string;
-}
+};
 export type MarkFollow = "screen" | "map";
 type MarkBase<State extends GeometryState> = Labeled & { point: Position<State>; follow: MarkFollow } &
     (State extends "resolved" ? object : { screen: Point });
@@ -24,50 +30,75 @@ export type Mark<N = Expression, State extends GeometryState = "authored"> = Tex
 
 export const defaultFollow = (kind: Mark["kind"]): MarkFollow => kind === "scale" ? "screen" : "map";
 
-interface InputValue<N> { value: N; range: [number, number, number] }
-export interface CustomInput<N = Expression> extends InputValue<N> { label: string }
+type InputValue<N> = {
+    value: N;
+    range: [number, number, number];
+};
+export type CustomInput<N = Expression> = InputValue<N> & {
+    label: string;
+};
 export type InputDeclaration<N = Expression> = CustomInput<N> | InputValue<N> & { label?: never };
 export type NodeQuantity = "h" | "slope";
-export interface CurveNode {
+export type CurveNode = {
     id: string;
     p: Point;
     mode: "corner" | "auto" | "manual";
     in?: Point;
     out?: Point;
     bulge?: number;
-}
-export interface Curve { closed: boolean; nodes: CurveNode[] }
+};
+export type Curve = {
+    closed: boolean;
+    nodes: CurveNode[];
+};
 export type ClosedCurve = Curve & { closed: true };
-export interface ProfileNode<N = Expression> extends CurveNode {
+export type ProfileNode<N = Expression> = CurveNode & {
     h?: N;
     slope?: N;
     /** Quantities that use interpolation and retain their last authored values. */
     interpolate?: NodeQuantity[];
-}
-export interface ProfileCurve<N = Expression> extends Curve { nodes: ProfileNode<N>[] }
-export interface NodeRecords<N = Expression> {
+};
+export type ProfileCurve<N = Expression> = Omit<Curve, "nodes"> & {
+    nodes: ProfileNode<N>[];
+};
+export type NodeRecords<N = Expression> = {
     h?: Record<string, N>;
     slope?: Record<string, N>;
     interpolate?: Record<string, NodeQuantity[]>;
-}
-interface GeometryLabel { label: string; independent?: true }
-export interface PointGeometry extends GeometryLabel { point: Point }
-export interface CurveGeometry extends GeometryLabel { curve: Curve }
+};
+type GeometryLabel = {
+    label: string;
+    independent?: true;
+};
+export type PointGeometry = GeometryLabel & {
+    point: Point;
+};
+export type CurveGeometry = GeometryLabel & {
+    curve: Curve;
+};
 export type GeometryObject = PointGeometry | CurveGeometry;
-export interface HolderRef { ref: string }
+export type HolderRef = {
+    ref: string;
+};
 export type CurveHolder<Extra = object> = { offset?: Point; curve: string } & Extra;
 export type Held<Extra = object> = CurveHolder<Extra> | HolderRef;
 type Geometry<C, State> = State extends "resolved" ? C : Held;
-export interface Strip<N = Expression> {
+export type Strip<N = Expression> = {
     type: "strip";
     of: [string] | [string, string];
     widths: [N, N];
     range?: { from: string; to: string };
-}
+};
 export type Construction<N = Expression, State extends GeometryState = "authored"> = { type: "outline"; outlines: Geometry<ClosedCurve, State>[] } | Strip<N>;
 type ProfileLine<N, State, Extra = object> = State extends "resolved" ? { curve: ProfileCurve<N> } & Extra : Held<NodeRecords<N> & Extra>;
-export interface Peak<N, State extends GeometryState = "authored"> { at: Position<State>; height: N; radius: N; noise: N; scale: N }
-export interface Erosion {
+export type Peak<N, State extends GeometryState = "authored"> = {
+    at: Position<State>;
+    height: N;
+    radius: N;
+    noise: N;
+    scale: N;
+};
+export type Erosion = {
     /** Number of simulated droplets. */
     droplets: number;
     /** Fraction of the previous direction retained. */
@@ -88,7 +119,7 @@ export interface Erosion {
     lifetime: number;
     /** Erosion brush radius in metres. */
     radius: number;
-}
+};
 
 export type GeoFunction<N = Expression, State extends GeometryState = "authored"> = (
     { type: "ground"; value: N } |
@@ -103,7 +134,7 @@ export type GeoFunction<N = Expression, State extends GeometryState = "authored"
     { type: "blend" | "split" } |
     { type: "batter"; grade: N }
 ) & { seed?: N };
-export interface GeoNode<N = Expression, State extends GeometryState = "authored"> extends MapLabel {
+export type GeoNode<N = Expression, State extends GeometryState = "authored"> = MapLabel & {
     disabled?: true;
     prompt?: string;
     field: string;
@@ -111,10 +142,14 @@ export interface GeoNode<N = Expression, State extends GeometryState = "authored
     function: GeoFunction<N, State>;
     fill?: string;
     outline?: boolean;
-}
+};
 export type PlacedGeoNode = GeoNode<Expression, "resolved">;
-export interface FieldDeclaration { label: string; unit?: string; precision?: number }
-export interface DesignData<N, State extends GeometryState = "authored"> {
+export type FieldDeclaration = {
+    label: string;
+    unit?: string;
+    precision?: number;
+};
+export type DesignData<N, State extends GeometryState = "authored"> = {
     version: 5;
     prompt?: string;
     grid: { step: number };
@@ -124,9 +159,9 @@ export interface DesignData<N, State extends GeometryState = "authored"> {
     geoNodes: GeoNode<N, State>[];
     sections: Section<State>[];
     marks: Mark<N, State>[];
-}
+};
 
-export interface Design extends DesignData<Expression> {}
+export type Design = DesignData<Expression>;
 type ResolveFunction<F> = F extends GeoFunction<number, "resolved"> ? F & Required<Omit<F, "seed">> : never;
 export type ResolvedFunction = ResolveFunction<GeoFunction<number, "resolved">>;
 export type ResolvedGeoNode = Omit<GeoNode<number, "resolved">, "function"> & { function: ResolvedFunction };

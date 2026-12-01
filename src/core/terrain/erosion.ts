@@ -93,7 +93,11 @@ export function erode(grid: Grid, eligible: Uint8Array, surface: Float32Array, c
     return delta;
 }
 
-export interface ErosionData { delta?: Float32Array; coarse?: GridSpec; eligible: Uint8Array }
+export type ErosionData = {
+    delta?: Float32Array;
+    coarse?: GridSpec;
+    eligible: Uint8Array;
+};
 
 export function prepareErosion(grid: Grid, eligible: Uint8Array, surface: Float32Array, config: Erosion & { spacing: number },
     seed: number, cells: Int32Array, shared: boolean): ErosionData {

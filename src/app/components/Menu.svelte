@@ -40,8 +40,21 @@
 <script module lang="ts">
     import { type IconName } from "./Icon.svelte";
 
-    export interface MenuItem { id: string; name: string; reading?: string; icon?: IconName; builtin?: boolean; selected?: boolean; disabled?: boolean; danger?: boolean; branch?: boolean }
-    export interface MenuGroup { title?: string; items: readonly MenuItem[] }
+    export type MenuItem = {
+        id: string;
+        name: string;
+        reading?: string;
+        icon?: IconName;
+        builtin?: boolean;
+        selected?: boolean;
+        disabled?: boolean;
+        danger?: boolean;
+        branch?: boolean;
+    };
+    export type MenuGroup = {
+        title?: string;
+        items: readonly MenuItem[];
+    };
 </script>
 
 <script lang="ts">

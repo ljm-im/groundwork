@@ -3,12 +3,30 @@ import { indexSegments, segmentProjection, type IndexedSegment } from "../math/s
 
 export const snapPixels = 6;
 
-export interface SnapPoint { point: Point; group: string; index: number }
-export interface SnapLine { a: Point; b: Point; group: string }
+export type SnapPoint = {
+    point: Point;
+    group: string;
+    index: number;
+};
+export type SnapLine = {
+    a: Point;
+    b: Point;
+    group: string;
+};
 export type SnapGuide = { kind: "point"; point: Point } | { kind: "align"; from: Point; to: Point };
-export interface SnapRay { origin: Point; direction: Point }
-interface SnapOptions { alignmentPoints?: readonly Point[]; exclude?: { group: string; indices?: readonly number[] } }
-export interface SnapResult { point: Point; snapped?: true; guides?: SnapGuide[] }
+export type SnapRay = {
+    origin: Point;
+    direction: Point;
+};
+type SnapOptions = {
+    alignmentPoints?: readonly Point[];
+    exclude?: { group: string; indices?: readonly number[] };
+};
+export type SnapResult = {
+    point: Point;
+    snapped?: true;
+    guides?: SnapGuide[];
+};
 
 const directions: Point[] = [[1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0], [-1, -1], [0, -1], [1, -1]];
 const axes = [0, 1] as const;

@@ -16,11 +16,11 @@ const zipTypes = [{ description: i18n.t("export.materials"), accept: { "applicat
 const pngTypes = [{ description: i18n.t("files.pngType"), accept: { "image/png": [".png"] } }];
 const permissionWarning = i18n.t("files.permissionWarning");
 
-interface DesignHandle extends WriteHandle {
+type DesignHandle = WriteHandle & {
     name: string;
     getFile(): Promise<File>;
     requestPermission(options: { mode: "readwrite" }): Promise<PermissionState>;
-}
+};
 declare global {
     interface Window {
         showOpenFilePicker?: (options: { types: typeof types; multiple: boolean }) => Promise<DesignHandle[]>;

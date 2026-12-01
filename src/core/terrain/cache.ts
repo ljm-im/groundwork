@@ -11,9 +11,23 @@ import { canvasGrid, intersects, makeShape, rasterRegion } from "../design/regio
 import { emptyField, finishTerrain, initialFields } from "./terrain.ts";
 import { type WorkPool } from "../math/work.ts";
 
-interface Geometry { key: string; shape: RegionShape; revision: number; region?: Region }
-interface Layer { key: string; revision: number; output: LayerOutput }
-interface Writer { id: string; field: string; box: Box; revision: number }
+type Geometry = {
+    key: string;
+    shape: RegionShape;
+    revision: number;
+    region?: Region;
+};
+type Layer = {
+    key: string;
+    revision: number;
+    output: LayerOutput;
+};
+type Writer = {
+    id: string;
+    field: string;
+    box: Box;
+    revision: number;
+};
 
 function inputs(node: ResolvedGeoNode) {
     const fields = new Set<string>(), f = node.function;

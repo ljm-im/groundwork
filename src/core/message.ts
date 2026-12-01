@@ -1,8 +1,15 @@
 import { type TranslationKey } from "../i18n/i18n.ts";
 
-interface MessageSequence { parts: readonly MessagePart[]; separator: string; unique?: true }
+type MessageSequence = {
+    parts: readonly MessagePart[];
+    separator: string;
+    unique?: true;
+};
 export type MessagePart = string | Message | MessageSequence;
-export interface Message { key: TranslationKey; params?: Record<string, MessagePart> }
+export type Message = {
+    key: TranslationKey;
+    params?: Record<string, MessagePart>;
+};
 
 export function message(key: TranslationKey, params?: Message["params"]): Message {
     return params ? { key, params } : { key };

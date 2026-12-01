@@ -35,10 +35,16 @@
     let field = $derived(editor.project && fieldSettings(editor.project.design.fields, editor.displayField));
     let precision = $derived(fieldPrecision(field));
 
-    interface PlotData {
-        section: Section<"resolved">; terrain: Terrain; field: string; precision: number; unit?: string; theme: Theme;
-        range?: SectionRange; reading?: number;
-    }
+    type PlotData = {
+        section: Section<"resolved">;
+        terrain: Terrain;
+        field: string;
+        precision: number;
+        unit?: string;
+        theme: Theme;
+        range?: SectionRange;
+        reading?: number;
+    };
 
     function plot(canvas: HTMLCanvasElement, data: PlotData) {
         const ctx = canvas.getContext("2d")!;

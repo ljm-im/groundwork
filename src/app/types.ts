@@ -18,7 +18,11 @@ export type Tab = "terrain" | "inputs" | "marks" | "issues" | "layers";
 export type Tool = "select" | "textMark" | "scaleMark" | DrawTool;
 export type Layer = keyof typeof layerDefaults;
 
-interface GestureStart { screen: Point; pointer: number; changed?: boolean }
+type GestureStart = {
+    screen: Point;
+    pointer: number;
+    changed?: boolean;
+};
 export type Gesture = GestureStart & (
   { preview: (at: Point) => ControlPreview; selection: Selection; control: GeoControl; independent: boolean; offset?: Point; origin: Point; snap?: DragSnap; target?: Point } |
   { label: LabelTarget; offset: Point } |

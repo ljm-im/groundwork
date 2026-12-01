@@ -16,12 +16,20 @@ import { withCurveMap } from "./curveMapFixture.ts";
 import { pathHandle } from "../../src/core/design/path.ts";
 import { mapColors, overlay } from "../../src/render/palette.ts";
 
-interface Frame {
-    origin: Point; scale: number; selected?: string; geometry?: GeometryTarget; vertex?: GeoControl;
-    ridgePreview?: Curve; section?: Section<"resolved">["points"]; height?: number;
+type Frame = {
+    origin: Point;
+    scale: number;
+    selected?: string;
+    geometry?: GeometryTarget;
+    vertex?: GeoControl;
+    ridgePreview?: Curve;
+    section?: Section<"resolved">["points"];
+    height?: number;
     selectionPath?: import("../../src/core/edit/selection.ts").SelectionPath | null;
-}
-interface Probe { frame?: Frame }
+};
+type Probe = {
+    frame?: Frame;
+};
 declare global {
     interface Window { curveEditingProbe: Probe }
 }

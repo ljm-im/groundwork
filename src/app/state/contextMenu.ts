@@ -13,7 +13,10 @@ type Editor = import("./session.svelte.ts").Editor;
 type MenuItem = import("../components/Menu.svelte").MenuItem;
 
 type Action = MenuItem & { run: (editor: Editor) => void };
-interface Group { title: string; items: Action[] }
+type Group = {
+    title: string;
+    items: Action[];
+};
 type HandleSide = "in" | "out";
 
 function wholeCurveGroup(control: GeoControl, curve: Curve): Group {

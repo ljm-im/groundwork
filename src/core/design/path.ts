@@ -2,7 +2,11 @@ import { MessageError } from "../message.ts";
 import { type Curve, type Point } from "./v5.ts";
 import { distance, mixPoint, projection } from "../math/geometry.ts";
 
-export interface Segment { a: Point; b: Point; from?: string }
+export type Segment = {
+    a: Point;
+    b: Point;
+    from?: string;
+};
 export type Bezier = [Point, Point, Point, Point];
 export type SegmentType = "line" | "curve" | "arc";
 

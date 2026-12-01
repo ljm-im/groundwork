@@ -9,8 +9,13 @@ import { measureWork, parallelThreshold, runBlocks, workBuffer, type WorkPool } 
 
 export { type Segment } from "./path.ts";
 
-export interface CrossSection { s: number; first: boolean; at: Point; normal: Point }
-export interface RegionShape {
+export type CrossSection = {
+    s: number;
+    first: boolean;
+    at: Point;
+    normal: Point;
+};
+export type RegionShape = {
     box: Box;
     contains: (p: Point) => boolean;
     boundary: () => Segment[][];
@@ -19,8 +24,8 @@ export interface RegionShape {
     reach?: number;
     spineIndex?: Pick<ReturnType<typeof indexSegments>, "forRow">;
     cross?: (p: Point) => CrossSection | undefined;
-}
-export interface Region {
+};
+export type Region = {
     shape: RegionShape;
     cells: Int32Array;
     mask: Uint8Array;
@@ -29,7 +34,7 @@ export interface Region {
     width: number;
     height: number;
     canvasWidth: number;
-}
+};
 
 type OrientedEdge = Segment & { normal: Point };
 export type ShapeData =
@@ -37,12 +42,12 @@ export type ShapeData =
     { type: "strip"; box: Box; edges: OrientedEdge[]; widths: [number, number]; firstInside: boolean;
         upperId?: string; lowerId?: string; reach: number; contour?: Segment[][] };
 
-export interface ShapeReference {
+export type ShapeReference = {
     revision: number;
     data: ShapeData;
     tolerance: number;
     below: [string, number][];
-}
+};
 
 const geometry = new WeakMap<RegionShape, { reference: ShapeReference; below: RegionShape[] }>();
 let shapeRevision = 0;

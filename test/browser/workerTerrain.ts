@@ -6,9 +6,9 @@ import { Project } from "../../src/core/project.ts";
 import { addLayer, rect, syntheticDesign, fixtureConstruction } from "../scenarios.ts";
 import { withCurveMap } from "./curveMapFixture.ts";
 
-interface Run {
+type Run = {
     done?: { elapsed: number; index: number; step: number; frames: number[] };
-}
+};
 declare global {
     interface Window { terrainRun: Run }
 }

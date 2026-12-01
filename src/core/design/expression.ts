@@ -3,7 +3,11 @@ import { type Expression } from "./v5.ts";
 
 export const literalPattern = /^-?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?$/;
 const tokenPattern = /\s+|\{[^{}]+\}|(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?|[-+*/()]/gy;
-export interface Token { text: string; start: number; end: number }
+export type Token = {
+    text: string;
+    start: number;
+    end: number;
+};
 export function tokens(source: string): Token[] {
     const result: Token[] = [];
     for (let start = 0; start < source.length;) {

@@ -190,7 +190,7 @@ export async function checkMapSelection(url: string) {
     });
 }
 
-interface LineDragFixture extends Pick<Chromium, "click"> {
+type LineDragFixture = Pick<Chromium, "click"> & {
     authored: () => Promise<Design>;
     drag: (a: Point, b: Point, preview?: () => Promise<void>) => Promise<void>;
     frame: () => Promise<{ scale: number; section?: Section<"resolved">["points"]; selected?: string; vertex?: unknown; ridgePreview?: Curve }>;
@@ -202,7 +202,7 @@ interface LineDragFixture extends Pick<Chromium, "click"> {
     section: () => Promise<Section<"resolved">["points"]>;
     text: (selector: string) => Promise<string>;
     undo: () => Promise<void>;
-}
+};
 
 export async function checkLineDragging({ click, authored, drag, frame, mountain, paint, ridge, saved, screen, section, text, undo }: LineDragFixture) {
     console.log("dragging unselected objects starts with the section or the terrain root");

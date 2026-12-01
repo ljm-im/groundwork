@@ -12,7 +12,11 @@ const pickPointHint = i18n.t("drawing.pickPoint");
 const pickCurveHint = i18n.t("drawing.pickCurve");
 
 export type HintGlyph = { key: string } | { mouse: "left" | "right" | "middle" | "wheel" } | "plus" | "or";
-export interface HintItem { glyphs: HintGlyph[]; text: string; primary?: boolean }
+export type HintItem = {
+    glyphs: HintGlyph[];
+    text: string;
+    primary?: boolean;
+};
 
 const left = { mouse: "left" } as const;
 const right = { mouse: "right" } as const;

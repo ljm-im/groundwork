@@ -1,7 +1,7 @@
 /** Cartesian world coordinates in metres, east and north respectively. */
 export type Point = [number, number];
 export type Box = [number, number, number, number];
-export interface GridSpec {
+export type GridSpec = {
     /** Western grid edge in metres. */
     xMin: number;
     /** Eastern grid edge in metres. */
@@ -12,13 +12,18 @@ export interface GridSpec {
     yMax: number;
     /** Square cell width in metres. */
     step: number;
-}
+};
 export type Grid = ReturnType<typeof createGrid>;
 export function gridSpec({ xMin, xMax, yMin, yMax, step }: Grid): GridSpec {
     return { xMin, xMax, yMin, yMax, step };
 }
 
-export interface GridFrame { left: number; top: number; width: number; height: number }
+export type GridFrame = {
+    left: number;
+    top: number;
+    width: number;
+    height: number;
+};
 
 export function canvasFrame(grid: Grid): GridFrame {
     return { left: 0, top: 0, width: grid.width, height: grid.height };

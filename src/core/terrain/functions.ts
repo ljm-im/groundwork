@@ -16,18 +16,22 @@ const landRise = .28, landCap = 3.5, seaFall = .09, seaCap = 5;
 const coastDistance = Math.max(landCap / landRise, seaCap / seaFall);
 const shoreMaskParallelThreshold = 16384, shoreMaskBlock = 4096;
 
-export interface FieldState {
+export type FieldState = {
     grid: Grid;
     fields: Record<string, FieldSamples>;
-}
-export interface LayerOutput {
+};
+export type LayerOutput = {
     cells: Int32Array;
     values: Float32Array;
     residual?: { height: number; point: Point };
-}
+};
 
 type RegionCells = Omit<Region, "shape">;
-interface BoundInputs { readable: Uint8Array; bindings: Map<string, Float64Array>; local: boolean }
+type BoundInputs = {
+    readable: Uint8Array;
+    bindings: Map<string, Float64Array>;
+    local: boolean;
+};
 type LayerContext = BoundInputs & { node: ResolvedGeoNode; region: RegionCells; spec: GridSpec; fields: FieldState["fields"] };
 type BindingSamples = Pick<LayerContext, "region" | "fields" | "readable" | "local"> & {
     length: number; expression: string; samples: Float64Array;
@@ -137,8 +141,17 @@ export function cliffReach({ spec, cells, source, readable, seed, limit, factor,
     };
 }
 
-interface ShoreData { land: Uint8Array; shore: Float32Array; frame: GridFrame }
-interface PreparedLayer { coast?: ShoreData; sea?: ShoreData; erosion?: ErosionData; feather?: Segment[] }
+type ShoreData = {
+    land: Uint8Array;
+    shore: Float32Array;
+    frame: GridFrame;
+};
+type PreparedLayer = {
+    coast?: ShoreData;
+    sea?: ShoreData;
+    erosion?: ErosionData;
+    feather?: Segment[];
+};
 type CellOutput = { cells?: Int32Array; values: Float32Array; counts: Int32Array; residuals: Float64Array };
 type LayerCells = LayerContext & { data: PreparedLayer; output: CellOutput; blockSize: number };
 export type LayerTask = LayerCells & { kind: "layer"; shape: number };

@@ -1,18 +1,18 @@
 import { type RunBlock, type WorkPart, type WorkPool, type WorkReference, type WorkTask } from "../core/math/work.ts";
 
-export interface TaskMessage {
+export type TaskMessage = {
     task: WorkTask;
     generation: number;
     references: readonly WorkReference[];
     blocks: number;
     control: Int32Array<SharedArrayBuffer>;
     error: Uint8Array<SharedArrayBuffer>;
-}
+};
 
-export interface TaskPort {
+export type TaskPort = {
     send(message: TaskMessage): void;
     close(): void;
-}
+};
 
 const nextBlock = 0, remaining = 1, failure = 2, errorSize = 3;
 

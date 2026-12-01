@@ -3,7 +3,10 @@ import { type Message } from "../message.ts";
 import { type Location } from "./problems.ts";
 import { type Region } from "./regions.ts";
 
-export interface FieldSamples { values: Float32Array; defined: Uint8Array }
+export type FieldSamples = {
+    values: Float32Array;
+    defined: Uint8Array;
+};
 
 export function fieldRange(samples?: FieldSamples): [number, number] | undefined {
     if (!samples) return;
@@ -16,17 +19,26 @@ export function fieldRange(samples?: FieldSamples): [number, number] | undefined
     if (min <= max) return [min, max];
 }
 
-export interface Terrain {
+export type Terrain = {
     grid: Grid;
     fields: Record<string, FieldSamples>;
     shore: Float32Array;
     regions: Map<string, Region>;
     batterResiduals: Map<string, { height: number; point: Point }>;
-}
-export interface SurfaceCell { type: 0 | 1 | 2 | 3; slope: number }
-export interface Issue {
-    kind: string; severity: "error" | "warning"; message: Message; point: Point; geoNode?: string; label?: Message; location?: Location;
-}
+};
+export type SurfaceCell = {
+    type: 0 | 1 | 2 | 3;
+    slope: number;
+};
+export type Issue = {
+    kind: string;
+    severity: "error" | "warning";
+    message: Message;
+    point: Point;
+    geoNode?: string;
+    label?: Message;
+    location?: Location;
+};
 export function sampleField(t: Terrain, id: string, p: Point) {
     if (!Object.hasOwn(t.fields, id)) return;
     const { values, defined } = t.fields[id];

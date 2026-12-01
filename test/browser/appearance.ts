@@ -6,13 +6,13 @@ import { startChromium } from "./chromium.ts";
 import { installPickers } from "./filePickers.ts";
 import { withCurveMap } from "./curveMapFixture.ts";
 
-interface Draws {
+type Draws = {
     map: number;
     section: number;
     terrain: number;
     grid: string;
     raster: number;
-}
+};
 
 declare global {
     interface Window {

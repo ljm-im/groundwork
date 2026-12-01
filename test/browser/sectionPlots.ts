@@ -60,7 +60,13 @@ export async function checkSectionPlots(url: string) {
     await checkSectionReadings(url);
 }
 
-interface ChartProbe { line: Point[]; bottom: Point[]; samples: number; widthPairs: [number, number][]; dot?: Point }
+type ChartProbe = {
+    line: Point[];
+    bottom: Point[];
+    samples: number;
+    widthPairs: [number, number][];
+    dot?: Point;
+};
 declare global {
     interface Window { chartProbe: ChartProbe }
 }

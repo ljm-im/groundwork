@@ -8,15 +8,18 @@ import { basename, dirname, join, resolve } from "node:path";
 import { type Readable, type Writable } from "node:stream";
 import { setTimeout as delay } from "node:timers/promises";
 
-interface ExceptionDetails { text: string; exception?: { description?: string } }
-interface Replies {
+type ExceptionDetails = {
+    text: string;
+    exception?: { description?: string };
+};
+type Replies = {
     "Browser.getVersion": { product: string };
     "Target.createTarget": { targetId: string };
     "Target.attachToTarget": { sessionId: string };
     "Target.getTargets": { targetInfos: { targetId: string }[] };
     "Runtime.evaluate": { result: { value?: unknown }; exceptionDetails?: ExceptionDetails };
     "Page.captureScreenshot": { data: string };
-}
+};
 type Reply<Method extends string> = Method extends keyof Replies ? Replies[Method] : unknown;
 type Params = Record<string, unknown>;
 

@@ -7,10 +7,10 @@ import { createGrid } from "../../core/math/geometry.ts";
 import { type ProjectView } from "../../core/project.ts";
 import { type ImageExport } from "../../core/export/images.ts";
 
-export interface ComputeChannel {
+export type ComputeChannel = {
     send(command: Command): void;
     close(): void;
-}
+};
 
 type ReplyHandler = (reply: Reply) => void;
 type ChannelFactory = (receive: ReplyHandler, fail: (error: Error) => void) => ComputeChannel;

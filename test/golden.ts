@@ -14,12 +14,12 @@ const digest = (bytes: string | Uint8Array) => createHash("sha256").update(bytes
 const values = (value: unknown) => digest(JSON.stringify(value));
 const bytes = (field: Float32Array | Uint8Array) => digest(new Uint8Array(field.buffer, field.byteOffset, field.byteLength));
 
-interface Snapshot {
+type Snapshot = {
     fields: Record<string, { values: string; defined: string }>;
     issues: string;
     serialized: string;
     exported: string;
-}
+};
 
 export async function snapshots(previous?: Record<string, Snapshot>) {
     const { exportCommit } = await readRegressions();

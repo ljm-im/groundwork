@@ -2,7 +2,10 @@ import { type Point } from "../core/design/v5.ts";
 import { type Segment } from "../core/design/path.ts";
 import { type Region } from "../core/design/regions.ts";
 
-interface Vertex { point: Point; edges: number[] }
+type Vertex = {
+    point: Point;
+    edges: number[];
+};
 
 export function tracePaths(segments: readonly Segment[], step: number) {
     if (!segments.length) return [];

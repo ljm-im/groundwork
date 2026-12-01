@@ -1,4 +1,4 @@
-export interface Probe {
+export type Probe = {
     openName: string;
     saveName: string;
     permission: PermissionState;
@@ -13,7 +13,7 @@ export interface Probe {
     closes: number;
     suggestions: string[];
     events: string[];
-}
+};
 declare global {
     interface Window {
         probe: Probe;

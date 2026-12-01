@@ -1,14 +1,18 @@
-export interface WorkTask { kind: string }
-export interface WorkReference { revision: number }
+export type WorkTask = {
+    kind: string;
+};
+export type WorkReference = {
+    revision: number;
+};
 export type RunBlock = (block: number) => void;
 export type WorkPart = "rasterRegion" | "sampleBindings" | "prepareCells" | "evaluateCells" | "shoreDistance" | "trace";
 
-export interface WorkPool {
+export type WorkPool = {
     readonly size: number;
     begin(): void;
     run(task: WorkTask, blocks: number, execute: RunBlock, references?: readonly WorkReference[]): void;
     measure<T>(part: WorkPart, execute: () => T): T;
-}
+};
 
 export const parallelThreshold = 65536;
 export const cellBlock = 8192;

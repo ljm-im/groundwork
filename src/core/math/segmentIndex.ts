@@ -1,7 +1,10 @@
 import { clamp, type Point } from "./geometry.ts";
 
-interface Segment { a: Point; b: Point }
-export interface IndexedSegment<T extends Segment> {
+type Segment = {
+    a: Point;
+    b: Point;
+};
+export type IndexedSegment<T extends Segment> = {
     segment: T;
     order: number;
     dx: number;
@@ -13,12 +16,12 @@ export interface IndexedSegment<T extends Segment> {
     right: number;
     bottom: number;
     top: number;
-}
+};
 type Metric<T extends Segment> = (x: number, y: number, entry: IndexedSegment<T>) => number;
-interface BucketRow<T extends Segment> {
+type BucketRow<T extends Segment> = {
     columns: Map<number, IndexedSegment<T>[]>;
     entries: IndexedSegment<T>[];
-}
+};
 
 export function segmentProjection(x: number, y: number, entry: IndexedSegment<Segment>) {
     const { segment: { a }, dx, dy, denominator } = entry;

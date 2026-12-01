@@ -8,10 +8,19 @@ import { displayReading } from "../core/design/display.ts";
 
 type Context = CanvasRenderingContext2D;
 type Values = (number | undefined)[];
-interface Cut { range: SectionRange; count: number; values: Values }
-interface CutCache {
-    a: Point; b: Point; terrain: Terrain; field: string; sizing?: Cut; visible?: Cut;
-}
+type Cut = {
+    range: SectionRange;
+    count: number;
+    values: Values;
+};
+type CutCache = {
+    a: Point;
+    b: Point;
+    terrain: Terrain;
+    field: string;
+    sizing?: Cut;
+    visible?: Cut;
+};
 const sectionCuts = new WeakMap<Section<"resolved">, CutCache>();
 const labelGap = 4, paddingX = 8, paddingY = 3;
 const axisFont = canvasText.xs + "px " + canvasText.font;
@@ -57,7 +66,7 @@ export function sectionAxis(values: (number | undefined)[], precision: number, h
     return { first, last, step, ticks };
 }
 
-interface AxisLabel {
+type AxisLabel = {
     text: string;
     x: number;
     y: number;
@@ -65,7 +74,7 @@ interface AxisLabel {
     baseline: CanvasTextBaseline;
     width: number;
     box: Box;
-}
+};
 
 function axisLabel(ctx: Context, text: string, x: number, y: number, align: CanvasTextAlign,
     baseline: CanvasTextBaseline, maxWidth = Infinity): AxisLabel {

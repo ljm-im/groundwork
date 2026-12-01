@@ -11,11 +11,16 @@ import { flattenPath, neighbor, pathHandle } from "../design/path.ts";
 import { distance } from "../math/geometry.ts";
 import { copyHeldGeometry, nodeIds, parameterRemovalUses, requireUnused, retargetCopiedReferences, type GeometryName } from "./geoNodes.ts";
 
-export interface GeometryTarget { kind: "outline" | "curve" | "parameter"; index: number }
-export interface GeoControl {
+export type GeometryTarget = {
+    kind: "outline" | "curve" | "parameter";
+    index: number;
+};
+export type GeoControl = {
     role: "vertex" | "in" | "out" | "arc" | "segment" | "body" | "outline" | "curve" | "parameter" | "pointHolder";
-    path: number; index: number; point: Point;
-}
+    path: number;
+    index: number;
+    point: Point;
+};
 
 export type CurveOwner = PlacedGeoNode | CurveGeometry;
 export function controlOwner(control?: GeoControl): GeoControl | undefined {
@@ -178,12 +183,12 @@ function draggedPoint(d: Design, selection: Selection, control: GeoControl, inde
     if (selection.kind === "geoNode" && index >= 0) return parameterHolder(d.geoNodes[index], control.path);
 }
 
-export interface ControlPreview {
+export type ControlPreview = {
     nodes: ReadonlyMap<string, { node: PlacedGeoNode; paths: ReadonlySet<number> }>;
     geometry?: GeometryObject;
     point?: { id: string; point: Point };
     curve?: { id: string; curve: Curve };
-}
+};
 
 export function previewPoint(holder: PointHolder, preview: Pick<ControlPreview, "point" | "curve">) {
     const point = "point" in holder ? preview.point?.id === holder.point ? preview.point.point : undefined :

@@ -10,22 +10,41 @@ import { exportFieldImage, type ImageExport } from "./export/images.ts";
 import { MessageError, message, type Message } from "./message.ts";
 
 type XYZ = [number, number, number];
-interface Element { id: string; label: string; type: string }
-interface ExportMark extends Element { position: XYZ }
-interface ExportIssue extends Element, Omit<Issue, "point" | "label" | "location" | "message"> { message: string; position: [number, number, number | null] }
+type Element = {
+    id: string;
+    label: string;
+    type: string;
+};
+type ExportMark = Element & {
+    position: XYZ;
+};
+type ExportIssue = Element & Omit<Issue, "point" | "label" | "location" | "message"> & {
+    message: string;
+    position: [number, number, number | null];
+};
 
-interface ExportTerrain {
-    origin: Point; step: number; width: number; height: number; rowOrder: "north-to-south"; triangulation: "northwest-southeast";
+type ExportTerrain = {
+    origin: Point;
+    step: number;
+    width: number;
+    height: number;
+    rowOrder: "north-to-south";
+    triangulation: "northwest-southeast";
     heights: { file: string; dtype: "float32"; undefined: "NaN" };
     surface: { file: string; dtype: "uint8"; types: Record<number, string>; rules: typeof surfaceRules & { seabed: string; grass: string } };
-}
+};
 
-export interface GroundworkExport {
-    format: "groundwork-export"; version: 7; instructions: string; source: { design: string; sha256: string; commit: string }; prompt: string;
+export type GroundworkExport = {
+    format: "groundwork-export";
+    version: 7;
+    instructions: string;
+    source: { design: string; sha256: string; commit: string };
+    prompt: string;
     terrain: ExportTerrain;
     preview: { file: string; width: number; height: number; cellsPerPixel: number };
-    marks: ExportMark[]; issues: ExportIssue[];
-}
+    marks: ExportMark[];
+    issues: ExportIssue[];
+};
 
 const text = new TextEncoder();
 
@@ -82,7 +101,10 @@ async function sha256(bytes: Uint8Array<ArrayBuffer>) {
 }
 
 type ExportProject = Pick<Project, "design" | "resolved" | "terrain" | "issues">;
-export interface ExportLocale { render: (message: Message) => string; readme: string }
+export type ExportLocale = {
+    render: (message: Message) => string;
+    readme: string;
+};
 
 export function exportProjectImage(terrain: Terrain, design: Design, image: ImageExport, { render }: ExportLocale) {
     const { grid } = terrain, { width, height, step, size } = grid;

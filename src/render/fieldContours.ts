@@ -41,7 +41,12 @@ function contourTier(level: number, tier: number) {
     return tier;
 }
 
-interface Slopes { grid: Grid; defined: Uint8Array; steepest: Float64Array; maximum: number }
+type Slopes = {
+    grid: Grid;
+    defined: Uint8Array;
+    steepest: Float64Array;
+    maximum: number;
+};
 const slopes = new WeakMap<Float32Array, Slopes>();
 
 function cellSlopes(grid: Grid, { values: v, defined: d }: FieldSamples) {
@@ -75,9 +80,20 @@ function cellSlopes(grid: Grid, { values: v, defined: d }: FieldSamples) {
     return cachedSlopes;
 }
 
-interface Span { from: Point; to: Point; spacing: number }
-interface Link extends Span { edges: [number, number] }
-export interface ContourLine { value: number; tier: number; spans: Span[]; id?: number }
+type Span = {
+    from: Point;
+    to: Point;
+    spacing: number;
+};
+type Link = Span & {
+    edges: [number, number];
+};
+export type ContourLine = {
+    value: number;
+    tier: number;
+    spans: Span[];
+    id?: number;
+};
 type Segment = (rank: number, value: number, from: Point, to: Point, label: boolean,
     crossing: { edges: Link["edges"]; level: number; tier: number; spacing: number }) => void;
 
@@ -219,10 +235,15 @@ export function contourLabels(lines: readonly ContourLine[], width: number, heig
     return accepted;
 }
 
-interface Contours {
-    grid: Grid; defined: Uint8Array; precision: number; scale: number; base: number;
-    paths: (Path2D | undefined)[]; lines: ContourLine[];
-}
+type Contours = {
+    grid: Grid;
+    defined: Uint8Array;
+    precision: number;
+    scale: number;
+    base: number;
+    paths: (Path2D | undefined)[];
+    lines: ContourLine[];
+};
 const contours = new WeakMap<Float32Array, Contours>();
 
 export function fieldContours(grid: Grid, samples: FieldSamples, precision: number, scale: number) {

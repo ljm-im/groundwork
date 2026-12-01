@@ -31,11 +31,17 @@ export async function designFixtures() {
     return Promise.all(names.map(async name => ({ name, text: await readFixture(name) })));
 }
 
-interface Edits { expressionEdit?: { target: string; source: string; variable: string }; variables: string[]; move: string; swap: [string, string]; remove: string }
-interface Regressions {
+type Edits = {
+    expressionEdit?: { target: string; source: string; variable: string };
+    variables: string[];
+    move: string;
+    swap: [string, string];
+    remove: string;
+};
+type Regressions = {
     exportCommit: string;
     fixtures: Record<string, Edits>;
-}
+};
 
 export async function readRegressions(): Promise<Regressions> {
     return JSON.parse(await readFixture("regressions.json"));

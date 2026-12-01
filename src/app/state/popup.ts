@@ -1,6 +1,11 @@
 import { composingKey } from "./numbers.ts";
 
-interface AnchorBounds { top: number; bottom: number; left: number; width: number }
+type AnchorBounds = {
+    top: number;
+    bottom: number;
+    left: number;
+    width: number;
+};
 type PopupPosition = { close: () => void } & (
     { anchor: HTMLElement; trigger?: HTMLElement; viewport?: boolean; expanded?: boolean } | { point: { x: number; y: number }; surface?: HTMLElement }
 );

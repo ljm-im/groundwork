@@ -205,7 +205,12 @@ export async function checkMapOverlays(url: string) {
     });
 }
 
-interface MarkText { x: number; bottom: number; center: number; align: CanvasTextAlign }
+type MarkText = {
+    x: number;
+    bottom: number;
+    center: number;
+    align: CanvasTextAlign;
+};
 declare global {
     interface Window { markTextProbe: Record<string, MarkText>; textFadeFrames: Record<string, number>[] }
 }

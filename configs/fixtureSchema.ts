@@ -5,8 +5,8 @@ const source = fileURLToPath(new URL("../src/core/design/v5.ts", import.meta.url
 const program = ts.createProgram([source], { strict: true, noEmit: true, skipLibCheck: true });
 const checker = program.getTypeChecker();
 const schema = program.getSourceFile(source)!;
-const declaration = schema.statements.find((node): node is ts.InterfaceDeclaration =>
-    ts.isInterfaceDeclaration(node) && node.name.text === "Design")!;
+const declaration = schema.statements.find((node): node is ts.TypeAliasDeclaration | ts.InterfaceDeclaration =>
+    (ts.isTypeAliasDeclaration(node) || ts.isInterfaceDeclaration(node)) && node.name.text === "Design")!;
 const design = checker.getTypeAtLocation(declaration);
 
 // Match the declarations themselves so adding an index signature or a union branch

@@ -14,21 +14,52 @@ import { installPickers } from "./filePickers.ts";
 
 type View = import("../../src/render/map.ts").MapView;
 type Selection = import("../../src/core/edit/types.ts").Selection;
-interface Stroke { points: Point[]; dash: number[]; color: string; width: number; alpha: number }
-interface Arc { point: Point; radius: number }
-interface Reading { text: string; y: number; top: number; bottom: number; baseline: string; align: string }
-interface Frame {
-    origin: Point; localOrigin: Point; scale: number; selection: Selection | null;
-    selectionPath: View["selectionPath"]; hoverPath?: View["hoverPath"]; hovered?: Selection;
-    geometry?: GeometryTarget; vertex?: GeoControl; outline?: number; hoverPart?: { role: GeoControl["role"] }; section?: [Point, Point];
-}
-interface Probe {
+export type Stroke = {
+    points: Point[];
+    dash: number[];
+    color: string;
+    width: number;
+    alpha: number;
+};
+type Arc = {
+    point: Point;
+    radius: number;
+};
+export type Reading = {
+    text: string;
+    y: number;
+    top: number;
+    bottom: number;
+    baseline: string;
+    align: string;
+};
+type Frame = {
+    origin: Point;
+    localOrigin: Point;
+    scale: number;
+    selection: Selection | null;
+    selectionPath: View["selectionPath"];
+    hoverPath?: View["hoverPath"];
+    hovered?: Selection;
+    geometry?: GeometryTarget;
+    vertex?: GeoControl;
+    outline?: number;
+    hoverPart?: { role: GeoControl["role"] };
+    section?: [Point, Point];
+};
+type Probe = {
     editor?: import("../../src/app/state/session.svelte.ts").Editor;
-    frame?: Frame; strokes: Stroke[]; pathStrokes: (Omit<Stroke, "points"> & { hits?: boolean[] })[];
+    frame?: Frame;
+    strokes: Stroke[];
+    pathStrokes: (Omit<Stroke, "points"> & { hits?: boolean[] })[];
     arcStrokes: (Arc & Omit<Stroke, "points">)[];
-    pathChecks?: Point[]; geometryFills: number[];
-    dots: { point: Point; color: string }[]; ticks: Reading[]; mapText: string[]; release?: () => void;
-}
+    pathChecks?: Point[];
+    geometryFills: number[];
+    dots: { point: Point; color: string }[];
+    ticks: Reading[];
+    mapText: string[];
+    release?: () => void;
+};
 declare global {
     interface Window { curveMapProbe: Probe }
 }

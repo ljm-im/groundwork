@@ -40,10 +40,16 @@
     import EmptyState from "./EmptyState.svelte";
     import Icon, { type IconName } from "./Icon.svelte";
 
-    interface Choice {
-        id: string; name: string; reading?: string; icon?: IconName; builtin?: boolean; selected?: boolean;
-        disabled?: boolean; branch?: boolean;
-    }
+    type Choice = {
+        id: string;
+        name: string;
+        reading?: string;
+        icon?: IconName;
+        builtin?: boolean;
+        selected?: boolean;
+        disabled?: boolean;
+        branch?: boolean;
+    };
     let { label, groups, choose, close, variant, anchor, trigger, viewport = false, keyboardTarget,
         back, searching = false, openingKey, pointerOpened = false, singleLine = false, hover, empty }: {
         label: string; groups: { title?: string; items: readonly Choice[] }[]; choose: (id: string) => void;

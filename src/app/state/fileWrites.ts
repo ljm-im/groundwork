@@ -1,10 +1,10 @@
-export interface WriteHandle {
+export type WriteHandle = {
     createWritable(): Promise<{
         write(contents: string | Uint8Array<ArrayBuffer>): Promise<void>;
         close(): Promise<void>;
         abort?(): Promise<void>;
     }>;
-}
+};
 
 type Result = { ok: true } | { ok: false; error: unknown };
 type Write = { handle: WriteHandle; text: string; finish: (result: Result) => void };

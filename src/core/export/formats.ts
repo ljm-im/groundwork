@@ -74,7 +74,11 @@ export function npy(width: number, height: number, descr: "<f4" | "|u1") {
     return { bytes, dataAt };
 }
 
-interface PngOptions { bitDepth?: 8 | 16; colorType?: 0 | 4 | 6; text?: { keyword: string; value: string } }
+type PngOptions = {
+    bitDepth?: 8 | 16;
+    colorType?: 0 | 4 | 6;
+    text?: { keyword: string; value: string };
+};
 
 export async function png(width: number, height: number, pixels: Uint8Array | Uint8ClampedArray,
     { bitDepth = 8, colorType = 6, text }: PngOptions = {}) {

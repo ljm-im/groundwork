@@ -1,20 +1,26 @@
 import { MessageError } from "../message.ts";
 import { png } from "./formats.ts";
 
-export interface FieldImageOptions {
+export type FieldImageOptions = {
     field: string;
     min: number;
     max: number;
     bitDepth: 8 | 16;
     undefined: "min" | "transparent";
-}
+};
 
 export type ImageExport = { kind: "grayscale"; options: FieldImageOptions } | { kind: "relief" };
 
-interface FieldImageData {
-    width: number; height: number; step: number; origin: [number, number];
-    values: Float32Array; defined: Uint8Array; label: string; unit?: string;
-}
+type FieldImageData = {
+    width: number;
+    height: number;
+    step: number;
+    origin: [number, number];
+    values: Float32Array;
+    defined: Uint8Array;
+    label: string;
+    unit?: string;
+};
 
 export function exportFieldImage(data: FieldImageData, options: FieldImageOptions) {
     const { field, min, max, bitDepth, undefined: missing } = options;

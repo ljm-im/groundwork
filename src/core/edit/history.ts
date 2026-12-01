@@ -4,7 +4,12 @@ import { type Address } from "../design/address.ts";
 
 import { type SelectionPath } from "./selection.ts";
 
-interface EditStep { metadata?: Address; group?: symbol; before?: SelectionPath | null; after?: SelectionPath | null }
+type EditStep = {
+    metadata?: Address;
+    group?: symbol;
+    before?: SelectionPath | null;
+    after?: SelectionPath | null;
+};
 
 export class History {
     private edits: EditStep[] = [];

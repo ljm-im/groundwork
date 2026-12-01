@@ -7,11 +7,11 @@ import { check, type Location } from "./problems.ts";
 import { validFieldPrecision, validInputRange, validStripWidths } from "./validateGeo.ts";
 import { type Design, type Expression, type ResolvedDesign } from "./v5.ts";
 
-export interface NumberChange {
+export type NumberChange = {
     address: Address;
     value: Expression;
     resolved: { address: Address; value: Expression }[];
-}
+};
 
 function literalChange(design: Design, address: Address, value: Expression): NumberChange {
     const [group, id, property, index] = address;

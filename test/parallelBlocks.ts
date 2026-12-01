@@ -1,7 +1,11 @@
 import { parentPort } from "node:worker_threads";
 import { receiveTask, type TaskMessage } from "../src/compute/pool.ts";
 
-export interface CountBlocks { kind: "count"; counts: Int32Array; failAt?: number }
+export type CountBlocks = {
+    kind: "count";
+    counts: Int32Array;
+    failAt?: number;
+};
 
 export function countBlocks({ counts, failAt }: CountBlocks) {
     return (block: number) => {

@@ -26,22 +26,27 @@ export const profileIndex = (f: { type: GeoFunction["type"]; ridges?: readonly u
 export const nodeQuantities = (kind: HolderKind): readonly NodeQuantity[] =>
     kind === "ridge" || kind === "valley" ? ["h", "slope"] as const : kind === "line" ? ["h"] as const : [];
 
-interface GeometryUse {
+type GeometryUse = {
     name: string;
     label?: Message;
     path: Address;
     location: Location;
-}
-interface ReferenceSlot extends GeometryUse { key: string }
-export interface HolderSlot extends ReferenceSlot {
+};
+type ReferenceSlot = GeometryUse & {
+    key: string;
+};
+export type HolderSlot = Omit<ReferenceSlot, "location"> & {
     kind: HolderKind;
     index: number;
     active: boolean;
     location: { kind: "geo"; id: string; index: number; path: Address };
     value: HolderValue;
-}
+};
 type OwnedSlot = HolderSlot & { value: CurveHolder<HolderParameters> };
-export interface PointSlot extends GeometryUse { label: Message; value: PointHolder }
+export type PointSlot = Omit<GeometryUse, "label"> & {
+    label: Message;
+    value: PointHolder;
+};
 export type CurveSlot = ReferenceSlot & { closed: boolean } &
     ({ holder: HolderSlot } | { holder?: undefined; id: string; value: Curve });
 
