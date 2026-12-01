@@ -2,15 +2,29 @@
     {#if showTabs}
         <nav class="side-tabs" aria-label={i18n.t("inspector.tabs")}>
             {#each tabs as [tab, label, icon] (tab)}
-                <button class="icon-button" data-property-tab={tab} data-tip={label} aria-label={label}
-                    aria-pressed={!nested && editor.propertyTab === tab} onclick={() => editor.changePropertyTab(tab)}>
-                    <Icon name={icon} />{#if tab === "issues" && errors}<i class="count-dot danger" aria-label={i18n.t("issues.hasErrors")}></i>{/if}
+                <button
+                    class="icon-button"
+                    data-property-tab={tab}
+                    data-tip={label}
+                    aria-label={label}
+                    aria-pressed={!nested && editor.propertyTab === tab}
+                    onclick={() => editor.changePropertyTab(tab)}
+                >
+                    <Icon name={icon} />{#if tab === "issues" && errors}<i
+                        class="count-dot danger"
+                        aria-label={i18n.t("issues.hasErrors")}
+                    ></i>{/if}
                 </button>
             {/each}
             {#if nested && editor.geometryPage}
                 <hr />
-                <button class="icon-button" data-property-tab="geometry" data-tip={editor.geometryPage.item.label}
-                    aria-label={editor.geometryPage.item.label} aria-pressed="true">
+                <button
+                    class="icon-button"
+                    data-property-tab="geometry"
+                    data-tip={editor.geometryPage.item.label}
+                    aria-label={editor.geometryPage.item.label}
+                    aria-pressed="true"
+                >
                     <Icon name={geometryIcon(editor.geometryPage.item)} />
                 </button>
             {/if}
@@ -24,6 +38,7 @@
     </div>
 </div>
 
+
 <style>
     .property-inspector { display: grid; grid-template-columns: minmax(0, 1fr); height: 100%; min-height: 0; }
     .property-inspector.tabbed { grid-template-columns: var(--tabs-w) minmax(0, 1fr); }
@@ -33,6 +48,7 @@
         padding: var(--space-6) var(--panel-inset) calc(var(--panel-inset) + var(--editor-clearance, 0px));
     }
 </style>
+
 
 <script lang="ts">
     import * as i18n from "../i18n.svelte.ts";

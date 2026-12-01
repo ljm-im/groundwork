@@ -1,5 +1,6 @@
 <div bind:this={tip} class="tooltip" role="tooltip" popover="manual">{message}</div>
 
+
 <style>
     .tooltip {
         position: fixed;
@@ -18,6 +19,7 @@
         pointer-events: none;
     }
 </style>
+
 
 <script lang="ts">
     import { onMount, tick } from "svelte";

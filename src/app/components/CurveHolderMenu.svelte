@@ -1,12 +1,31 @@
-<button class="icon-button" data-tip={label} aria-label={label} aria-expanded={opened} bind:this={button} onclick={event => {
-    pointerOpened = event.detail > 0;
-    if (opened) close();
-    else opened = true;
-}}><Icon name="collapse" /></button>
+<button
+    class="icon-button"
+    data-tip={label}
+    aria-label={label}
+    aria-expanded={opened}
+    bind:this={button}
+    onclick={event => {
+        pointerOpened = event.detail > 0;
+        if (opened) close();
+        else opened = true;
+    }}
+><Icon name="collapse" /></button>
 {#if opened}
-    <ChoiceList {label} variant="reference-menu" anchor={button.closest<HTMLElement>(".subitem-heading")!} trigger={button} singleLine groups={choices} empty={i18n.t("geometry.noAvailable", { name: category })}
-        {pointerOpened} close={focus => close(focus)} choose={choose} hover={key => editor.hoverCurveReference(key)} />
+    <ChoiceList
+        {label}
+        variant="reference-menu"
+        anchor={button.closest<HTMLElement>(".subitem-heading")!}
+        trigger={button}
+        singleLine
+        groups={choices}
+        empty={i18n.t("geometry.noAvailable", { name: category })}
+        {pointerOpened}
+        close={focus => close(focus)}
+        choose={choose}
+        hover={key => editor.hoverCurveReference(key)}
+    />
 {/if}
+
 
 <script lang="ts">
     import * as i18n from "../i18n.svelte.ts";

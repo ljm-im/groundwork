@@ -9,14 +9,24 @@
         <ul id="affected-items">
             {#each editor.removal.items as item, i (i)}
                 <li><button onclick={() => {
-                    remove.close("reference"); item.locate();
+                    remove.close("reference");
+                    item.locate();
                 }}>{item.text}</button></li>
             {/each}
         </ul>
     {/if}
-    <form method="dialog"><button value="cancel">{editor.removal?.perform ? i18n.t("common.cancel") : i18n.t("common.close")}</button>{#if editor.removal?.perform}<button class="danger" value="remove">{editor.removal.action ?? i18n.t("dialogs.confirmDelete")}</button>{/if}</form>
+    <form method="dialog"><button value="cancel">{editor.removal?.perform ? i18n.t("common.cancel") : i18n.t("common.close")}</button>{#if editor.removal?.perform}<button
+        class="danger"
+        value="remove"
+    >{editor.removal.action ?? i18n.t("dialogs.confirmDelete")}</button>{/if}</form>
 </dialog>
-<dialog bind:this={discard} id="discard-changes" class="dialog" aria-labelledby="discard-title" onclose={() => editor.fileRequest = null}>
+<dialog
+    bind:this={discard}
+    id="discard-changes"
+    class="dialog"
+    aria-labelledby="discard-title"
+    onclose={() => editor.fileRequest = null}
+>
     <h2 id="discard-title">{i18n.t("files.discardTitle")}</h2>
     <form method="dialog">
         <button value="cancel">{i18n.t("common.cancel")}</button>
@@ -25,6 +35,7 @@
         }}>{i18n.t("files.discard")}</button>
     </form>
 </dialog>
+
 
 <style>
     :global {
@@ -61,6 +72,7 @@
         #affected-items button { border: 0; width: 100%; justify-content: start; text-align: start; }
     }
 </style>
+
 
 <script lang="ts">
     import * as i18n from "../i18n.svelte.ts";

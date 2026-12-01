@@ -1,5 +1,8 @@
 {#snippet content()}
-    <span class="row-icon" class:danger={severity === "error"} class:issue-warning={severity === "warning"}><Icon name={icon} {builtin} /></span>
+    <span class="row-icon" class:danger={severity === "error"} class:issue-warning={severity === "warning"}><Icon
+        name={icon}
+        {builtin}
+    /></span>
     <span class="row-text">
         <span>{name}</span>
         {#if description}<small>{description}</small>{/if}
@@ -7,9 +10,23 @@
     {#if problem}<i class="count-dot danger" data-tip={problem} aria-label={problem}></i>{/if}
     {#if detail}{@render detail()}{/if}
 {/snippet}
-<div class="list-row" class:muted class:outside class:referenced class:insert-before={insertion === "before"}
-    class:insert-after={insertion === "after"} class:described={!!description} role="group" aria-label={name}
-    draggable={!!ondragstart} {ondragstart} {ondragend} {onmouseenter} {onmouseleave} {...rowAttributes}>
+<div
+    class="list-row"
+    class:muted
+    class:outside
+    class:referenced
+    class:insert-before={insertion === "before"}
+    class:insert-after={insertion === "after"}
+    class:described={!!description}
+    role="group"
+    aria-label={name}
+    draggable={!!ondragstart}
+    {ondragstart}
+    {ondragend}
+    {onmouseenter}
+    {onmouseleave}
+    {...rowAttributes}
+>
     {#if select}
         <button class="row-content" aria-pressed={selected} {...attributes} onclick={select} oncontextmenu={menu}>
             {@render content()}
@@ -19,6 +36,7 @@
     {/if}
     {#if actions}<div class="row-controls" style:flex-basis={actionsWidth}>{@render actions()}</div>{/if}
 </div>
+
 
 <style>
     .list-row { position: relative; display: flex; align-items: center; min-height: var(--row-h); }
@@ -56,19 +74,60 @@
     .insert-after::after { bottom: 0; }
 </style>
 
+
 <script lang="ts">
     import { type Snippet } from "svelte";
     import Icon, { type IconName } from "./Icon.svelte";
 
-    let { icon, name, builtin = false, selected = false, muted = false, outside = false, referenced = false,
-        insertion, attributes, rowAttributes, severity, description, problem, detail, actions, actionsWidth, select, onmenu,
-        ondragstart, ondragend, onmouseenter, onmouseleave }: {
-        icon: IconName; name: string; builtin?: boolean; selected?: boolean; muted?: boolean; outside?: boolean; referenced?: boolean;
-        insertion?: "before" | "after"; attributes?: Record<string, string | number>; rowAttributes?: Record<string, string>;
-        severity?: "error" | "warning"; description?: string; problem?: string; detail?: Snippet; actions?: Snippet; actionsWidth?: string;
-        select?: () => void; onmenu?: (event: MouseEvent) => void; ondragstart?: (event: DragEvent) => void; ondragend?: () => void;
-        onmouseenter?: () => void; onmouseleave?: () => void;
-    } = $props();
+    type Props = {
+        icon: IconName;
+        name: string;
+        builtin?: boolean;
+        selected?: boolean;
+        muted?: boolean;
+        outside?: boolean;
+        referenced?: boolean;
+        insertion?: "before" | "after";
+        attributes?: Record<string, string | number>;
+        rowAttributes?: Record<string, string>;
+        severity?: "error" | "warning";
+        description?: string;
+        problem?: string;
+        detail?: Snippet;
+        actions?: Snippet;
+        actionsWidth?: string;
+        select?: () => void;
+        onmenu?: (event: MouseEvent) => void;
+        ondragstart?: (event: DragEvent) => void;
+        ondragend?: () => void;
+        onmouseenter?: () => void;
+        onmouseleave?: () => void;
+    };
+
+    let {
+        icon,
+        name,
+        builtin = false,
+        selected = false,
+        muted = false,
+        outside = false,
+        referenced = false,
+        insertion,
+        attributes,
+        rowAttributes,
+        severity,
+        description,
+        problem,
+        detail,
+        actions,
+        actionsWidth,
+        select,
+        onmenu,
+        ondragstart,
+        ondragend,
+        onmouseenter,
+        onmouseleave
+    }: Props = $props();
     function menu(event: MouseEvent) {
         if (!onmenu) return;
         event.preventDefault();

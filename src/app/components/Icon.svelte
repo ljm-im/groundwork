@@ -14,6 +14,7 @@
     {#if fill}<path d={fill} fill="currentColor" stroke="none" />{/if}
 </svg>
 
+
 <script module lang="ts">
     const mouseOutline = "M9 1.8a5.5 5.5 0 0 1 5.5 5.5v3.4a5.5 5.5 0 1 1-11 0V7.3A5.5 5.5 0 0 1 9 1.8z M3.5 8h11";
     const mouseSplit = mouseOutline + " M9 1.8V8";
@@ -77,6 +78,7 @@
         mouseMiddle: "M9 2.7a1.65 1.65 0 0 1 1.65 1.65v1.5a1.65 1.65 0 1 1-3.3 0v-1.5A1.65 1.65 0 0 1 9 2.7z"
     };
 </script>
+
 
 <script lang="ts">
     const id = $props.id();

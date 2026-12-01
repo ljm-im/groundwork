@@ -23,8 +23,15 @@
 {/snippet}
 
 <div class="hint-area" class:stacked bind:this={area}>
-    <div id="mode-hint" class="map-chip" role="group" aria-label={hasMore ? i18n.t("map.moreActions") : undefined}
-        aria-describedby={hasMore ? id : undefined} hidden={!visible.length} bind:this={chip}>
+    <div
+        id="mode-hint"
+        class="map-chip"
+        role="group"
+        aria-label={hasMore ? i18n.t("map.moreActions") : undefined}
+        aria-describedby={hasMore ? id : undefined}
+        hidden={!visible.length}
+        bind:this={chip}
+    >
         {#each visible as item (item.text)}{@render entry(item)}{/each}
     </div>
     <div class="hint-measure" aria-hidden="true" bind:this={measure}>
@@ -38,6 +45,7 @@
         </ul>
     </div>
 </div>
+
 
 <style>
     .hint-area { grid-area: 1 / 1; width: max(0px, 100% - var(--space-2)); pointer-events: none; }
@@ -101,6 +109,7 @@
     }
     li { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; align-items: center; }
 </style>
+
 
 <script lang="ts">
     import * as i18n from "../i18n.svelte.ts";

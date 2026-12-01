@@ -1,11 +1,19 @@
 <div class="segmented" role="group" aria-label={label}>
     {#each options as [id, name, icon] (id)}
-        <button class:icon-button={!showText} aria-label={name} aria-pressed={value === id} data-tip={tip ?? name}
-            disabled={disabled || unavailable.includes(id)} onclick={event => activate(event.currentTarget, id)} onkeydown={move}>
+        <button
+            class:icon-button={!showText}
+            aria-label={name}
+            aria-pressed={value === id}
+            data-tip={tip ?? name}
+            disabled={disabled || unavailable.includes(id)}
+            onclick={event => activate(event.currentTarget, id)}
+            onkeydown={move}
+        >
             {#if icon}<Icon name={icon} />{/if}{#if showText}{name}{/if}
         </button>
     {/each}
 </div>
+
 
 <style>
     .segmented { display: flex; align-items: center; gap: var(--space-1); }
@@ -14,15 +22,33 @@
     button[aria-pressed="true"] { background: var(--bg-selected); color: var(--accent); }
 </style>
 
+
 <script lang="ts" generics="Id extends string">
     import { tick } from "svelte";
     import { composingKey } from "../state/numbers.ts";
     import Icon, { type IconName } from "./Icon.svelte";
 
-    let { label, options, value, choose, showText = false, disabled = false, unavailable = [], tip }: {
-        label: string; options: readonly (readonly [Id, string, IconName?])[]; value: Id; choose: (id: Id) => void | Promise<void>;
-        showText?: boolean; disabled?: boolean; unavailable?: readonly Id[]; tip?: string;
-    } = $props();
+    type Props = {
+        label: string;
+        options: readonly (readonly [Id, string, IconName?])[];
+        value: Id;
+        choose: (id: Id) => void | Promise<void>;
+        showText?: boolean;
+        disabled?: boolean;
+        unavailable?: readonly Id[];
+        tip?: string;
+    };
+
+    let {
+        label,
+        options,
+        value,
+        choose,
+        showText = false,
+        disabled = false,
+        unavailable = [],
+        tip
+    }: Props = $props();
 
     function activate(button: HTMLButtonElement, id: Id) {
         const focused = document.activeElement === button;

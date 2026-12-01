@@ -1,9 +1,16 @@
 {#each issues as issue (issue)}
-    <ListRow icon="issues" severity={issue.severity} name={issue.label ? i18n.render(issue.label) : i18n.t("common.project")}
+    <ListRow
+        icon="issues"
+        severity={issue.severity}
+        name={issue.label ? i18n.render(issue.label) : i18n.t("common.project")}
         description={designProblemText(issue, editor.project.design, "property")}
-        selected={editor.selectedIssues.includes(issue)} attributes={{ "data-issue": editor.project.issues.indexOf(issue) }}
-        select={() => editor.issueAt(issue)} onmenu={event => editor.openIssueMenu(issue, event)} />
+        selected={editor.selectedIssues.includes(issue)}
+        attributes={{ "data-issue": editor.project.issues.indexOf(issue) }}
+        select={() => editor.issueAt(issue)}
+        onmenu={event => editor.openIssueMenu(issue, event)}
+    />
 {/each}
+
 
 <script lang="ts">
     import * as i18n from "../i18n.svelte.ts";

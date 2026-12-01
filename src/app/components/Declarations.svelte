@@ -1,41 +1,84 @@
 {#if !properties}
     <Part title={i18n.t("variables.numericGroup")}>
         {#snippet actions()}
-            <AddButton label={i18n.t("variables.newNumeric")} attributes={{ "data-add": "input" }} action={() => editor.addDeclaration("input")} />
+            <AddButton
+                label={i18n.t("variables.newNumeric")}
+                attributes={{ "data-add": "input" }}
+                action={() => editor.addDeclaration("input")}
+            />
         {/snippet}
         {#each inputs as id (id)}
             {@const v = d.inputs[id]}
             {@const name = declarationName(d, "input", id)!}
             {@const builtin = isBuiltin("input", id)}
-            <ListRow icon="inputs" name={name} {builtin} actionsWidth="55%" attributes={{ "data-select-input": id }} selected={h?.kind === "input" && h.id === id}
-                select={() => editor.focus("input", id)} onmenu={builtin ? undefined : event => editor.openMenu({ kind: "input", id }, event)}>
+            <ListRow
+                icon="inputs"
+                name={name}
+                {builtin}
+                actionsWidth="55%"
+                attributes={{ "data-select-input": id }}
+                selected={h?.kind === "input" && h.id === id}
+                select={() => editor.focus("input", id)}
+                onmenu={builtin ? undefined : event => editor.openMenu({ kind: "input", id }, event)}
+            >
                 {#snippet actions()}
-                    <div data-input={id}><NumberInput {editor} label={name} address={["inputs", id, "value"]} self={"input:" + id}
-                        range={v.range} step={v.range[2]} compact namedInput /></div>
+                    <div data-input={id}><NumberInput
+                        {editor}
+                        label={name}
+                        address={["inputs", id, "value"]}
+                        self={"input:" + id}
+                        range={v.range}
+                        step={v.range[2]}
+                        compact
+                        namedInput
+                    /></div>
                 {/snippet}
             </ListRow>
         {:else}<EmptyState search />{/each}
     </Part>
     <Part title={i18n.t("common.field")}>
         {#snippet actions()}
-            <AddButton label={i18n.t("variables.newField")} attributes={{ "data-add": "field" }} action={() => editor.addDeclaration("field")} />
+            <AddButton
+                label={i18n.t("variables.newField")}
+                attributes={{ "data-add": "field" }}
+                action={() => editor.addDeclaration("field")}
+            />
         {/snippet}
         {#each fields as id (id)}
             {@const builtin = isBuiltin("field", id)}
-            <ListRow icon="field" name={declarationName(d, "field", id)!} {builtin} attributes={{ "data-select-field": id }} selected={h?.kind === "field" && h.id === id}
-                select={() => editor.focus("field", id)} onmenu={builtin ? undefined : event => editor.openMenu({ kind: "field", id }, event)} />
+            <ListRow
+                icon="field"
+                name={declarationName(d, "field", id)!}
+                {builtin}
+                attributes={{ "data-select-field": id }}
+                selected={h?.kind === "field" && h.id === id}
+                select={() => editor.focus("field", id)}
+                onmenu={builtin ? undefined : event => editor.openMenu({ kind: "field", id }, event)}
+            />
         {:else}<EmptyState search />{/each}
     </Part>
     <Part title={i18n.t("common.geometry")}>
         {#snippet actions()}
-            <AddButton label={i18n.t("variables.newGeometry")} attributes={{ "data-add": "geometry" }} options={geometryTools}
-                active={geometryTools.some(({ id }) => editor.toolActive(id))} choose={id => editor.addGeometry(id as GeometryTool)} />
+            <AddButton
+                label={i18n.t("variables.newGeometry")}
+                attributes={{ "data-add": "geometry" }}
+                options={geometryTools}
+                active={geometryTools.some(({ id }) => editor.toolActive(id))}
+                choose={id => editor.addGeometry(id as GeometryTool)}
+            />
         {/snippet}
         {#each geometries as [id, item] (id)}
             {@const target = { kind: "geometry" as const, id }}
-            <ListRow icon={geometryIcon(item)} name={item.label} attributes={{ "data-select-geometry": id }}
-                selected={h?.kind === "geometry" && h.id === id} select={() => editor.focus("geometry", id)}
-                onmenu={event => editor.openMenu(target, event)} onmouseenter={() => editor.hoverSelection(target)} onmouseleave={() => editor.hoverSelection()} />
+            <ListRow
+                icon={geometryIcon(item)}
+                name={item.label}
+                attributes={{ "data-select-geometry": id }}
+                selected={h?.kind === "geometry" && h.id === id}
+                select={() => editor.focus("geometry", id)}
+                onmenu={event => editor.openMenu(target, event)}
+                onmouseenter={() => editor.hoverSelection(target)}
+                onmouseleave={() => editor.hoverSelection()}
+            />
         {:else}{#if eligibleGeometry.length && editor.variableFilter.trim()}<EmptyState search />{/if}{/each}
     </Part>
 {:else if h?.kind === "input" || h?.kind === "field"}
@@ -46,20 +89,40 @@
         {@const builtin = isBuiltin(h.kind, h.id)}
         <PropertyPane {editor}>
             {#snippet title()}
-                <PropertyTitle {name} category={variable ? i18n.t("variables.numeric") : i18n.t("common.field")} icon={variable ? "inputs" : "field"} label={variable ? i18n.t("variables.numericName") : i18n.t("variables.fieldName")}
-                    {builtin} rename={!builtin ? name => editor.edit(d => {
+                <PropertyTitle
+                    {name}
+                    category={variable ? i18n.t("variables.numeric") : i18n.t("common.field")}
+                    icon={variable ? "inputs" : "field"}
+                    label={variable ? i18n.t("variables.numericName") : i18n.t("variables.fieldName")}
+                    {builtin}
+                    rename={!builtin ? name => editor.edit(d => {
                         d[table][h!.id].label = name;
                     }) : undefined}
-                    remove={builtin ? undefined : () => editor.removeSelected()} />
+                    remove={builtin ? undefined : () => editor.removeSelected()}
+                />
             {/snippet}
             {#if variable}
                 {@const v = d.inputs[h!.id]}
                 <Part>
-                    <NumberInput {editor} label={i18n.t("common.currentValue")} address={[table, h!.id, "value"]} self={"input:" + h!.id} range={v.range} step={v.range[2]} />
+                    <NumberInput
+                        {editor}
+                        label={i18n.t("common.currentValue")}
+                        address={[table, h!.id, "value"]}
+                        self={"input:" + h!.id}
+                        range={v.range}
+                        step={v.range[2]}
+                    />
                 </Part>
                 <Part title={i18n.t("common.range")}>
                     {#each [i18n.t("variables.minimum"), i18n.t("variables.maximum"), i18n.t("variables.step")] as label, i (label)}
-                        <NumberInput {editor} {label} address={[table, h!.id, "range", i]} kind="literal" step={v.range[2]} inputStep={i === 2} />
+                        <NumberInput
+                            {editor}
+                            {label}
+                            address={[table, h!.id, "range", i]}
+                            kind="literal"
+                            step={v.range[2]}
+                            inputStep={i === 2}
+                        />
                     {/each}
                 </Part>
             {:else}
@@ -67,21 +130,38 @@
                 {@const precision = fieldPrecision(f)}
                 <Part>
                     <FieldRow label={i18n.t("common.unit")} readOnlyValue={builtin ? f.unit ?? "" : undefined}>
-                        <input class="input-box" aria-label={i18n.t("common.unit")} value={f.unit ?? ""}
+                        <input
+                            class="input-box"
+                            aria-label={i18n.t("common.unit")}
+                            value={f.unit ?? ""}
                             use:pendingInput={input => commitUnit(h!.id, input.value)}
-                            onchange={e => commitUnit(h!.id, e.currentTarget.value)} />
+                            onchange={e => commitUnit(h!.id, e.currentTarget.value)}
+                        />
                     </FieldRow>
                     {#if builtin}
-                        <FieldRow label={i18n.t("common.precision")} unit={f.unit} readOnlyValue={displayValue(precision, precision)} />
+                        <FieldRow
+                            label={i18n.t("common.precision")}
+                            unit={f.unit}
+                            readOnlyValue={displayValue(precision, precision)}
+                        />
                     {:else}
-                        <NumberInput {editor} label={i18n.t("common.precision")} unit={f.unit} address={["fields", h.id, "precision"]} kind="literal"
-                            step={precision} fallback={defaultFieldPrecision} inputStep />
+                        <NumberInput
+                            {editor}
+                            label={i18n.t("common.precision")}
+                            unit={f.unit}
+                            address={["fields", h.id, "precision"]}
+                            kind="literal"
+                            step={precision}
+                            fallback={defaultFieldPrecision}
+                            inputStep
+                        />
                     {/if}
                 </Part>
             {/if}
         </PropertyPane>
     {/if}
 {/if}
+
 
 <script lang="ts">
     import * as i18n from "../i18n.svelte.ts";

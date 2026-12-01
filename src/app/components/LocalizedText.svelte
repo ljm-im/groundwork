@@ -4,6 +4,7 @@
     {#if snippet}{@render snippet()}{:else}{part}{/if}
 {/each}
 
+
 <script lang="ts">
     import { type Snippet } from "svelte";
 

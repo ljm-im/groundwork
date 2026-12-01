@@ -1,5 +1,18 @@
-<div class="subitem" class:inset class:flush class:selected data-outline={outline} data-curve-node={curveNode} data-curve-segment={curveSegment}>
-    <Heading kind="subitem-heading" actions={reference || buttons ? rowActions : undefined} {onmouseenter} {onmouseleave}>
+<div
+    class="subitem"
+    class:inset
+    class:flush
+    class:selected
+    data-outline={outline}
+    data-curve-node={curveNode}
+    data-curve-segment={curveSegment}
+>
+    <Heading
+        kind="subitem-heading"
+        actions={reference || buttons ? rowActions : undefined}
+        {onmouseenter}
+        {onmouseleave}
+    >
         <div class="subitem-caption">
             {#if onclick}
                 <button class="subitem-toggle" aria-expanded={open} aria-current={selected || undefined} {onclick}>
@@ -7,7 +20,12 @@
                 </button>
             {:else}<span class="subitem-label" aria-current={selected || undefined}>{label}</span>{/if}
             {#if source && reference}
-                <button class="subitem-source" data-tip={source.name} aria-label={source.name} onclick={() => reference?.editor.focusCurveHolder(source!.key)}>
+                <button
+                    class="subitem-source"
+                    data-tip={source.name}
+                    aria-label={source.name}
+                    onclick={() => reference?.editor.focusCurveHolder(source!.key)}
+                >
                     <ReferenceChip curve={source} />
                 </button>
             {/if}
@@ -20,6 +38,7 @@
     {#if reference}<CurveHolderMenu editor={reference.editor} slot={reference.slot} />{/if}
     {@render buttons?.()}
 {/snippet}
+
 
 <style>
     .subitem > :global(.subitem-heading) {
@@ -58,6 +77,7 @@
     }
 </style>
 
+
 <script lang="ts">
     import * as i18n from "../i18n.svelte.ts";
     import { type Snippet } from "svelte";
@@ -67,12 +87,43 @@
     import CurveHolderMenu from "./CurveHolderMenu.svelte";
     import { curveSlotName, isHolderRef, refKey, type CurveSlot } from "../../core/design/curveReferences.ts";
     import * as session from "../state/session.svelte.ts";
-    let { label, open = true, onclick, children, actions: buttons, inset = false, flush = false, selected = false, outline, curveNode, curveSegment,
-        onmouseenter, onmouseleave, reference }: {
-        label: string; open?: boolean; onclick?: () => void; children: Snippet; actions?: Snippet; inset?: boolean; flush?: boolean; selected?: boolean;
-        outline?: string; curveNode?: string; curveSegment?: string; onmouseenter?: () => void; onmouseleave?: () => void;
-        reference?: { editor: session.Editor; slot: CurveSlot };
-    } = $props();
+
+    type Props = {
+        label: string;
+        open?: boolean;
+        onclick?: () => void;
+        children: Snippet;
+        actions?: Snippet;
+        inset?: boolean;
+        flush?: boolean;
+        selected?: boolean;
+        outline?: string;
+        curveNode?: string;
+        curveSegment?: string;
+        onmouseenter?: () => void;
+        onmouseleave?: () => void;
+        reference?: {
+            editor: session.Editor;
+            slot: CurveSlot;
+        };
+    };
+
+    let {
+        label,
+        open = true,
+        onclick,
+        children,
+        actions: buttons,
+        inset = false,
+        flush = false,
+        selected = false,
+        outline,
+        curveNode,
+        curveSegment,
+        onmouseenter,
+        onmouseleave,
+        reference
+    }: Props = $props();
     let source = $derived.by(() => {
         const holder = reference?.slot.holder;
         if (!reference || !holder || !isHolderRef(holder.value)) return;

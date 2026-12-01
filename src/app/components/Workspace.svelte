@@ -1,8 +1,20 @@
-<main class="workspace" bind:this={main} style:--right={layout.right + "px"} style:--bottom={layout.bottomClosed ? "0px" : layout.bottom * 100 + "%"}>
+<main
+    class="workspace"
+    bind:this={main}
+    style:--right={layout.right + "px"}
+    style:--bottom={layout.bottomClosed ? "0px" : layout.bottom * 100 + "%"}
+>
     <div class="map-column" class:closed={layout.bottomClosed}>
         <MapCanvas {editor} {theme} />
-        <button class="split horizontal" data-split="bottom" aria-label={i18n.t("sidebar.resizeBottom")} data-tip={i18n.t("sidebar.resizeBottom")}
-            onpointerdown={e => begin(e, "bottom")} ondblclick={() => toggle("bottomClosed")} onkeydown={e => keyboard(e, "bottom")} ></button>
+        <button
+            class="split horizontal"
+            data-split="bottom"
+            aria-label={i18n.t("sidebar.resizeBottom")}
+            data-tip={i18n.t("sidebar.resizeBottom")}
+            onpointerdown={e => begin(e, "bottom")}
+            ondblclick={() => toggle("bottomClosed")}
+            onkeydown={e => keyboard(e, "bottom")}
+        ></button>
         <div class="bottom-pane" hidden={layout.bottomClosed}>
             <nav class="bottom-tabs" aria-label={i18n.t("sidebar.sectionTabs")}>
                 <Heading kind="bottom-heading">
@@ -13,11 +25,24 @@
             <div class="plot-pane"><Sections {editor} {theme} /></div>
         </div>
     </div>
-    <button class="split vertical" data-split="right" aria-label={i18n.t("sidebar.resizeRight")} data-tip={i18n.t("sidebar.resizeRight")}
-        onpointerdown={e => begin(e, "right")} onkeydown={e => keyboard(e, "right")}></button>
-    <Sidebar {editor} {layout} onresize={e => begin(e, "upper")} ontoggle={() => toggle("propertiesClosed")} onkey={e => keyboard(e, "upper")} />
+    <button
+        class="split vertical"
+        data-split="right"
+        aria-label={i18n.t("sidebar.resizeRight")}
+        data-tip={i18n.t("sidebar.resizeRight")}
+        onpointerdown={e => begin(e, "right")}
+        onkeydown={e => keyboard(e, "right")}
+    ></button>
+    <Sidebar
+        {editor}
+        {layout}
+        onresize={e => begin(e, "upper")}
+        ontoggle={() => toggle("propertiesClosed")}
+        onkey={e => keyboard(e, "upper")}
+    />
 </main>
 {#if editor.menu}<ContextMenu {editor} />{/if}
+
 
 <style>
     :global {
@@ -75,6 +100,7 @@
         }
     }
 </style>
+
 
 <script lang="ts">
     import * as i18n from "../i18n.svelte.ts";

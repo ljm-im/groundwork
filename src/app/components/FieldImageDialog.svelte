@@ -1,12 +1,26 @@
 <dialog id="grayscale-export" class="dialog" aria-labelledby="grayscale-heading" bind:this={dialog} onclose={close}>
     <h2 id="grayscale-heading">{i18n.t("export.grayscaleTitle")}</h2>
     <div class="parameters">
-        <PropertySelect label={i18n.t("common.field")} icon="field" group={i18n.t("common.field")} value={field} {options} choose={id => field = id} />
+        <PropertySelect
+            label={i18n.t("common.field")}
+            icon="field"
+            group={i18n.t("common.field")}
+            value={field}
+            {options}
+            choose={id => field = id}
+        />
         <FieldRow label={i18n.t("export.min")} forInput="image-min" {unit} disabled={!ready}>
             <input id="image-min" type="number" step="any" bind:value={min} disabled={!ready}>
         </FieldRow>
         <FieldRow label={i18n.t("export.max")} forInput="image-max" {unit} disabled={!ready} {problem}>
-            <input id="image-max" type="number" step="any" bind:value={max} disabled={!ready} aria-invalid={ready && !!problem}>
+            <input
+                id="image-max"
+                type="number"
+                step="any"
+                bind:value={max}
+                disabled={!ready}
+                aria-invalid={ready && !!problem}
+            >
         </FieldRow>
         <FieldRow label={i18n.t("export.bitDepth")}>
             <SegmentedButtons label={i18n.t("export.bitDepth")} options={depths} value={depth} choose={id => {
@@ -14,9 +28,15 @@
             }} showText />
         </FieldRow>
         <FieldRow label={i18n.t("export.undefined")}>
-            <SegmentedButtons label={i18n.t("export.undefined")} options={missingChoices} value={missing} choose={id => {
-                missing = id;
-            }} showText />
+            <SegmentedButtons
+                label={i18n.t("export.undefined")}
+                options={missingChoices}
+                value={missing}
+                choose={id => {
+                    missing = id;
+                }}
+                showText
+            />
         </FieldRow>
     </div>
     <form method="dialog" onsubmit={save}>
@@ -25,10 +45,12 @@
     </form>
 </dialog>
 
+
 <style>
     .parameters { display: grid; gap: var(--space-1); margin-block: var(--space-3); }
     input { width: 100%; }
 </style>
+
 
 <script lang="ts">
     import * as i18n from "../i18n.svelte.ts";

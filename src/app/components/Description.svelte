@@ -1,19 +1,34 @@
 <Part title={i18n.t("common.description")}>
-    <textarea rows="4" aria-label={i18n.t("common.description")} value={editor.description(target)} use:pendingInput={commit}
-        bind:this={field} onfocus={() => group = Symbol()} oninput={input}
+    <textarea
+        rows="4"
+        aria-label={i18n.t("common.description")}
+        value={editor.description(target)}
+        use:pendingInput={commit}
+        bind:this={field}
+        onfocus={() => group = Symbol()}
+        oninput={input}
         oncompositionstart={() => {
             beforeComposition = field.value;
-            composing = true; clearTimeout(timer);
-        }} oncompositionend={() => {
-            composing = false; schedule();
-        }} onblur={() => {
-            composing = false; commit(); group = undefined;
-        }}></textarea>
+            composing = true;
+            clearTimeout(timer);
+        }}
+        oncompositionend={() => {
+            composing = false;
+            schedule();
+        }}
+        onblur={() => {
+            composing = false;
+            commit();
+            group = undefined;
+        }}
+    ></textarea>
 </Part>
+
 
 <style>
     textarea { display: block; width: 100%; height: auto; min-height: calc(4lh + 2 * var(--space-2)); resize: vertical; padding: var(--space-2); }
 </style>
+
 
 <script lang="ts">
     import * as i18n from "../i18n.svelte.ts";

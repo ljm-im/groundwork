@@ -1,8 +1,20 @@
-<aside class="inspector" class:closed={layout.propertiesClosed} style:--upper={layout.upper * 100 + "%"} inert={!!editor.busy}>
+<aside
+    class="inspector"
+    class:closed={layout.propertiesClosed}
+    style:--upper={layout.upper * 100 + "%"}
+    inert={!!editor.busy}
+>
     <div class="list-pane">
         <nav class="side-tabs" aria-label={i18n.t("sidebar.tabs")}>
             {#each tabs as [tab, label, icon] (tab)}
-                <button class="icon-button" data-tab={tab} data-tip={label} aria-label={label} aria-pressed={editor.tab === tab} onclick={() => editor.changeTab(tab)}>
+                <button
+                    class="icon-button"
+                    data-tab={tab}
+                    data-tip={label}
+                    aria-label={label}
+                    aria-pressed={editor.tab === tab}
+                    onclick={() => editor.changeTab(tab)}
+                >
                     <Icon name={icon} />{#if tab === "issues" && errors}<i class="count-dot danger" id="issue-dot"></i>{/if}
                 </button>
             {/each}
@@ -12,14 +24,29 @@
                 <Heading kind="panel-heading" title={tabs.find(([id]) => id === editor.tab)?.[1]}>
                     {#snippet actions()}
                         {#if editor.tab === "terrain"}
-                            <AddButton label={i18n.t("sidebar.newTerrain")} options={geoTools} choose={start} active={geoTools.some(({ id }) => editor.toolActive(id))} />
+                            <AddButton
+                                label={i18n.t("sidebar.newTerrain")}
+                                options={geoTools}
+                                choose={start}
+                                active={geoTools.some(({ id }) => editor.toolActive(id))}
+                            />
                         {:else if editor.tab === "marks"}
-                            <AddButton label={i18n.t("sidebar.newMark")} options={markTools} choose={start} active={markTools.some(({ id }) => editor.toolActive(id))} />
+                            <AddButton
+                                label={i18n.t("sidebar.newMark")}
+                                options={markTools}
+                                choose={start}
+                                active={markTools.some(({ id }) => editor.toolActive(id))}
+                            />
                         {/if}
                     {/snippet}
                 </Heading>
                 {#if search}
-                    <Search id={search.id} label={search.label} value={editor[search.key]} change={value => editor[search!.key] = value} />
+                    <Search
+                        id={search.id}
+                        label={search.label}
+                        value={editor[search.key]}
+                        change={value => editor[search!.key] = value}
+                    />
                 {/if}
                 {#if editor.tab === "terrain"}<GeoList {editor} />
                 {:else if editor.tab === "inputs"}<Declarations {editor} />
@@ -29,7 +56,15 @@
             {/if}
         </div>
     </div>
-    <button class="split horizontal" data-split="upper" data-tip={i18n.t("sidebar.resize")} aria-label={i18n.t("sidebar.resize")} onpointerdown={onresize} ondblclick={ontoggle} onkeydown={onkey}></button>
+    <button
+        class="split horizontal"
+        data-split="upper"
+        data-tip={i18n.t("sidebar.resize")}
+        aria-label={i18n.t("sidebar.resize")}
+        onpointerdown={onresize}
+        ondblclick={ontoggle}
+        onkeydown={onkey}
+    ></button>
     <div id="properties" hidden={layout.propertiesClosed}>
         {#if editor.project}
             {#key inspected}
@@ -37,7 +72,10 @@
                     {@const { id, item } = editor.geometryPage}
                     <GeometryProperties {editor} {id} {item} path={editor.curvePath ?? -1} />
                 {:else if editor.selection?.kind === "geoNode"}<GeoProperties {editor} />
-                {:else if editor.selection?.kind === "input" || editor.selection?.kind === "field"}<Declarations {editor} properties />
+                {:else if editor.selection?.kind === "input" || editor.selection?.kind === "field"}<Declarations
+                    {editor}
+                    properties
+                />
                 {:else if editor.selection?.kind === "mark"}<Marks {editor} properties />
                 {:else if editor.selection?.kind === "section"}<SectionProperties {editor} />
                 {:else}<Terrain {editor} />{/if}
@@ -45,6 +83,7 @@
         {/if}
     </div>
 </aside>
+
 
 <style>
     :global {
@@ -89,6 +128,7 @@
     }
 </style>
 
+
 <script lang="ts">
     import * as i18n from "../i18n.svelte.ts";
     import * as session from "../state/session.svelte.ts";
@@ -108,9 +148,15 @@
     import Marks from "./Marks.svelte";
     import SectionProperties from "./SectionProperties.svelte";
 
-    let { editor, layout, onresize, ontoggle, onkey }: {
-        editor: session.Editor; layout: Layout; onresize: (e: PointerEvent) => void; ontoggle: () => void; onkey: (e: KeyboardEvent) => void;
-    } = $props();
+    type Props = {
+        editor: session.Editor;
+        layout: Layout;
+        onresize: (e: PointerEvent) => void;
+        ontoggle: () => void;
+        onkey: (e: KeyboardEvent) => void;
+    };
+
+    let { editor, layout, onresize, ontoggle, onkey }: Props = $props();
     const tabs = [["terrain", i18n.t("common.terrainElement"), "terrain"], ["inputs", i18n.t("sidebar.variables"), "inputs"], ["marks", i18n.t("common.mark"), "marks"],
         ["issues", i18n.t("issues.title"), "issues"], ["layers", i18n.t("sidebar.display"), "display"]] as const;
     const geoTools = [{ id: "pen", name: i18n.t("sidebar.pen"), icon: "pen" }, { id: "rect", name: i18n.t("sidebar.rectangle"), icon: "rect" },

@@ -1,8 +1,16 @@
 <svelte:window onkeydowncapture={keyboard} />
-<div class={"popup menu " + variant} role="menu" tabindex="-1" aria-label={label} popover="manual"
-    bind:this={menu} use:placePopup={placement} onpointerdown={e => {
+<div
+    class={"popup menu " + variant}
+    role="menu"
+    tabindex="-1"
+    aria-label={label}
+    popover="manual"
+    bind:this={menu}
+    use:placePopup={placement}
+    onpointerdown={e => {
         if (preserveFocus) e.preventDefault();
-    }}>
+    }}
+>
     <div class="menu-columns">
         {#each menuColumns as column, col (col)}
             {#if col > 0}<div class="menu-separator" aria-hidden="true"></div>{/if}
@@ -11,8 +19,14 @@
                     <div class="menu-group" role={group.title ? "group" : undefined} aria-label={group.title}>
                         {#if group.title}<div class="group-name" aria-hidden="true">{group.title}</div>{/if}
                         {#each group.items as item (item.id)}
-                            <button role={item.selected === undefined ? "menuitem" : "menuitemradio"} aria-checked={item.selected}
-                                class:danger={item.danger} disabled={item.disabled} data-option={item.id} onclick={() => choose(item.id)}>
+                            <button
+                                role={item.selected === undefined ? "menuitem" : "menuitemradio"}
+                                aria-checked={item.selected}
+                                class:danger={item.danger}
+                                disabled={item.disabled}
+                                data-option={item.id}
+                                onclick={() => choose(item.id)}
+                            >
                                 {#if item.icon}<Icon name={item.icon} builtin={item.builtin} />{/if}
                                 {item.name}
                                 {#if item.reading}<small class="menu-reading">{item.reading}</small>{/if}
@@ -26,6 +40,7 @@
     </div>
 </div>
 
+
 <style>
     .creation-menu { min-width: calc(var(--name-w) + 2 * var(--space-3)); max-width: calc(100vw - var(--space-2)); }
     .context-menu { width: max-content; max-width: calc(100vw - 32px); }
@@ -36,6 +51,7 @@
     .context-menu:global(.stacked) .menu-columns { flex-direction: column; }
     .context-menu:global(.stacked) .menu-separator { width: auto; height: 1px; margin: var(--space-1) var(--space-2); }
 </style>
+
 
 <script module lang="ts">
     import { type IconName } from "./Icon.svelte";
@@ -57,18 +73,51 @@
     };
 </script>
 
+
 <script lang="ts">
     import { onMount, tick } from "svelte";
     import { composingKey } from "../state/numbers.ts";
     import { focusPopupButton, focusPopupOnOpen, menuDirection, movePopupButton, placePopup, popupButtons } from "../state/popup.ts";
     import Icon from "./Icon.svelte";
 
-    let { label, groups = [], columns, choose, close, variant, anchor, trigger, point, surface, viewport = false, openingKey,
-        pointerOpened = false, preserveFocus = false, focusFirst = false }: {
-        label: string; groups?: MenuGroup[]; columns?: MenuGroup[][]; choose: (id: string) => void; close: (focus?: boolean, event?: KeyboardEvent) => void;
-        variant: string; anchor?: HTMLElement; trigger?: HTMLElement; point?: { x: number; y: number }; surface?: HTMLElement;
-        viewport?: boolean; openingKey?: string; pointerOpened?: boolean; preserveFocus?: boolean; focusFirst?: boolean;
-    } = $props();
+    type Props = {
+        label: string;
+        groups?: MenuGroup[];
+        columns?: MenuGroup[][];
+        choose: (id: string) => void;
+        close: (focus?: boolean, event?: KeyboardEvent) => void;
+        variant: string;
+        anchor?: HTMLElement;
+        trigger?: HTMLElement;
+        point?: {
+            x: number;
+            y: number;
+        };
+        surface?: HTMLElement;
+        viewport?: boolean;
+        openingKey?: string;
+        pointerOpened?: boolean;
+        preserveFocus?: boolean;
+        focusFirst?: boolean;
+    };
+
+    let {
+        label,
+        groups = [],
+        columns,
+        choose,
+        close,
+        variant,
+        anchor,
+        trigger,
+        point,
+        surface,
+        viewport = false,
+        openingKey,
+        pointerOpened = false,
+        preserveFocus = false,
+        focusFirst = false
+    }: Props = $props();
     let menu: HTMLElement;
     let placement = $derived(point ? { point, close, surface } : { anchor: anchor!, trigger, close, viewport });
     let menuColumns = $derived(columns ?? [groups]);

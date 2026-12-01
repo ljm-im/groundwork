@@ -6,10 +6,18 @@
     {#if actions}<div class="row-actions">{@render actions()}</div>{/if}
 </div>
 
+
 <script lang="ts">
     import { type Snippet } from "svelte";
-    let { kind, title, children, actions, onmouseenter, onmouseleave }: {
+
+    type Props = {
         kind: "panel-heading" | "part-title" | "property-title" | "subitem-heading" | "bottom-heading";
-        title?: string; children?: Snippet; actions?: Snippet; onmouseenter?: () => void; onmouseleave?: () => void;
-    } = $props();
+        title?: string;
+        children?: Snippet;
+        actions?: Snippet;
+        onmouseenter?: () => void;
+        onmouseleave?: () => void;
+    };
+
+    let { kind, title, children, actions, onmouseenter, onmouseleave }: Props = $props();
 </script>

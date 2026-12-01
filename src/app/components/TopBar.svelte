@@ -5,36 +5,78 @@
         <h1>Groundwork</h1>
         <nav class="menu-bar" aria-label={i18n.t("topBar.menuBar")} bind:this={bar}>
             {#each menuIds as id, index (id)}
-                <button id={"menu-" + id} class:active={open === id} aria-haspopup="menu" aria-expanded={open === id}
-                    bind:this={buttons[index]} onpointerdown={preserveInput} onmouseenter={() => {
+                <button
+                    id={"menu-" + id}
+                    class:active={open === id}
+                    aria-haspopup="menu"
+                    aria-expanded={open === id}
+                    bind:this={buttons[index]}
+                    onpointerdown={preserveInput}
+                    onmouseenter={() => {
                         if (open && open !== id) openMenu(id, true);
-                    }} onclick={event => {
+                    }}
+                    onclick={event => {
                         if (open === id) close();
                         else openMenu(id, event.detail > 0);
-                    }} onkeydown={event => openWithKey(event, id)}>{menuNames[id]}</button>
+                    }}
+                    onkeydown={event => openWithKey(event, id)}
+                >{menuNames[id]}</button>
             {/each}
         </nav>
     </div>
     <div class="file-info">
         {#if editor.project}
-            <i id="dirty-dot" class="dot" class:dirty={editor.saveState === "dirty"} class:saving={editor.saveState === "saving"}
-                class:danger={editor.saveState === "failed"} role="img" aria-label={i18n.t(saveStateLabels[editor.saveState])}></i>
+            <i
+                id="dirty-dot"
+                class="dot"
+                class:dirty={editor.saveState === "dirty"}
+                class:saving={editor.saveState === "saving"}
+                class:danger={editor.saveState === "failed"}
+                role="img"
+                aria-label={i18n.t(saveStateLabels[editor.saveState])}
+            ></i>
         {/if}
         <span id="filename" data-tip={editor.filename}>{editor.filename}</span>
     </div>
     <div class="header-actions">
-        <button class="icon-button" id="undo" data-tip={i18n.t("topBar.undo")} aria-label={i18n.t("topBar.undo")} disabled={editor.busy || !editor.canUndo} onclick={() => editor.navigate(false)}><Icon name="undo" /></button>
-        <button class="icon-button" id="redo" data-tip={i18n.t("topBar.redo")} aria-label={i18n.t("topBar.redo")} disabled={editor.busy || !editor.canRedo} onclick={() => editor.navigate(true)}><Icon name="redo" /></button>
+        <button
+            class="icon-button"
+            id="undo"
+            data-tip={i18n.t("topBar.undo")}
+            aria-label={i18n.t("topBar.undo")}
+            disabled={editor.busy || !editor.canUndo}
+            onclick={() => editor.navigate(false)}
+        ><Icon name="undo" /></button>
+        <button
+            class="icon-button"
+            id="redo"
+            data-tip={i18n.t("topBar.redo")}
+            aria-label={i18n.t("topBar.redo")}
+            disabled={editor.busy || !editor.canRedo}
+            onclick={() => editor.navigate(true)}
+        ><Icon name="redo" /></button>
     </div>
 </header>
 {#if open}
     {#key open}
-        <Menu label={menuNames[open]} variant="topbar-menu" anchor={buttons[menuIds.indexOf(open)]} trigger={bar} {openingKey}
-            {pointerOpened} {close} groups={menus[open]} {choose} preserveFocus={!!retainedInput} focusFirst />
+        <Menu
+            label={menuNames[open]}
+            variant="topbar-menu"
+            anchor={buttons[menuIds.indexOf(open)]}
+            trigger={bar}
+            {openingKey}
+            {pointerOpened}
+            {close}
+            groups={menus[open]}
+            {choose}
+            preserveFocus={!!retainedInput}
+            focusFirst
+        />
     {/key}
 {/if}
 {#if grayscale}<FieldImageDialog {editor} close={() => grayscale = false} />{/if}
 {#if about}<AboutDialog close={closeAbout} />{/if}
+
 
 <style>
     .topbar {
@@ -102,6 +144,7 @@
     }
 </style>
 
+
 <script lang="ts">
     import * as i18n from "../i18n.svelte.ts";
     import { flushSync } from "svelte";
@@ -116,9 +159,13 @@
     import Icon from "./Icon.svelte";
     import Menu, { type MenuItem } from "./Menu.svelte";
 
-    let { editor, appearance, chooseAppearance }: {
-        editor: session.Editor; appearance: Appearance; chooseAppearance: (value: Appearance) => void;
-    } = $props();
+    type Props = {
+        editor: session.Editor;
+        appearance: Appearance;
+        chooseAppearance: (value: Appearance) => void;
+    };
+
+    let { editor, appearance, chooseAppearance }: Props = $props();
     const saveStateLabels = { saved: "topBar.saved", dirty: "topBar.dirty", saving: "topBar.saving", failed: "topBar.failed" } as const;
     const menuIds = ["file", "edit", "view", "help"] as const;
     type MenuId = typeof menuIds[number];

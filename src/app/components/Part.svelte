@@ -5,6 +5,7 @@
     {@render children()}
 </section>
 
+
 <script lang="ts">
     import { type Snippet } from "svelte";
     import Heading from "./Heading.svelte";

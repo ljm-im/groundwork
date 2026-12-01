@@ -2,32 +2,57 @@
     {#each rows as row (row.key)}
         {@const insertion = mark === row.key + "-before" ? "before" : mark === row.key + "-after" ? "after" : undefined}
         {#if !row.node}
-            <ListRow icon="eye" name={anchor ? i18n.t("inspector.viewportHidden", { count: hiddenCount }) : i18n.t("inspector.viewport")} {insertion}
-                rowAttributes={{ "data-stack-row": row.key }} ondragstart={e => start(e, null)} ondragend={clear}>
+            <ListRow
+                icon="eye"
+                name={anchor ? i18n.t("inspector.viewportHidden", { count: hiddenCount }) : i18n.t("inspector.viewport")}
+                {insertion}
+                rowAttributes={{ "data-stack-row": row.key }}
+                ondragstart={e => start(e, null)}
+                ondragend={clear}
+            >
                 {#snippet actions()}
-                    {#if anchor}<button class="icon-button" data-tip={i18n.t("inspector.backToTop")} aria-label={i18n.t("inspector.backToTop")} onclick={() => editor.showThrough(null)}><Icon name="up" /></button>{/if}
+                    {#if anchor}<button
+                        class="icon-button"
+                        data-tip={i18n.t("inspector.backToTop")}
+                        aria-label={i18n.t("inspector.backToTop")}
+                        onclick={() => editor.showThrough(null)}
+                    ><Icon name="up" /></button>{/if}
                 {/snippet}
             </ListRow>
         {:else}
             {@const n = row.node}
             {@const c = n.construction}
             {@const details = row.detail!}
-            <ListRow icon="terrain" name={n.label} problem={problems.get(n.id)?.join("\n")} {insertion}
-                rowAttributes={{ "data-stack-row": row.key }} attributes={{ "data-geo-node": n.id }}
-                muted={!!n.disabled} outside={!!anchor && stack.indexOf(n) < hiddenCount} referenced={editor.hoverRefs.includes(n.id)}
+            <ListRow
+                icon="terrain"
+                name={n.label}
+                problem={problems.get(n.id)?.join("\n")}
+                {insertion}
+                rowAttributes={{ "data-stack-row": row.key }}
+                attributes={{ "data-geo-node": n.id }}
+                muted={!!n.disabled}
+                outside={!!anchor && stack.indexOf(n) < hiddenCount}
+                referenced={editor.hoverRefs.includes(n.id)}
                 selected={editor.selection?.kind === "geoNode" && editor.selection.id === n.id}
-                select={() => editor.focus("geoNode", n.id)} onmenu={event => editor.openMenu({ kind: "geoNode", id: n.id }, event)}
-                ondragstart={e => start(e, n.id)} ondragend={clear}
+                select={() => editor.focus("geoNode", n.id)}
+                onmenu={event => editor.openMenu({ kind: "geoNode", id: n.id }, event)}
+                ondragstart={e => start(e, n.id)}
+                ondragend={clear}
                 onmouseenter={() => {
                     if (dragged !== undefined || editor.tool !== "select" || editor.gesture) return;
                     editor.hoverSelection({ kind: "geoNode", id: n.id });
                     editor.hover(c.type === "strip" ? [...c.of] : []);
-                }} onmouseleave={() => {
+                }}
+                onmouseleave={() => {
                     editor.hoverSelection();
                     editor.hover([]);
-                }}>
+                }}
+            >
                 {#snippet detail()}
-                    <small class="list-detail"><Icon name="function" builtin={isBuiltinFunction(n.function.type)} />{details.name}{#if details.amount}<span class="flat-amount" use:flagOverflow>{details.amount}</span>{/if}</small>
+                    <small class="list-detail"><Icon name="function" builtin={isBuiltinFunction(n.function.type)} />{details.name}{#if details.amount}<span
+                        class="flat-amount"
+                        use:flagOverflow
+                    >{details.amount}</span>{/if}</small>
                     {#if details.along}<small class="along">{details.along}</small>{/if}
                     {#if details.field}<small class="field-detail"><Icon name="field" />{details.field}</small>{/if}
                 {/snippet}
@@ -36,6 +61,7 @@
     {:else}<EmptyState search={!!editor.terrainFilter.trim()} text={i18n.t("inspector.noTerrain")} />{/each}
 </div>
 
+
 <style>
     .geo-stack { margin-top: var(--space-1); }
     .list-detail { display: flex; justify-content: flex-end; gap: var(--space-1); overflow: hidden; }
@@ -43,6 +69,7 @@
     .flat-amount, .along { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .flat-amount:global([data-overflow]) { visibility: hidden; }
 </style>
+
 
 <script lang="ts">
     import * as i18n from "../i18n.svelte.ts";

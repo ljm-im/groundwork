@@ -1,26 +1,55 @@
 <FieldRow {label} forInput={id} {onmouseenter} {onmouseleave}>
     <div class="geometry-control input-box" bind:this={box}>
-        <button {id} class="geometry-box" aria-label={label} aria-pressed={active} data-tip={item?.label ?? summary} {onclick}>
+        <button
+            {id}
+            class="geometry-box"
+            aria-label={label}
+            aria-pressed={active}
+            data-tip={item?.label ?? summary}
+            {onclick}
+        >
             <Icon name={item ? geometryIcon(item) : icon} /><span>{item?.label ?? summary ?? i18n.t("common.segment")}</span>
         </button>
         {#if redraw}
-            <button class="icon-button geometry-redraw" data-tip={redrawLabel} aria-label={redrawLabel}
-                aria-pressed={redrawing} onclick={redraw}><Icon name="pen" /></button>
+            <button
+                class="icon-button geometry-redraw"
+                data-tip={redrawLabel}
+                aria-label={redrawLabel}
+                aria-pressed={redrawing}
+                onclick={redraw}
+            ><Icon name="pen" /></button>
         {/if}
         {#if reference}
-            <button class="icon-button geometry-reference" data-tip={menuLabel} aria-label={i18n.t("geometry.referenceFor", { name: reference.name ?? label, action: menuLabel })}
-                aria-expanded={opened} bind:this={toggle} onclick={e => {
+            <button
+                class="icon-button geometry-reference"
+                data-tip={menuLabel}
+                aria-label={i18n.t("geometry.referenceFor", { name: reference.name ?? label, action: menuLabel })}
+                aria-expanded={opened}
+                bind:this={toggle}
+                onclick={e => {
                     pointerOpened = e.detail > 0;
                     if (opened) close();
                     else opened = true;
-                }}><Icon name="collapse" /></button>
+                }}
+            ><Icon name="collapse" /></button>
             {#if opened}
-                <ChoiceList label={menuLabel} variant="reference-menu" anchor={box} groups={choices} empty={i18n.t("geometry.noAvailable", { name: category })}
-                    singleLine={!!pointReference} {pointerOpened} close={focus => close(focus)} {choose} {hover} />
+                <ChoiceList
+                    label={menuLabel}
+                    variant="reference-menu"
+                    anchor={box}
+                    groups={choices}
+                    empty={i18n.t("geometry.noAvailable", { name: category })}
+                    singleLine={!!pointReference}
+                    {pointerOpened}
+                    close={focus => close(focus)}
+                    {choose}
+                    {hover}
+                />
             {/if}
         {/if}
     </div>
 </FieldRow>
+
 
 <style>
     .geometry-control { display: flex; align-items: center; padding: 0; }
@@ -28,6 +57,7 @@
     .geometry-box span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .geometry-control:has(.geometry-box[aria-pressed="true"]) { color: var(--accent); background: var(--bg-selected); border-color: var(--accent); }
 </style>
+
 
 <script lang="ts">
     import * as i18n from "../i18n.svelte.ts";
@@ -41,11 +71,41 @@
     import ChoiceList from "./ChoiceList.svelte";
     import FieldRow from "./FieldRow.svelte";
     const id = $props.id();
-    let { label, icon = "point", summary, active, onclick, redraw, redrawLabel = i18n.t("common.redraw", { name: label }), redrawing = false, onmouseenter, onmouseleave, reference }: {
-        label: string; icon?: IconName; summary?: string; active: boolean; onclick: () => void;
-        reference?: { editor: session.Editor; name?: string } & ({ slot: CurveSlot } | { target: PointTarget });
-        redraw?: () => void; redrawLabel?: string; redrawing?: boolean; onmouseenter?: () => void; onmouseleave?: () => void;
-    } = $props();
+
+    type Props = {
+        label: string;
+        icon?: IconName;
+        summary?: string;
+        active: boolean;
+        onclick: () => void;
+        reference?: {
+            editor: session.Editor;
+            name?: string;
+        } & ({
+            slot: CurveSlot;
+        } | {
+            target: PointTarget;
+        });
+        redraw?: () => void;
+        redrawLabel?: string;
+        redrawing?: boolean;
+        onmouseenter?: () => void;
+        onmouseleave?: () => void;
+    };
+
+    let {
+        label,
+        icon = "point",
+        summary,
+        active,
+        onclick,
+        redraw,
+        redrawLabel = i18n.t("common.redraw", { name: label }),
+        redrawing = false,
+        onmouseenter,
+        onmouseleave,
+        reference
+    }: Props = $props();
     let opened = $state(false), pointerOpened = $state(false);
     let box = $state<HTMLElement>(null!), toggle = $state<HTMLButtonElement>(null!);
     let curveReference = $derived(reference && "slot" in reference ? reference : undefined);

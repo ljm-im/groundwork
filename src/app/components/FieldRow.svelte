@@ -11,6 +11,7 @@
     {#if problem}<div class="parameter-error danger" role="alert">{problem}</div>{/if}
 </div>
 
+
 <style>
     .parameter-row.with-action { grid-template-columns: var(--parameter-name-width) minmax(0, 1fr) max-content var(--icon-button); }
     .parameter-action { grid-column: 4; grid-row: 1; display: flex; }
@@ -31,11 +32,38 @@
     }
 </style>
 
+
 <script lang="ts">
     import { type Snippet } from "svelte";
     import Icon, { type IconName } from "./Icon.svelte";
-    let { label, labelIcon, unit = "", forInput, disabled = false, readOnlyValue, problem, attributes, children, action, onmouseenter, onmouseleave }: {
-        label?: string; labelIcon?: IconName; unit?: string; forInput?: string; disabled?: boolean; readOnlyValue?: string;
-        problem?: string; attributes?: Record<string, string>; children?: Snippet; action?: Snippet; onmouseenter?: () => void; onmouseleave?: () => void;
-    } = $props();
+
+    type Props = {
+        label?: string;
+        labelIcon?: IconName;
+        unit?: string;
+        forInput?: string;
+        disabled?: boolean;
+        readOnlyValue?: string;
+        problem?: string;
+        attributes?: Record<string, string>;
+        children?: Snippet;
+        action?: Snippet;
+        onmouseenter?: () => void;
+        onmouseleave?: () => void;
+    };
+
+    let {
+        label,
+        labelIcon,
+        unit = "",
+        forInput,
+        disabled = false,
+        readOnlyValue,
+        problem,
+        attributes,
+        children,
+        action,
+        onmouseenter,
+        onmouseleave
+    }: Props = $props();
 </script>

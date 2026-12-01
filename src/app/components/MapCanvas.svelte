@@ -1,4 +1,9 @@
-<section class="map-wrap" aria-label={i18n.t("map.plan")} data-busy={!!editor.busy} class:create={editor.tool !== "select"}>
+<section
+    class="map-wrap"
+    aria-label={i18n.t("map.plan")}
+    data-busy={!!editor.busy}
+    class:create={editor.tool !== "select"}
+>
     <canvas bind:this={canvas} id="map" tabindex={editor.project ? 0 : -1} aria-label={i18n.t("map.canvas")}></canvas>
     {#if !editor.project}
         <div class="empty-state">
@@ -14,8 +19,15 @@
             <strong>{editor.drawing.title}</strong>
             <span>{editor.drawing.end}</span>
             {#if editor.penNodeMode}
-                <SegmentedButtons label={i18n.t("map.penNodeMode")} options={penModes} value={editor.penNodeMode}
-                    showText tip={i18n.t("map.penToggle")} disabled={!!editor.busy} choose={mode => editor.choosePenNode(mode)} />
+                <SegmentedButtons
+                    label={i18n.t("map.penNodeMode")}
+                    options={penModes}
+                    value={editor.penNodeMode}
+                    showText
+                    tip={i18n.t("map.penToggle")}
+                    disabled={!!editor.busy}
+                    choose={mode => editor.choosePenNode(mode)}
+                />
             {/if}
             <div class="drawing-actions">
                 {#if editor.drawing.finish}
@@ -30,22 +42,55 @@
             <MapHint items={hint} bind:chip={hintChip} />
             <div class="map-reading">
                 <output id="position" class="map-chip" bind:this={positionChip} hidden={!editor.cursor || !field}>
-                    {#each readings as reading, i (i)}{i ? "  " : ""}{reading.label + " "}<span class="reading"
-                        data-min={reading.min} data-max={reading.max}>{reading.value}</span>{/each}
+                    {#each readings as reading, i (i)}{i ? "  " : ""}{reading.label + " "}<span
+                        class="reading"
+                        data-min={reading.min}
+                        data-max={reading.max}
+                    >{reading.value}</span>{/each}
                 </output>
                 <div class="zoom-tools map-chip" bind:this={zoomChip}>
-                    <button class="icon-button" id="minus" aria-label={i18n.t("map.zoomOut")} data-tip={i18n.t("map.zoomOut")} onclick={() => editor.map.zoomAt(1 / 1.4)}><Icon name="minus" /></button>
-                    <NumberInput {editor} label={i18n.t("map.zoomPercentage")} compact kind="literal" step={1} range={zoomPercentRange} unit="%" faceUnit stepButtons={false}
-                        attributes={{ id: "zoom-value" }} setting={{ value: Math.round(zoom * 100), retainDraft: true,
-                            change: value => editor.map.zoomAt(value / (100 * editor.map.zoomFactor())), validate: validateZoom }} />
-                    <button class="icon-button" id="plus" aria-label={i18n.t("map.zoomIn")} data-tip={i18n.t("map.zoomIn")} onclick={() => editor.map.zoomAt(1.4)}><Icon name="plus" /></button>
-                    <button class="icon-button" id="fit" aria-label={i18n.t("map.fit")} data-tip={i18n.t("map.fit")} onclick={() => editor.map.fit(editor.project.terrain)}><Icon name="fit" /></button>
+                    <button
+                        class="icon-button"
+                        id="minus"
+                        aria-label={i18n.t("map.zoomOut")}
+                        data-tip={i18n.t("map.zoomOut")}
+                        onclick={() => editor.map.zoomAt(1 / 1.4)}
+                    ><Icon name="minus" /></button>
+                    <NumberInput
+                        {editor}
+                        label={i18n.t("map.zoomPercentage")}
+                        compact
+                        kind="literal"
+                        step={1}
+                        range={zoomPercentRange}
+                        unit="%"
+                        faceUnit
+                        stepButtons={false}
+                        attributes={{ id: "zoom-value" }}
+                        setting={{ value: Math.round(zoom * 100), retainDraft: true,
+                            change: value => editor.map.zoomAt(value / (100 * editor.map.zoomFactor())), validate: validateZoom }}
+                    />
+                    <button
+                        class="icon-button"
+                        id="plus"
+                        aria-label={i18n.t("map.zoomIn")}
+                        data-tip={i18n.t("map.zoomIn")}
+                        onclick={() => editor.map.zoomAt(1.4)}
+                    ><Icon name="plus" /></button>
+                    <button
+                        class="icon-button"
+                        id="fit"
+                        aria-label={i18n.t("map.fit")}
+                        data-tip={i18n.t("map.fit")}
+                        onclick={() => editor.map.fit(editor.project.terrain)}
+                    ><Icon name="fit" /></button>
                 </div>
             </div>
         </div>
     {/if}
     <Messages {editor} />
 </section>
+
 
 <style>
     :global {
@@ -153,6 +198,7 @@
         #position[hidden] { display: block; visibility: hidden; }
     }
 </style>
+
 
 <script lang="ts">
     import * as i18n from "../i18n.svelte.ts";

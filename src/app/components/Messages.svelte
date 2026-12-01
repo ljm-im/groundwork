@@ -1,5 +1,14 @@
-<div bind:this={toast} id="toast" class="toast" class:near={!!editor.toast?.point} class:waiting
-    role="status" aria-hidden={waiting || undefined} hidden={!text}>{text}</div>
+<div
+    bind:this={toast}
+    id="toast"
+    class="toast"
+    class:near={!!editor.toast?.point}
+    class:waiting
+    role="status"
+    aria-hidden={waiting || undefined}
+    hidden={!text}
+>{text}</div>
+
 
 <style>
     :global {
@@ -39,6 +48,7 @@
         }
     }
 </style>
+
 
 <script lang="ts">
     import * as i18n from "../i18n.svelte.ts";

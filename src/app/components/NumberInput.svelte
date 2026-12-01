@@ -1,55 +1,120 @@
 {#snippet formatted(text: string, operators: boolean)}
     {#each text.split(/(\{(?:input|field|geo|mark):[^{}]+\})/g) as part, i (i)}
-        {#if part.startsWith("{") && part.endsWith("}")}<ReferenceChip refKey={part.slice(1, -1)} design={base} {slots} canonical={editor.numberEdits.key} />
+        {#if part.startsWith("{") && part.endsWith("}")}<ReferenceChip
+            refKey={part.slice(1, -1)}
+            design={base}
+            {slots}
+            canonical={editor.numberEdits.key}
+        />
         {:else}{operators ? displayValue(part, step) : part}{/if}
     {/each}
 {/snippet}
 {#snippet editControl()}
-    <div class="edit-face"><div class="numeric-edit" use:numericCaret role="textbox" aria-label={label} aria-invalid={!!error}
-        aria-multiline="false" data-tip={tip} contenteditable="true" spellcheck="false" tabindex="0"
-        bind:this={input} use:pendingInput={() => {
+    <div class="edit-face"><div
+        class="numeric-edit"
+        use:numericCaret
+        role="textbox"
+        aria-label={label}
+        aria-invalid={!!error}
+        aria-multiline="false"
+        data-tip={tip}
+        contenteditable="true"
+        spellcheck="false"
+        tabindex="0"
+        bind:this={input}
+        use:pendingInput={() => {
             if (!composing) finish(true);
-        }} oninput={e => {
+        }}
+        oninput={e => {
             if (!composing && !(e instanceof InputEvent && e.isComposing)) onInput();
-        }} oncompositionstart={() => composing = true} oncompositionend={() => {
-            composing = false; onInput(); syncEdit(value);
-        }} onkeydown={key} onbeforeinput={beforeInput} onpointerdown={e => {
+        }}
+        oncompositionstart={() => composing = true}
+        oncompositionend={() => {
+            composing = false;
+            onInput();
+            syncEdit(value);
+        }}
+        onkeydown={key}
+        onbeforeinput={beforeInput}
+        onpointerdown={e => {
             if (e.button === 0) editorPress = [e.clientX, e.clientY];
-        }} onclick={placeCaret} onfocus={() => {
+        }}
+        onclick={placeCaret}
+        onfocus={() => {
             if (menuSelection) closeMenu();
-        }} onblur={e => {
+        }}
+        onblur={e => {
             if (editing && (!menuSelection || !inReferenceMenu(e.relatedTarget))) finish(true);
-        }} onpaste={e => {
+        }}
+        onpaste={e => {
             e.preventDefault();
             insertText((e.clipboardData?.getData("text/plain") ?? "").replace(/\r\n|[\r\n\u2028\u2029]/g, " "));
-        }}></div></div>
+        }}
+    ></div></div>
 {/snippet}
 {#snippet variableMenuButton()}
-    {#if kind !== "literal"}<button class="reference-toggle" data-tip={i18n.t("variables.insert")} aria-label={i18n.t("variables.insertFor", { name: actionLabel })} aria-expanded={opened}
-        onpointerdown={e => e.preventDefault()} onclick={toggleMenu}><Icon name="collapse" /></button>{/if}
+    {#if kind !== "literal"}<button
+        class="reference-toggle"
+        data-tip={i18n.t("variables.insert")}
+        aria-label={i18n.t("variables.insertFor", { name: actionLabel })}
+        aria-expanded={opened}
+        onpointerdown={e => e.preventDefault()}
+        onclick={toggleMenu}
+    ><Icon name="collapse" /></button>{/if}
 {/snippet}
 {#snippet control()}
-    <div class="number-box input-box" class:danger={!!error} class:invalid={!!error} class:warning={outside} bind:this={box}>
-        {#if stepButtons}<button class="step" aria-label={i18n.t("variables.decreaseFor", { name: actionLabel })} data-tip={i18n.t("variables.decrease")} onpointerdown={e => beginGesture(e, -1)} onclick={e => keyboardStep(e, -1)}><Icon name="chevronLeft" /></button>{/if}
+    <div
+        class="number-box input-box"
+        class:danger={!!error}
+        class:invalid={!!error}
+        class:warning={outside}
+        bind:this={box}
+    >
+        {#if stepButtons}<button
+            class="step"
+            aria-label={i18n.t("variables.decreaseFor", { name: actionLabel })}
+            data-tip={i18n.t("variables.decrease")}
+            onpointerdown={e => beginGesture(e, -1)}
+            onclick={e => keyboardStep(e, -1)}
+        ><Icon name="chevronLeft" /></button>{/if}
         {#if editing && !expanded}
             {@render editControl()}
         {:else}
-            <button class="numeric-face" use:flagOverflow bind:this={face} aria-label={label} data-tip={tip} onpointerdown={e => beginGesture(e, 0)}
+            <button
+                class="numeric-face"
+                use:flagOverflow
+                bind:this={face}
+                aria-label={label}
+                data-tip={tip}
+                onpointerdown={e => beginGesture(e, 0)}
                 onclick={e => {
                     if (!e.detail) void startEdit();
-                }}>
+                }}
+            >
                 <span class="numeric-label">
                     {#if typeof shown === "number"}{displayValue(shown, step, faceUnit ? unit : "")}
                     {:else}{@render formatted(shown, true)}{/if}
                 </span>
             </button>
         {/if}
-        {#if stepButtons}<button class="step" aria-label={i18n.t("variables.increaseFor", { name: actionLabel })} data-tip={i18n.t("variables.increase")} onpointerdown={e => beginGesture(e, 1)} onclick={e => keyboardStep(e, 1)}><Icon name="chevronRight" /></button>{/if}
+        {#if stepButtons}<button
+            class="step"
+            aria-label={i18n.t("variables.increaseFor", { name: actionLabel })}
+            data-tip={i18n.t("variables.increase")}
+            onpointerdown={e => beginGesture(e, 1)}
+            onclick={e => keyboardStep(e, 1)}
+        ><Icon name="chevronRight" /></button>{/if}
         {#if !expanded}{@render variableMenuButton()}
 {:else if kind !== "literal"}<span class="menu-spacer"></span>{/if}
     </div>
 {/snippet}
-<div class="number-row" data-parameter={address?.join(".")} {...attributes} bind:this={row} onfocusout={leaveReferenceMenu}>
+<div
+    class="number-row"
+    data-parameter={address?.join(".")}
+    {...attributes}
+    bind:this={row}
+    onfocusout={leaveReferenceMenu}
+>
     {#if compact}
         {@render control()}
         {#if !expanded && error}<div class="number-error danger" role="alert">{error}</div>{/if}
@@ -58,23 +123,41 @@
     {/if}
     {#if editing}<div hidden bind:this={mirror}>{@render formatted(draft, false)}</div>{/if}
     {#if editing && expanded}
-        <div class="expanded-edit popup" role="group" aria-label={i18n.t("variables.edit", { name: actionLabel })} popover="manual" bind:this={expandedBox}
-            use:placePopup={{ anchor: box, close: () => finish(true), expanded: true }}>
+        <div
+            class="expanded-edit popup"
+            role="group"
+            aria-label={i18n.t("variables.edit", { name: actionLabel })}
+            popover="manual"
+            bind:this={expandedBox}
+            use:placePopup={{ anchor: box, close: () => finish(true), expanded: true }}
+        >
             <div class="expanded-line number-box input-box" class:danger={!!error} class:invalid={!!error}>{@render editControl()}{@render variableMenuButton()}</div>
             {#if error}<div class="number-error danger" role="alert">{error}</div>{/if}
         </div>
     {/if}
     {#if opened}
         {#key parent}
-            <ChoiceList label={i18n.t("variables.available")} variant="reference-menu" empty={i18n.t("variables.noAvailable")}
+            <ChoiceList
+                label={i18n.t("variables.available")}
+                variant="reference-menu"
+                empty={i18n.t("variables.noAvailable")}
                 groups={groups.map(group => ({ title: group.title, items: group.items.map(item => ({
                     ...item, id: item.key, selected: draft.trim() === "{" + item.key + "}"
-                })) }))} anchor={expandedBox ?? box} viewport={expanded} keyboardTarget={input} pointerOpened={!!menuSelection} searching={!!query}
-                back={parent ? () => parent = "" : undefined} close={dismissMenu}
-                choose={id => choose(options.find(item => item.key === id)!)} />
+                })) }))}
+                anchor={expandedBox ?? box}
+                viewport={expanded}
+                keyboardTarget={input}
+                pointerOpened={!!menuSelection}
+                searching={!!query}
+                back={parent ? () => parent = "" : undefined}
+                close={dismissMenu}
+                choose={id => choose(options.find(item => item.key === id)!)}
+            />
         {/key}
     {/if}
 </div>
+
+
 <style>
     .number-box { display: flex; align-items: stretch; min-width: 0; padding: 0; }
     .number-box.warning { border-color: var(--warning); }
@@ -118,6 +201,7 @@
     .number-error { font-size: var(--text-xs); line-height: var(--leading-xs); margin-top: var(--space-1); }
 </style>
 
+
 <script lang="ts">
     import * as i18n from "../i18n.svelte.ts";
     import { declarationName } from "../state/declarations.ts";
@@ -140,12 +224,57 @@
     import ReferenceChip from "./ReferenceChip.svelte";
     import FieldRow from "./FieldRow.svelte";
     import ChoiceList from "./ChoiceList.svelte";
-    let { editor, address, setting, label, kind = "number", step = .1, range, unit = "", self, owner, compact = false,
-        inputStep = false, fallback = 0, attributes, namedInput = false, faceUnit = false, stepButtons = true, action }: {
-        editor: session.Editor; label: string; kind?: "number" | "field" | "literal"; step?: number;
-        range?: Range; unit?: string; self?: string; owner?: string; compact?: boolean; inputStep?: boolean; fallback?: number;
-        attributes?: Record<string, string>; namedInput?: boolean; faceUnit?: boolean; stepButtons?: boolean; action?: Snippet;
-    } & ({ address: Address; setting?: never } | { address?: never; setting: { value: number; change: (n: number) => void; validate: (n: number) => void; retainDraft?: boolean } }) = $props();
+
+    type Props = {
+        editor: session.Editor;
+        label: string;
+        kind?: "number" | "field" | "literal";
+        step?: number;
+        range?: Range;
+        unit?: string;
+        self?: string;
+        owner?: string;
+        compact?: boolean;
+        inputStep?: boolean;
+        fallback?: number;
+        attributes?: Record<string, string>;
+        namedInput?: boolean;
+        faceUnit?: boolean;
+        stepButtons?: boolean;
+        action?: Snippet;
+    } & ({
+        address: Address;
+        setting?: never;
+    } | {
+        address?: never;
+        setting: {
+            value: number;
+            change: (n: number) => void;
+            validate: (n: number) => void;
+            retainDraft?: boolean;
+        };
+    });
+
+    let {
+        editor,
+        address,
+        setting,
+        label,
+        kind = "number",
+        step = .1,
+        range,
+        unit = "",
+        self,
+        owner,
+        compact = false,
+        inputStep = false,
+        fallback = 0,
+        attributes,
+        namedInput = false,
+        faceUnit = false,
+        stepButtons = true,
+        action
+    }: Props = $props();
     let actionLabel = $derived(namedInput ? "“" + label + "”" : label);
     let face = $state<HTMLButtonElement>(), expandedBox = $state<HTMLElement>();
     let row: HTMLElement;

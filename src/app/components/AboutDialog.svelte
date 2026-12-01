@@ -1,4 +1,11 @@
-<dialog id="about-dialog" class="dialog about" aria-labelledby="about-name" closedby="any" bind:this={dialog} onclose={close}>
+<dialog
+    id="about-dialog"
+    class="dialog about"
+    aria-labelledby="about-name"
+    closedby="any"
+    bind:this={dialog}
+    onclose={close}
+>
     <div class="about-body">
         <img src="./groundwork.svg" alt="">
         <div id="about-name">{i18n.t("app.name")}</div>
@@ -11,14 +18,20 @@
         </div>
     </div>
     {#snippet licenseLink()}
-        <button type="button" class="license-link" aria-controls="about-license" aria-expanded={showLicense}
-            onclick={() => showLicense = !showLicense}>{licenseId}</button>
+        <button
+            type="button"
+            class="license-link"
+            aria-controls="about-license"
+            aria-expanded={showLicense}
+            onclick={() => showLicense = !showLicense}
+        >{licenseId}</button>
     {/snippet}
     <pre id="about-license" hidden={!showLicense}>{license}</pre>
     <form method="dialog">
         <button>{i18n.t("common.close")}</button>
     </form>
 </dialog>
+
 
 <style>
     .about { user-select: text; }
@@ -43,6 +56,7 @@
         line-height: var(--leading-sm);
     }
 </style>
+
 
 <script lang="ts">
     import { onMount } from "svelte";

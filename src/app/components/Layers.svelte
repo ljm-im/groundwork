@@ -1,6 +1,13 @@
 <div class="panel-inset">
     <Part title={i18n.t("common.field")}>
-        <PropertySelect label={i18n.t("layers.displayField")} group={i18n.t("common.field")} icon="field" value={editor.displayField} options={fields} choose={field => editor.showField(field)} />
+        <PropertySelect
+            label={i18n.t("layers.displayField")}
+            group={i18n.t("common.field")}
+            icon="field"
+            value={editor.displayField}
+            options={fields}
+            choose={field => editor.showField(field)}
+        />
         {@render toggle("contours", i18n.t("layers.contours"))}
         {@render toggle("contourLabels", i18n.t("layers.contourValues"), !editor.layers.contours)}
     </Part>
@@ -10,18 +17,37 @@
     <Part title={i18n.t("layers.grid")}>
         {@render toggle("grid", i18n.t("layers.showGrid"))}
         {@render toggle("fineGrid", i18n.t("layers.showSubgrid"))}
-        <PropertySelect label={i18n.t("layers.spacingMode")} value={editor.displayGrid.mode} options={gridModes} choose={mode => editor.setGrid("mode", mode)} attributes={{ "data-grid-setting": "mode" }} />
+        <PropertySelect
+            label={i18n.t("layers.spacingMode")}
+            value={editor.displayGrid.mode}
+            options={gridModes}
+            choose={mode => editor.setGrid("mode", mode)}
+            attributes={{ "data-grid-setting": "mode" }}
+        />
         {#each [editor.displayGrid.mode] as mode (mode)}
-            <NumberInput {editor} kind="literal" label={mode === "meters" ? i18n.t("layers.spacing") : i18n.t("layers.targetSpacing")} unit={mode === "meters" ? "m" : "px"}
-                step={mode === "meters" ? displaySteps.gridUnits : displaySteps.gridPixels} attributes={{ "data-grid-setting": mode }}
-                setting={{ value: editor.displayGrid[mode], change: value => editor.setGrid(mode, value), validate: spacing }} />
+            <NumberInput
+                {editor}
+                kind="literal"
+                label={mode === "meters" ? i18n.t("layers.spacing") : i18n.t("layers.targetSpacing")}
+                unit={mode === "meters" ? "m" : "px"}
+                step={mode === "meters" ? displaySteps.gridUnits : displaySteps.gridPixels}
+                attributes={{ "data-grid-setting": mode }}
+                setting={{ value: editor.displayGrid[mode], change: value => editor.setGrid(mode, value), validate: spacing }}
+            />
         {/each}
     </Part>
 </div>
 
 {#snippet toggle(key: Layer, label: string, disabled = false)}
-    <CheckboxRow {label} checked={editor.layers[key]} {disabled} attributes={{ "data-layer": key }} change={value => editor.layer(key, value)} />
+    <CheckboxRow
+        {label}
+        checked={editor.layers[key]}
+        {disabled}
+        attributes={{ "data-layer": key }}
+        change={value => editor.layer(key, value)}
+    />
 {/snippet}
+
 
 <script lang="ts">
     import * as i18n from "../i18n.svelte.ts";

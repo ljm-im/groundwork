@@ -4,14 +4,24 @@
             <span class="profile-output" data-output-value>{displayValue(editor.numberEdits.get(key) as number, parameterStep(spec, field))}</span>
         </FieldRow>
     {:else}
-        <NumberInput {editor} address={slot?.path ?? ["geoNodes", index, ...path]} {label} {unit}
-            kind={spec.type === "field" ? "field" : "number"} self={key} owner={slot?.id ?? node.id} step={parameterStep(spec, field)} />
+        <NumberInput
+            {editor}
+            address={slot?.path ?? ["geoNodes", index, ...path]}
+            {label}
+            {unit}
+            kind={spec.type === "field" ? "field" : "number"}
+            self={key}
+            owner={slot?.id ?? node.id}
+            step={parameterStep(spec, field)}
+        />
     {/if}
 {/if}
+
 
 <style>
     .profile-output { color: var(--text-secondary); }
 </style>
+
 
 <script lang="ts">
     import * as i18n from "../i18n.svelte.ts";
@@ -24,7 +34,14 @@
     import FieldRow from "./FieldRow.svelte";
     import NumberInput from "./NumberInput.svelte";
 
-    let { editor, node, address, construction = false }: { editor: session.Editor; node: GeoNode; address: Address; construction?: boolean } = $props();
+    type Props = {
+        editor: session.Editor;
+        node: GeoNode;
+        address: Address;
+        construction?: boolean;
+    };
+
+    let { editor, node, address, construction = false }: Props = $props();
     let d = $derived(editor.project.design);
     let index = $derived(d.geoNodes.findIndex(n => n.id === node.id));
     let path = $derived([construction ? "construction" : "function", ...address]);

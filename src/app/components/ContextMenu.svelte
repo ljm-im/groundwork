@@ -1,9 +1,18 @@
 {#if menu && columns.length}
     {#key menu}
-        <Menu label={i18n.t("contextMenu.label")} variant="context-menu" point={menu} surface={menu.map ? editor.map.canvas : undefined} {columns}
-            pointerOpened={menu.pointerOpened} close={() => editor.menu = null} choose={choose} />
+        <Menu
+            label={i18n.t("contextMenu.label")}
+            variant="context-menu"
+            point={menu}
+            surface={menu.map ? editor.map.canvas : undefined}
+            {columns}
+            pointerOpened={menu.pointerOpened}
+            close={() => editor.menu = null}
+            choose={choose}
+        />
     {/key}
 {/if}
+
 
 <script lang="ts">
     import * as i18n from "../i18n.svelte.ts";

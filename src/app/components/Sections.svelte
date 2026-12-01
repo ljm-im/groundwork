@@ -10,6 +10,7 @@
     </div>
 </section>
 
+
 <style>
     :global {
         .sections { height: 100%; background: var(--bg-panel); display: grid; grid-template-rows: minmax(0, 1fr); }
@@ -19,6 +20,7 @@
         .plot canvas { display: block; width: 100%; height: 100%; min-height: 0; min-width: 0; touch-action: none; }
     }
 </style>
+
 
 <script lang="ts">
     import * as i18n from "../i18n.svelte.ts";

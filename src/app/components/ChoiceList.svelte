@@ -1,8 +1,16 @@
 <svelte:window onkeydowncapture={keyboard} />
-<div class={"popup menu " + variant} role="listbox" tabindex="-1" aria-label={label} popover="manual"
-    bind:this={list} use:placePopup={{ anchor, trigger, close, viewport }} onpointerdown={e => {
+<div
+    class={"popup menu " + variant}
+    role="listbox"
+    tabindex="-1"
+    aria-label={label}
+    popover="manual"
+    bind:this={list}
+    use:placePopup={{ anchor, trigger, close, viewport }}
+    onpointerdown={e => {
         if (keyboardTarget) e.preventDefault();
-    }}>
+    }}
+>
     {#if back}
         <button class="ref-back" role="option" aria-selected={current === backId} onclick={back}>
             <Icon name="chevronLeft" />{i18n.t("common.back")}
@@ -12,11 +20,18 @@
         <div class="menu-group" role={group.title ? "group" : undefined} aria-label={group.title}>
             {#if group.title}<div class="group-name" aria-hidden="true">{group.title}</div>{/if}
             {#each group.items as item (item.id)}
-                <button role="option" aria-selected={inputNavigation ? current === item.id : !!item.selected}
-                    disabled={item.disabled} data-option={item.id} onmouseenter={() => {
+                <button
+                    role="option"
+                    aria-selected={inputNavigation ? current === item.id : !!item.selected}
+                    disabled={item.disabled}
+                    data-option={item.id}
+                    onmouseenter={() => {
                         if (inputNavigation) active = item.id;
                         hover?.(item.id);
-                    }} onmouseleave={() => hover?.()} onclick={() => choose(item.id)}>
+                    }}
+                    onmouseleave={() => hover?.()}
+                    onclick={() => choose(item.id)}
+                >
                     {#if item.icon}<Icon name={item.icon} builtin={item.builtin} />{/if}
                     {#if singleLine}<span class="option-name">{item.name}</span>{:else}{item.name}{/if}
                     {#if item.reading}<small class="menu-reading">{item.reading}</small>{/if}
@@ -28,9 +43,11 @@
     {#if !items.length && empty}<EmptyState search={searching} text={empty} />{/if}
 </div>
 
+
 <style>
     .option-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 </style>
+
 
 <script lang="ts">
     import * as i18n from "../i18n.svelte.ts";
@@ -50,13 +67,47 @@
         disabled?: boolean;
         branch?: boolean;
     };
-    let { label, groups, choose, close, variant, anchor, trigger, viewport = false, keyboardTarget,
-        back, searching = false, openingKey, pointerOpened = false, singleLine = false, hover, empty }: {
-        label: string; groups: { title?: string; items: readonly Choice[] }[]; choose: (id: string) => void;
-        close: (focus?: boolean, event?: KeyboardEvent) => void; variant: string; anchor: HTMLElement; trigger?: HTMLElement;
-        viewport?: boolean; keyboardTarget?: HTMLElement; back?: () => void; searching?: boolean; openingKey?: string;
-        pointerOpened?: boolean; singleLine?: boolean; hover?: (id?: string) => void; empty?: string;
-    } = $props();
+
+    type Props = {
+        label: string;
+        groups: {
+            title?: string;
+            items: readonly Choice[];
+        }[];
+        choose: (id: string) => void;
+        close: (focus?: boolean, event?: KeyboardEvent) => void;
+        variant: string;
+        anchor: HTMLElement;
+        trigger?: HTMLElement;
+        viewport?: boolean;
+        keyboardTarget?: HTMLElement;
+        back?: () => void;
+        searching?: boolean;
+        openingKey?: string;
+        pointerOpened?: boolean;
+        singleLine?: boolean;
+        hover?: (id?: string) => void;
+        empty?: string;
+    };
+
+    let {
+        label,
+        groups,
+        choose,
+        close,
+        variant,
+        anchor,
+        trigger,
+        viewport = false,
+        keyboardTarget,
+        back,
+        searching = false,
+        openingKey,
+        pointerOpened = false,
+        singleLine = false,
+        hover,
+        empty
+    }: Props = $props();
     let list: HTMLElement;
     let inputNavigation = $derived(!!keyboardTarget && !pointerOpened);
     let items = $derived(groups.flatMap(group => group.items));

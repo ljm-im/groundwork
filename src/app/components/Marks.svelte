@@ -1,39 +1,69 @@
 {#if mark}
     <PropertyPane {editor}>
         {#snippet title()}
-            <PropertyTitle name={mark.label} category={mark.kind === "scale" ? i18n.t("marks.scale") : i18n.t("marks.text")} icon={markIcon[mark.kind]} rename={label => editor.edit(d => {
-                d.marks[index].label = label;
-            })} copy={() => editor.copyMark(mark!.id)} remove={() => editor.removeSelected()} />
+            <PropertyTitle
+                name={mark.label}
+                category={mark.kind === "scale" ? i18n.t("marks.scale") : i18n.t("marks.text")}
+                icon={markIcon[mark.kind]}
+                rename={label => editor.edit(d => {
+                    d.marks[index].label = label;
+                })}
+                copy={() => editor.copyMark(mark!.id)}
+                remove={() => editor.removeSelected()}
+            />
         {/snippet}
         <Part>
-            <PropertySelect label={i18n.t("marks.follow")} value={mark!.follow} options={follows} choose={value => editor.setMarkFollow(mark!.id, value as MarkFollow)} />
+            <PropertySelect
+                label={i18n.t("marks.follow")}
+                value={mark!.follow}
+                options={follows}
+                choose={value => editor.setMarkFollow(mark!.id, value as MarkFollow)}
+            />
             {#if mark.follow === "map"}
                 <PointInput {editor} label={i18n.t("common.position")} />
                 {#if mark.kind === "text"}
-                    <CheckboxRow label={i18n.t("common.fieldValue")} checked={mark.showValue ?? false} change={visible => {
-                        editor.edit(d => {
-                            const m = d.marks[index];
-                            if (m.kind !== "text") return;
-                            if (visible) m.showValue = true;
-                            else delete m.showValue;
-                        });
-                    }} />
+                    <CheckboxRow
+                        label={i18n.t("common.fieldValue")}
+                        checked={mark.showValue ?? false}
+                        change={visible => {
+                            editor.edit(d => {
+                                const m = d.marks[index];
+                                if (m.kind !== "text") return;
+                                if (visible) m.showValue = true;
+                                else delete m.showValue;
+                            });
+                        }}
+                    />
                 {:else}
-                    <NumberInput {editor} label={i18n.t(markParameters.scale.label)} unit={markParameters.scale.unit} step={markParameters.scale.step} address={["marks", index, ...markParameters.scale.key]} self={"mark:" + mark!.id + ".length"} />
+                    <NumberInput
+                        {editor}
+                        label={i18n.t(markParameters.scale.label)}
+                        unit={markParameters.scale.unit}
+                        step={markParameters.scale.step}
+                        address={["marks", index, ...markParameters.scale.key]}
+                        self={"mark:" + mark!.id + ".length"}
+                    />
                 {/if}
             {/if}
         </Part>
     </PropertyPane>
 {:else}
     {#each filtered as item (item.kind + ":" + item.id)}
-        <ListRow name={item.label} icon={item.icon} attributes={item.kind === "mark" ? { "data-mark": item.id } : { "data-section": item.id }}
+        <ListRow
+            name={item.label}
+            icon={item.icon}
+            attributes={item.kind === "mark" ? { "data-mark": item.id } : { "data-section": item.id }}
             selected={editor.selection?.kind === item.kind && editor.selection.id === item.id}
-            select={() => editor.focus(item.kind, item.id)} onmenu={event => editor.openMenu({ kind: item.kind, id: item.id }, event)}
-            onmouseenter={() => editor.hoverSelection({ kind: item.kind, id: item.id })} onmouseleave={() => editor.hoverSelection()}>
+            select={() => editor.focus(item.kind, item.id)}
+            onmenu={event => editor.openMenu({ kind: item.kind, id: item.id }, event)}
+            onmouseenter={() => editor.hoverSelection({ kind: item.kind, id: item.id })}
+            onmouseleave={() => editor.hoverSelection()}
+        >
             {#snippet detail()}<small class="list-detail">{item.detail}</small>{/snippet}
         </ListRow>
     {:else}<EmptyState search={items.length > 0 && !!editor.markFilter.trim()} text={i18n.t("marks.noMarks")} />{/each}
 {/if}
+
 
 <script lang="ts">
     import * as i18n from "../i18n.svelte.ts";

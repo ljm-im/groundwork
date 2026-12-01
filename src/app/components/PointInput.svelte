@@ -1,10 +1,18 @@
 {#if slot}
-    <GeometryInput {label} summary={i18n.render(pointHolderName(editor.project.design, slot.value))}
+    <GeometryInput
+        {label}
+        summary={i18n.render(pointHolderName(editor.project.design, slot.value))}
         active={!!holder && holder.group !== "peaks" && editor.holderSelected(holder.group, holder.index)}
-        onclick={() => editor.openPoint(target)} redraw={() => editor.movePointOnMap(target)}
-        redrawLabel={i18n.t("common.selectOrMove", { name: label })} redrawing={editor.pointToolActive(target)} reference={{ editor, target }}
-        onmouseenter={() => editor.hoverSelectionPath(editor.placementPath(holder, target.root))} onmouseleave={() => editor.hoverSelection()} />
+        onclick={() => editor.openPoint(target)}
+        redraw={() => editor.movePointOnMap(target)}
+        redrawLabel={i18n.t("common.selectOrMove", { name: label })}
+        redrawing={editor.pointToolActive(target)}
+        reference={{ editor, target }}
+        onmouseenter={() => editor.hoverSelectionPath(editor.placementPath(holder, target.root))}
+        onmouseleave={() => editor.hoverSelection()}
+    />
 {/if}
+
 
 <script lang="ts">
     import * as i18n from "../i18n.svelte.ts";

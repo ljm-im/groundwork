@@ -2,6 +2,7 @@
     {#if issues.length}<IssueRows {editor} {issues} />{:else}<EmptyState text={i18n.t("issues.none")} />{/if}
 </Part>
 
+
 <script lang="ts">
     import * as i18n from "../i18n.svelte.ts";
     import * as session from "../state/session.svelte.ts";
