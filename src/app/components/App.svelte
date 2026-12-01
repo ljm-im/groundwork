@@ -8,10 +8,10 @@
 
 <script lang="ts">
     import { onMount, tick } from "svelte";
-    import { terrainFieldHashes } from "../state/terrainHash.ts";
-    import { isEditableText } from "../state/pendingInput.ts";
-    import { applyTheme, readAppearance, resolveTheme, saveAppearance, systemThemeQuery, type Appearance } from "../state/theme.ts";
-    import * as session from "../state/session.svelte.ts";
+    import { terrainFieldHashes } from "../state/terrainHash";
+    import { isEditableText } from "../state/pendingInput";
+    import { applyTheme, readAppearance, resolveTheme, saveAppearance, systemThemeQuery, type Appearance } from "../state/theme";
+    import * as session from "../state/session.svelte";
     import Tooltip from "./Tooltip.svelte";
     import TopBar from "./TopBar.svelte";
     import Workspace from "./Workspace.svelte";
