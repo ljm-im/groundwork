@@ -175,7 +175,7 @@
     }
     @media (display-mode: window-controls-overlay) {
         :global(#app) {
-            --overlay-topbar-h: env(titlebar-area-height, var(--topbar-h));
+            --overlay-topbar-h: calc(env(titlebar-area-height, var(--topbar-h)) + 1px);
         }
         .topbar {
             height: var(--overlay-topbar-h);
