@@ -2,6 +2,7 @@ import { bearing, distance, mixPoint, type Point } from "../math/geometry.ts";
 import { indexSegments, segmentProjection, type IndexedSegment } from "../math/segmentIndex.ts";
 
 export const snapPixels = 6;
+export const intersectionSnapPixels = 2 * snapPixels;
 
 export type SnapPoint = {
     point: Point;
@@ -114,6 +115,31 @@ export function indexSnapTargets(points: readonly SnapPoint[], lines: readonly S
             });
         }
         if (edge) return { point: linePoint(at, edge), snapped: true };
+
+        let closestIntersection: { point: Point; fromX: Point; fromY: Point } | undefined;
+        let bestIntersectionDistance = intersectionSnapPixels / scale;
+        for (const fromX of alignmentPoints) {
+            for (const fromY of alignmentPoints) {
+                const x = fromX[0], y = fromY[1];
+                if (alignmentPoints.some(p => p[0] === x && p[1] === y)) continue;
+                const point: Point = [x, y], d = distance(at, point);
+                if (d >= bestIntersectionDistance) continue;
+                if (exclude?.indices) {
+                    // Query the intersection's bucket because it can fall outside the point snap search.
+                    const bucket = columns.get(bin(x))?.get(bin(y));
+                    if (bucket?.some(target => excluded(target) && target.point[0] === x && target.point[1] === y)) continue;
+                }
+                closestIntersection = { point, fromX, fromY };
+                bestIntersectionDistance = d;
+            }
+        }
+        if (closestIntersection) {
+            const { point, fromX, fromY } = closestIntersection;
+            return { point, snapped: true, guides: [
+                { kind: "align", from: fromX, to: point },
+                { kind: "align", from: fromY, to: point }
+            ] };
+        }
 
         function alignment(axis: 0 | 1): {
             from: Point;

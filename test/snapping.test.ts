@@ -51,3 +51,53 @@ test("A fixed snap index measures the threshold in current screen pixels", () =>
     assert.deepEqual(edge(target, .1).point, [10, 40]);
     assert.deepEqual(edge(target, 1).point, target);
 });
+
+const alignmentPoints: Point[] = [[0, 10], [20, 0]];
+
+test("An alignment intersection captures both axes within twelve pixels", () => {
+    const [a, b] = alignmentPoints, snap = indexSnapTargets([], [], 1);
+    assert.deepEqual(snap([28, 10], 1, { alignmentPoints }), {
+        point: [20, 10], snapped: true, guides: [
+            { kind: "align", from: b, to: [20, 10] },
+            { kind: "align", from: a, to: [20, 10] }
+        ]
+    });
+    assert.deepEqual(snap([27, 17], 1, { alignmentPoints }).point, [20, 10]);
+    assert.deepEqual(snap([29, 19], 1, { alignmentPoints }), { point: [29, 19] });
+    assert.deepEqual(snap([32, 10], 1, { alignmentPoints }), {
+        point: [32, 10], snapped: true, guides: [{ kind: "align", from: a, to: [32, 10] }]
+    });
+});
+
+test("Alignment intersections favor the closest candidate and keep input order on ties", () => {
+    const [a, b] = alignmentPoints, snap = indexSnapTargets([], [], 1);
+    assert.deepEqual(snap([10.5, 5], 1, { alignmentPoints }).point, [20, 10]);
+    assert.deepEqual(snap([10, 5], 1, { alignmentPoints }), {
+        point: [0, 0], snapped: true, guides: [
+            { kind: "align", from: a, to: [0, 0] },
+            { kind: "align", from: b, to: [0, 0] }
+        ]
+    });
+});
+
+test("An excluded point blocks intersection snapping and allows independent alignment", () => {
+    const [a] = alignmentPoints, blocked = point(20, 10);
+    const snap = indexSnapTargets([blocked], [], 1);
+    const options = { alignmentPoints, exclude: { group: blocked.group, indices: [blocked.index] } };
+    assert.deepEqual(snap([24, 13], 1, options), {
+        point: [24, 10], snapped: true, guides: [{ kind: "align", from: a, to: [24, 10] }]
+    });
+    assert.deepEqual(snap([27, 17], 1, options), { point: [27, 17] });
+    assert.deepEqual(snap([30, 16], 1, options), { point: [30, 16] });
+});
+
+test("An intersection cannot coincide with an alignment point", () => {
+    const snap = indexSnapTargets([], [], 1);
+    assert.deepEqual(snap([22, 17], 1, { alignmentPoints: [[15, 10]] }), { point: [22, 17] });
+    assert.deepEqual(snap([27, 17], 1, { alignmentPoints: [...alignmentPoints, [20, 10]] }), { point: [27, 17] });
+});
+
+test("Line snapping takes priority over an alignment intersection", () => {
+    const snap = indexSnapTargets([], [line([20, 18], [34, 18])], 1);
+    assert.deepEqual(snap([27, 17], 1, { alignmentPoints }), { point: [27, 18], snapped: true });
+});
