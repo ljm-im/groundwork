@@ -1,6 +1,6 @@
 import { newGeometryName, newTerrainName } from "./defaultNames.ts";
 import * as i18n from "../i18n.svelte.ts";
-import { type Design, type NodeRecords, type Point, type ProfileCurve, type ResolvedDesign, type ResolvedGeoNode, type CurveNode, type GeoNode } from "../../core/design/v5.ts";
+import { type Design, type NodeRecords, type Point, type ProfileCurve, type CurveNode, type GeoNode } from "../../core/design/v5.ts";
 import { heightId } from "../../core/design/defaults.ts";
 import { fillFunctionParameters } from "../../core/design/functionTable.ts";
 import { movePointGeometry } from "../../core/edit/controls.ts";
@@ -9,11 +9,12 @@ import { resolveDesign } from "../../core/design/parameters.ts";
 import { curveSlotName, geometrySlot, nodeQuantities, profileGroupForTool, profileGroups, profileIndex, holderLabel } from "../../core/design/curveReferences.ts";
 import { editCurveSource, seedProfile } from "../../core/edit/curveEdits.ts";
 import { writeAt } from "../../core/design/address.ts";
-import { type DrawTool, type GeoDraft } from "../../core/edit/types.ts";
+import { type DrawTool, type GeoDraft, type StripDraft, type StripHit } from "../../core/edit/types.ts";
 import { closedPen, extendCurve, penNode, penPath, shapePath } from "../../core/edit/paths.ts";
 import { addGeometry, addOutline, createOutline, createStrip, defaultFunction, holdPoint, nodeIds, setStripSource, stripConstruction, stripRange, tenth, type StripSource } from "../../core/edit/geoNodes.ts";
 import { distance } from "../../core/math/geometry.ts";
-import { constructionCenter, makeShape } from "../../core/design/regions.ts";
+import { constructionCenter, makeShape, type Segment } from "../../core/design/regions.ts";
+import { hitCurveVertex } from "../../core/edit/geoControls.ts";
 import { sampleField, type Terrain } from "../../core/design/results.ts";
 import { mapSnapTargets, modifiedSnapPoint, parameterSnapGroup, type SnapModifiers } from "./mapSnaps.ts";
 type Editor = import("./session.svelte.ts").Editor;
@@ -24,20 +25,19 @@ export const doubleClickTools: DrawTool[] = [...closedTools, "ridge", "valley", 
 const pointTools: DrawTool[] = ["peak", "center", "geometryPoint"];
 
 export function startDrawing(e: Editor, tool: DrawTool, owner?: string, member?: number): GeoDraft {
-    const d = e.project.design;
-    const ids = tool !== "strip" && e.selection?.kind === "geoNode" ? [e.selection.id] : [];
-    let outline: number | undefined;
-    let anchors: string[] = [];
-    if (tool === "strip" && owner) {
-        const c = d.geoNodes.find(n => n.id === owner)?.construction;
+    if (tool === "strip") {
+        const c = e.project.design.geoNodes.find(n => n.id === owner)?.construction;
+        const strip: StripDraft = { anchors: [], steps: [] };
         if (c?.type === "strip") {
-            ids.push(c.along);
-            if (c.within !== undefined) ids.push(c.within);
-            outline = c.outline;
-            if (c.range) anchors = [c.range.from, c.range.to];
+            strip.along = c.along;
+            strip.outline = c.outline;
+            strip.within = c.within;
+            if (c.range) strip.anchors = [c.range.from, c.range.to];
+            updateStripSteps(strip);
         }
+        return { tool, owner, strip, nodes: [] };
     }
-    return { tool, owner, member, ids, outline, nodes: [], anchors, reverse: false };
+    return { tool, owner, member, above: e.selection?.kind === "geoNode" ? e.selection.id : undefined, nodes: [] };
 }
 
 export function startCurveDrawing(e: Editor, tool: "redrawCurve" | "continueCurve", key: string, endpoint?: number, geometryPage = false): GeoDraft {
@@ -59,40 +59,33 @@ export function startCurveDrawing(e: Editor, tool: "redrawCurve" | "continueCurv
 }
 
 export function drawingReady(draft: GeoDraft): boolean {
-    const { tool, nodes, ids, anchors } = draft;
-    if (tool === "strip") return ids.length > 0 && anchors.length !== 1;
+    const { tool, nodes, strip } = draft;
+    if (strip) return strip.along !== undefined && (strip.anchors.length === 0 || strip.anchors.length === 2);
     if (tool === "continueCurve") return !!nodes.length || !!draft.closed;
     if (closedTools.includes(tool) || draft.curve?.requiredClosed) return nodes.length >= 3;
     if (profileGroupForTool(tool) || tool === "section" || tool === "geometryCurve" || tool === "redrawCurve") return nodes.length >= 2;
     if (pointTools.includes(tool)) return !!nodes.length;
     return true;
 }
-function stripSource(d: ResolvedDesign, draft: GeoDraft): ResolvedGeoNode | undefined {
-    return d.geoNodes.findLast(n => draft.ids.includes(n.id));
+export function stripDraftSource({ along, outline, within, anchors }: StripDraft): StripSource | undefined {
+    if (along !== undefined) return { along, outline, range: stripRange(anchors), within };
 }
-export function stripDraftSource(d: Design, draft: GeoDraft): StripSource {
-    const [along, within] = draft.owner ? draft.ids : d.geoNodes.filter(n => draft.ids.includes(n.id)).map(n => n.id).reverse();
-    return { along, outline: draft.outline, range: stripRange(draft.anchors, draft.reverse), within };
-}
-function stripPreview(e: Editor, draft: GeoDraft): import("../../core/design/path.ts").Segment[] | undefined {
-    const d = e.project.design, c = stripConstruction(stripDraftSource(d, draft));
+function stripPreview(e: Editor, source: StripSource): Segment[] | undefined {
+    const d = e.project.design, c = stripConstruction(source);
     const shapes = new Map([...e.project.terrain.regions].map(([id, r]) => [id, r.shape]));
     return makeShape({ id: "", label: "", field: heightId, construction: c, function: { type: "blend" } }, shapes, d.grid.step / 8).spine;
 }
-export function updatePreview(e: Editor, draft: GeoDraft): void {
-    const { tool, cursor, start, radius, nodes } = draft;
+export function updatePreview(e: Editor, draft: GeoDraft, alternate = false): void {
+    const { tool, cursor, start, radius, nodes, strip } = draft;
     draft.path = undefined;
-    if (tool === "strip") {
-        const range = JSON.stringify([draft.ids, draft.outline, draft.anchors, draft.reverse]);
-        if (range !== draft.spineRange) {
-            try {
-                draft.spine = draft.ids.length ? stripPreview(e, draft) : undefined;
-            }
-            catch {
-                draft.spine = undefined;
-            }
-            draft.spineRange = range;
+    if (strip) {
+        const source = stripDraftSource(strip), key = JSON.stringify(source);
+        if (key !== strip.previewKey) {
+            strip.spine = source && stripPreview(e, source);
+            strip.previewKey = key;
         }
+        const hit = cursor && stripHit(e, strip, cursor, alternate, draft.owner);
+        strip.hovered = hit && canPickStripHit(strip, hit) ? hit : undefined;
     }
     else if (start && cursor && (tool === "rect" || tool === "circle" || tool === "sector")) {
         try {
@@ -121,24 +114,83 @@ function drawingNode(e: Editor, point: Point, drag?: Point): DrawingNode {
     return { id: "", p: point, mode: e.penNodeMode ?? "corner" } as const;
 }
 
-function pickStripPoint(e: Editor, draft: GeoDraft, at: Point, alt: boolean): void {
-    const canPickSource = !draft.owner && !draft.anchors.length && draft.ids.length < 2;
-    const pickSource = (): boolean => {
-        const node = e.map.pickGeo(e.mapProject, at, alt ? draft.ids.at(-1) : undefined, draft.ids);
-        if (!node) return false;
-        draft.ids.push(node.id);
-        return true;
-    };
-    if (alt && canPickSource && pickSource()) return;
-    const source = stripSource(e.project.resolved, draft);
-    const nodes = source?.construction.type === "outline" ? source.construction.outlines.flatMap((p, outline) =>
-        draft.anchors.length === 1 && outline !== draft.outline ? [] : p.nodes.map(node => ({ node, outline }))) : [];
-    const hit = nodes.filter(v => distance(v.node.p, at) * e.map.scale <= 9).sort((a, b) => distance(a.node.p, at) - distance(b.node.p, at))[0];
-    if (hit) {
-        draft.outline = hit.outline;
-        draft.anchors = draft.anchors.length !== 1 ? [hit.node.id] : draft.anchors[0] !== hit.node.id ? [...draft.anchors, hit.node.id] : [];
+function updateStripSteps(strip: StripDraft): void {
+    const steps: StripDraft["steps"] = [];
+    for (const field of ["along", "outline", "within"] as const) if (strip[field] !== undefined) steps.push(field);
+    if (strip.anchors.length) steps.push("from");
+    if (strip.anchors.length === 2) steps.push("to");
+    strip.steps = steps;
+}
+
+export function undoStripStep(strip: StripDraft): void {
+    const step = strip.steps.pop();
+    if (step === "to" || step === "from") strip.anchors.pop();
+    else if (step) {
+        strip[step] = undefined;
+        if (step === "along") strip.lastPicked = undefined;
     }
-    else if (canPickSource && !alt) pickSource();
+}
+
+function stripHit(e: Editor, strip: StripDraft, at: Point, alternate: boolean, owner?: string): StripHit | undefined {
+    const view = e.mapView;
+    if (!view) return;
+    const nodes = view.project.design.geoNodes;
+    const before = owner === undefined ? nodes.length : e.project.design.geoNodes.findIndex(n => n.id === owner);
+    const source = strip.along === undefined ? undefined : nodes.find((n, i) => i < before && n.id === strip.along);
+    if (source?.construction.type === "outline") {
+        let nearest: Extract<StripHit, { kind: "node" }> | undefined, gap = Infinity;
+        for (const [outline, path] of source.construction.outlines.entries()) {
+            const hit = hitCurveVertex(path, at, e.map.scale);
+            if (!hit) continue;
+            const next = distance(hit.point, at);
+            if (next < gap || next === gap && outline === strip.outline) {
+                nearest = { kind: "node", id: source.id, outline, nodeId: path.nodes[hit.index].id };
+                gap = next;
+            }
+        }
+        if (nearest) return nearest;
+    }
+    const hits = e.map.terrainHits(view, at, before);
+    let hit = hits.next().value;
+    if (alternate && hit) {
+        const candidates = [hit, ...hits], after = candidates.findIndex(candidate => candidate.id === (strip.lastPicked ?? strip.along));
+        hit = candidates[(Math.max(0, after) + 1) % candidates.length];
+    }
+    if (!hit) return;
+    return hit.id === strip.along && hit.outline !== undefined ? { kind: "outline", id: hit.id, outline: hit.outline } :
+        { kind: "geo", id: hit.id };
+}
+
+function canPickStripHit(strip: StripDraft, hit: StripHit): boolean {
+    if (hit.kind === "node") return true;
+    if (hit.kind === "outline") return hit.outline !== strip.outline;
+    return hit.id !== strip.along && strip.within === undefined;
+}
+
+function pickStripPoint(e: Editor, strip: StripDraft, at: Point, alternate: boolean, owner?: string): void {
+    const hit = stripHit(e, strip, at, alternate, owner);
+    if (!hit) return;
+    strip.lastPicked = hit.id;
+    if (!canPickStripHit(strip, hit)) return;
+    if (hit.kind === "node") {
+        const [from] = strip.anchors;
+        if (strip.outline !== hit.outline || strip.anchors.length !== 1) strip.anchors = [hit.nodeId];
+        else strip.anchors = from === hit.nodeId ? [] : [from, hit.nodeId];
+        strip.outline = hit.outline;
+    }
+    else if (hit.kind === "outline") {
+        strip.outline = hit.outline;
+        strip.anchors = [];
+    }
+    else if (strip.along === undefined) strip.along = hit.id;
+    else if (e.project.design.geoNodes.findLast(n => n.id === strip.along || n.id === hit.id)?.id === hit.id) {
+        strip.within = strip.along;
+        strip.along = hit.id;
+        strip.outline = undefined;
+        strip.anchors = [];
+    }
+    else strip.within = hit.id;
+    updateStripSteps(strip);
 }
 
 function drawingSnap(e: Editor, draft: GeoDraft) {
@@ -191,9 +243,9 @@ export function finishCurveDraft(d: Design, draft: GeoDraft, terrain?: Terrain):
 }
 
 export function finishDraft(d: Design, terrain: Terrain, draft: GeoDraft): GeoNode {
-    const { tool, owner, member } = draft, n = d.geoNodes.find(n => n.id === owner);
-    if (tool === "strip") {
-        const source = stripDraftSource(d, draft);
+    const { tool, owner, member, strip } = draft, n = d.geoNodes.find(n => n.id === owner);
+    if (strip) {
+        const source = stripDraftSource(strip)!;
         if (n?.construction.type === "strip") {
             setStripSource(n, source);
             return n;
@@ -253,7 +305,7 @@ export function finishDraft(d: Design, terrain: Terrain, draft: GeoDraft): GeoNo
         addOutline(d, n, path, newGeometryName);
         return n;
     }
-    return createOutline(d, path, newTerrainName, newGeometryName, draft.ids[0]);
+    return createOutline(d, path, newTerrainName, newGeometryName, draft.above);
 }
 function closingPoint(draft: GeoDraft, at: Point, scale: number): boolean {
     const { curve, nodes } = draft;
@@ -312,14 +364,14 @@ export function draftPointer(e: Editor, phase: "down" | "move" | "up", raw: Poin
     }
     draft.cursor = at;
     if (phase !== "up") {
-        updatePreview(e, draft);
+        updatePreview(e, draft, ev.altKey);
         return true;
     }
     const down = draft.down;
     draft.down = draft.downRaw = draft.handle = undefined;
     if (!down || !downRaw) return true;
     let complete = false;
-    if (tool === "strip") pickStripPoint(e, draft, at, ev.altKey);
+    if (draft.strip) pickStripPoint(e, draft.strip, at, ev.altKey, draft.owner);
     else if (tool === "rect" || tool === "circle" || tool === "sector") {
         if (draft.radius) complete = true;
         else if (!dragged && !draft.sizing) {
@@ -351,7 +403,7 @@ export function draftPointer(e: Editor, phase: "down" | "move" | "up", raw: Poin
         }
         else draft.nodes.push(node);
     }
-    updatePreview(e, draft);
+    updatePreview(e, draft, ev.altKey);
     if (complete) void e.completeDrawing();
     return true;
 }

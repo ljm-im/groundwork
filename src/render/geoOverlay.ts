@@ -8,6 +8,7 @@ import { type Curve, type Point, type PlacedGeoNode } from "../core/design/v5.ts
 import { type Segment } from "../core/design/regions.ts";
 import { overlay, type MapColors } from "./palette.ts";
 import { type SnapGuide } from "../core/edit/snapping.ts";
+import { type StripDraft } from "../core/edit/types.ts";
 
 export type HighlightState = "hovered" | "selected";
 type HandleState = "normal" | HighlightState;
@@ -309,6 +310,24 @@ function drawSelectedControls(map: ProjectMap, view: MapView, path: SelectionPat
     }
 }
 
+function drawStripDraft(map: ProjectMap, view: MapView, colors: MapColors, strip: StripDraft): void {
+    const { design } = view.project;
+    const source = design.geoNodes.find(n => n.id === strip.along)?.construction;
+    const outlines = source?.type === "outline" ? source.outlines : [];
+    const tolerance = displayCurveTolerance(design.grid.step / 8, map.scale);
+    const layer = { kind: "holder", dashed: false } as const, { outline, anchors, hovered } = strip;
+    if (outline !== undefined && outlines[outline]) drawCurveHighlight(map, outlines[outline], colors, "selected", tolerance, layer);
+    if (hovered?.kind === "outline" && outlines[hovered.outline])
+        drawCurveHighlight(map, outlines[hovered.outline], colors, "hovered", tolerance, layer);
+    if (strip.spine?.length && (strip.within !== undefined || anchors.length === 2))
+        strokeEdges(map, strip.spine, colors.accent, overlay.selectedWidth);
+    for (const [i, path] of outlines.entries()) for (const node of path.nodes) {
+        const selected = i === outline && anchors.includes(node.id);
+        const hot = hovered?.kind === "node" && i === hovered.outline && node.id === hovered.nodeId;
+        drawHandle(map.ctx, colors, ...map.screen(node.p), selected ? "selected" : hot ? "hovered" : "normal");
+    }
+}
+
 export function drawGeoOverlay(map: ProjectMap, view: MapView, colors: MapColors): void {
     const ctx = map.ctx, scale = map.scale, d = view.project.design, draft = drawingDraft(view);
     const dot = (point: Point, state?: HandleState, control = false): void => drawHandle(ctx, colors, ...map.screen(point), state, control);
@@ -345,12 +364,7 @@ export function drawGeoOverlay(map: ProjectMap, view: MapView, colors: MapColors
         else if (pointDraft?.id && view.draft?.cursor) dot(view.draft.cursor);
     }
     else {
-        if (draft.tool === "strip") {
-            strokeEdges(map, draft.spine ?? [], colors.accent, overlay.selectedWidth);
-            const upper = d.geoNodes.findLast(n => draft.ids.includes(n.id));
-            if (upper?.construction.type === "outline") for (const path of upper.construction.outlines) for (const v of path.nodes)
-                dot(v.p, draft.anchors.includes(v.id) ? "selected" : "normal");
-        }
+        if (draft.strip) drawStripDraft(map, view, colors, draft.strip);
         else {
             if (["peak", "center", "geometryPoint"].includes(draft.tool)) {
                 if (!draft.nodes.length && draft.cursor) dot(draft.cursor);

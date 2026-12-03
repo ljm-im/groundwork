@@ -141,7 +141,7 @@ test("Map face hits include holes while the terrain raster uses even-odd coverag
     const region = regions.get("T")!;
     assert.equal(regionMaskAt(region, grid.index(...point)), 0);
     assert.equal(regionMaskAt(region, grid.index(12, 0)), 1);
-    assert.equal(map.pickGeo(project.view(), point)?.id, "T");
+    assert.equal(map.terrainHits(editor.mapView!, point).next().value?.id, "T");
     const click = (at = screen, alt = false): SelectionPath | null => {
         const path = nextMapHit(map.objectHits(editor.mapView!, at), editor.selectionPath, alt)?.path ?? null;
         editor.selectPath(path);

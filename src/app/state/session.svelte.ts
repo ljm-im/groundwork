@@ -33,7 +33,7 @@ import { bulgeFromDegrees, neighbor, segmentNeighbor, type SegmentType } from ".
 import { sampleField } from "../../core/design/results.ts";
 import { designErrorText } from "./designMessages.ts";
 import { DesignError, quotedLocation, type Location } from "../../core/design/problems.ts";
-import { drawingStatus } from "./mapText.ts";
+import { drawingStatus, stripDescription } from "./mapText.ts";
 import { numberPreviewFactor } from "./numbers.ts";
 import { contextMenuPoint } from "./popup.ts";
 import { penNodeGroup, readPenNodes, savePenNodes, type PenNodeMode } from "./penNodes.ts";
@@ -76,9 +76,9 @@ export class Editor {
     penNodeMode = $derived(this.penGroup && this.penNodes[this.penGroup]);
     drawing = $derived.by(() => {
         if (this.tool === "select") return;
-        const { owner, member } = this.geoDraft ?? {};
-        const d = this.project.design, names = this.tool === "strip" ? this.geoDraft?.ids.map(id => geoAt(d, id).label) : undefined;
-        return drawingStatus(this.tool, this.geoDraft?.curve?.name ?? (owner ? geoAt(d, owner).label : ""), owner, member, names, this.geoDraft?.curve, this.geoDraft?.point);
+        const { owner, member, strip, curve, point } = this.geoDraft ?? {}, d = this.project.design;
+        const name = curve?.name ?? (owner ? geoAt(d, owner).label : "");
+        return drawingStatus(this.tool, name, owner, member, strip && stripDescription(d, strip), curve, point);
     });
     drawingReady = $derived(this.geoDraft ? drawingReady(this.geoDraft) : false);
     selectionPath = $state.raw<SelectionPath | null>(null);
@@ -274,7 +274,7 @@ export class Editor {
         return {
             project: { ...this.mapProject, design: this.mapDesign! }, authored: this.project.design, curves: this.curves,
             selectionPath: this.selectionPath, hoverPath: this.hoverPath, hoverHandle: this.hoverHandle,
-            draft: draft && { ...draft, nodes: [...draft.nodes], ids: [...draft.ids], anchors: [...draft.anchors] },
+            draft: draft && { ...draft, nodes: [...draft.nodes], strip: draft.strip && { ...draft.strip, anchors: [...draft.strip.anchors] } },
             dragNode: this.dragNode, dragGeometry: this.dragGeometry, dragNodes: this.dragPreview?.nodes, dragCurve: this.dragPreview?.curve,
             dragControl: this.dragCommitting ? undefined : this.dragPreview?.control,
             snapGuides: this.snapGuides, dragCommitting: this.dragCommitting, dragMark: this.dragMark, dragLabel: this.dragLabel,
@@ -677,6 +677,7 @@ export class Editor {
         if (drawingTools.includes(mode as DrawTool)) {
             this.geoDraft = startDrawing(this, mode as DrawTool, owner, member);
             updatePreview(this, this.geoDraft);
+            if (mode === "strip") this.map?.canvas?.focus({ preventScroll: true });
         }
         if (mode === "textMark" || mode === "scaleMark") this.layer("marks", true);
         if (mode === "section") this.layer("sections", true);
@@ -986,12 +987,9 @@ export class Editor {
     completeDrawing(): Promise<void> | undefined {
         if (!this.geoDraft) return;
         const draft = $state.snapshot(this.geoDraft);
-        if (draft.tool === "strip" && !this.drawingReady) {
-            this.message(draft.ids.length ? i18n.t("drawing.chooseEndpoints") : i18n.t("drawing.chooseTerrain"));
-            return;
-        }
-        if (draft.tool === "strip" && draft.owner) {
-            const d = this.project.design, c = geoAt(d, draft.owner).construction, source = stripDraftSource(d, draft);
+        if (draft.strip && !this.drawingReady) return;
+        if (draft.strip && draft.owner) {
+            const c = geoAt(this.project.design, draft.owner).construction, source = stripDraftSource(draft.strip)!;
             if (c.type === "strip" && c.along === source.along && c.outline === source.outline && c.within === source.within &&
                 c.range?.from === source.range?.from && c.range?.to === source.range?.to) {
                 this.cancelDrawing();
@@ -1240,7 +1238,7 @@ export class Editor {
             } };
         }
         const { id, label } = use.node;
-        return use.kind === "strip" ? this.geoReference(id, label, i18n.t("common.edge"), "region") : this.geoReference(id, label, i18n.t("common.outputTo"), "function");
+        return use.kind === "strip" ? this.geoReference(id, label, i18n.t(use.property), "region") : this.geoReference(id, label, i18n.t("common.outputTo"), "function");
     }
     private blockRemoval(title: string, items: RemovalItem[], detail = i18n.t("dialogs.references")): void {
         this.removal = { title, detail, items };
@@ -1260,7 +1258,7 @@ export class Editor {
             });
         };
         this.removal = { title: i18n.t("dialogs.confirmOutline"), detail: affected.length ? i18n.t("dialogs.outlineUsedByStrip") : "",
-            items: affected.map(v => this.geoReference(v.id, v.label, i18n.t("common.edge"), "region")), action: i18n.t("inspector.deleteOutline"), perform };
+            items: affected.map(v => this.geoReference(v.id, v.label, i18n.t("inspector.stripAlong"), "region")), action: i18n.t("inspector.deleteOutline"), perform };
     }
     removeGeo(id: string): void | Promise<void> {
         const d = this.project.design, n = geoAt(d, id);
@@ -1299,7 +1297,7 @@ export class Editor {
         };
         const action = segment ? i18n.t("contextMenu.deleteSegment") : i18n.t("contextMenu.deleteNode");
         if (affected.size) this.removal = { title: i18n.t("dialogs.confirmPart", { action }), detail: i18n.t("dialogs.missingStripNodes"),
-            action, items: [...affected.values()].map(r => this.geoReference(r.id, r.label, i18n.t("common.edge"), "region")), perform };
+            action, items: [...affected.values()].map(r => this.geoReference(r.id, r.label, i18n.t("inspector.stripRange"), "region")), perform };
         else return perform();
     }
     setLineEase(key: string, ease: boolean): Promise<void> | undefined {

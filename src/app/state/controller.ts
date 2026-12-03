@@ -6,7 +6,7 @@ import { moveHandle, moveSection, sectionHandlePoint } from "../../core/edit/con
 import { commitControl, controlPreview } from "../../core/edit/geoControls.ts";
 import { localPoint as geometryLocalPoint } from "../../core/edit/curveEdits.ts";
 import { geometrySelectionPath, selectionLayers } from "../../core/edit/selection.ts";
-import { doubleClickTools, draftPointer, updatePreview } from "./geoTools.ts";
+import { doubleClickTools, draftPointer, undoStripStep, updatePreview } from "./geoTools.ts";
 import { controlSnap, sectionSnap, type SnapModifiers } from "./mapSnaps.ts";
 import { type GeoDraft } from "../../core/edit/types.ts";
 import { dragMapHit, hitsCurveControl, mapControlDrag, mapHoverHit, nextMapHit, type MapHit } from "../../render/map.ts";
@@ -381,6 +381,10 @@ export function attachController(editor: session.Editor, canvas: HTMLCanvasEleme
         const pick = editor.geoDraft?.curve?.pick;
         if (pick) pick.hovered = undefined;
         if (editor.geoDraft?.point) editor.geoDraft.point.hovered = undefined;
+        if (editor.geoDraft?.strip) {
+            editor.geoDraft.strip.hovered = undefined;
+            editor.geoDraft.cursor = undefined;
+        }
         editor.hoverSelection();
     }, { signal });
 
@@ -486,7 +490,8 @@ export function attachController(editor: session.Editor, canvas: HTMLCanvasEleme
     document.addEventListener("keydown", hoverModifier, { signal });
     document.addEventListener("keyup", hoverModifier, { signal });
     function refreshSnap(ev: KeyboardEvent): void {
-        if ((ev.key !== "Shift" && ev.key !== "Control") || !lastPointer || editor.busy || spaceHeld) return;
+        const stripAlternate = ev.key === "Alt" && editor.geoDraft?.strip;
+        if ((!stripAlternate && ev.key !== "Shift" && ev.key !== "Control") || !lastPointer || editor.busy || spaceHeld) return;
         const { screen, pointerId } = lastPointer, at = map.world(...screen), gesture = editor.gesture;
         if (gesture && "snap" in gesture && gesture.snap && gesture.changed)
             moveGesture({ pointerId, shiftKey: ev.shiftKey, ctrlKey: ev.ctrlKey }, screen, at);
@@ -558,18 +563,15 @@ export function attachController(editor: session.Editor, canvas: HTMLCanvasEleme
             }
             if (ev.key === "Backspace") {
                 ev.preventDefault();
-                if (draft.tool === "strip" && !draft.anchors.length && !draft.owner) draft.ids.pop();
-                else {
-                    draft.nodes.pop();
-                    draft.anchors.pop();
-                }
-                updatePreview(editor, draft);
+                if (draft.strip) undoStripStep(draft.strip);
+                else draft.nodes.pop();
+                updatePreview(editor, draft, ev.altKey);
                 return;
             }
-            if (ev.key === "Tab" && draft.tool === "strip") {
+            if (ev.key === "Tab" && draft.strip) {
                 ev.preventDefault();
-                draft.reverse = !draft.reverse;
-                updatePreview(editor, draft);
+                if (draft.strip.anchors.length === 2) draft.strip.anchors.reverse();
+                updatePreview(editor, draft, ev.altKey);
                 return;
             }
         }

@@ -130,13 +130,57 @@
                     {/each}
                 </Part>
             {:else if c.type === "strip"}
+                {@const strip = c}
+                {@const below = d.geoNodes.slice(0, d.geoNodes.indexOf(n))}
+                {@const along = d.geoNodes.find(node => node.id === strip.along)}
+                {@const alongIndex = below.findIndex(node => node.id === strip.along)}
+                {@const target = along && stripSelection(along, strip.outline)}
                 <Part title={i18n.t("common.region")}>
                     <GeometryInput
-                        label={i18n.t("common.edge")}
-                        icon="curve"
-                        summary={stripSummary(c)}
-                        active={editor.toolActive("strip", n.id)}
-                        onclick={() => editor.setTool("strip", n.id)}
+                        label={i18n.t("inspector.stripAlong")}
+                        icon="region"
+                        summary={along?.label ?? strip.along}
+                        active={false}
+                        onclick={() => {
+                            if (target) editor.selectPath(target);
+                        }}
+                        onmouseenter={() => editor.hoverSelectionPath(target)}
+                        onmouseleave={clearHover}
+                        redraw={() => editor.setTool("strip", n.id)}
+                        redrawLabel={i18n.t("drawing.pickStripEdge")}
+                        redrawing={editor.toolActive("strip", n.id)}
+                        menu={{
+                            label: i18n.t("inspector.pickStripTerrain"),
+                            group: i18n.t("common.terrainElement"),
+                            items: below.toReversed().flatMap(({ id, label }) =>
+                                id === strip.within ? [] : [{ id, name: label, icon: "region", selected: id === strip.along }]),
+                            choose: id => {
+                                if (id === strip.along) return;
+                                const index = below.findIndex(node => node.id === id);
+                                editStrip({ along: id, within: below.slice(0, index).some(node => node.id === strip.within) ? strip.within : undefined });
+                            }
+                        }}
+                    />
+                    {#if along?.construction.type === "outline"}
+                        <PropertySelect
+                            label={i18n.t("common.outline")}
+                            value={strip.outline === undefined ? "" : String(strip.outline)}
+                            options={[{ id: "", name: i18n.t("inspector.allOutlines") },
+                                ...along.construction.outlines.map((_, i) => ({ id: String(i), name: outlineName(i) }))]}
+                            fallback={strip.outline === undefined ? undefined : outlineName(strip.outline)}
+                            choose={id => editStrip({ ...strip, outline: id === "" ? undefined : Number(id), range: undefined })}
+                        />
+                    {/if}
+                    {#if strip.outline !== undefined}
+                        <FieldRow label={i18n.t("inspector.stripRange")} readOnlyValue={stripRangeLabel(strip, strip.outline)} />
+                    {/if}
+                    <PropertySelect
+                        label={i18n.t("inspector.stripWithin")}
+                        value={strip.within ?? ""}
+                        options={[{ id: "", name: i18n.t("inspector.unrestricted") },
+                            ...below.slice(0, Math.max(0, alongIndex)).toReversed().map(({ id, label }) => ({ id, name: label }))]}
+                        fallback={d.geoNodes.find(node => node.id === strip.within)?.label ?? strip.within}
+                        choose={id => editStrip({ ...strip, within: id || undefined })}
                     />
                     {#each [0, 1] as i (i)}
                         <Parameter {editor} node={n} address={["widths", i]} construction />
@@ -234,18 +278,19 @@
     import * as i18n from "../i18n.svelte.ts";
     import { declarationName } from "../state/declarations.ts";
     import * as session from "../state/session.svelte.ts";
-    import { allowedFunctions } from "../../core/edit/geoNodes.ts";
+    import { allowedFunctions, setStripSource, type StripSource } from "../../core/edit/geoNodes.ts";
     import { geometrySlot, memberLabel, profileGroups, profileIndex, type FunctionMember, type ProfileGroup } from "../../core/design/curveReferences.ts";
-    import { type ProfileCurve, type GeoFunction, type Strip } from "../../core/design/v5.ts";
+    import { type ProfileCurve, type GeoFunction, type GeoNode, type Strip } from "../../core/design/v5.ts";
     import { fieldIds, isBuiltin } from "../../core/design/defaults.ts";
     import { canWrite, functionParameters, functionTable, isBuiltinFunction, smoothIncrement } from "../../core/design/functionTable.ts";
     import { geoAt } from "../state/geoTools.ts";
     import { geoParameter, type Address } from "../../core/design/parameters.ts";
     import { geometryPath } from "../../core/edit/geoControls.ts";
-    import { holderLayer, placementRedrawLabel, type HolderLayer } from "../../core/edit/selection.ts";
+    import { holderLayer, placementRedrawLabel, type HolderLayer, type SelectionPath } from "../../core/edit/selection.ts";
     import Icon from "./Icon.svelte";
     import AddButton from "./AddButton.svelte";
     import CheckboxRow from "./CheckboxRow.svelte";
+    import FieldRow from "./FieldRow.svelte";
     import GeometryInput from "./GeometryInput.svelte";
     import PointInput from "./PointInput.svelte";
     import Part from "./Part.svelte";
@@ -272,14 +317,23 @@
     function clearHover(): void {
         editor.hoverSelection();
     }
-    function nameOf(id: string): string {
-        return geoAt(d, id)?.label ?? id;
+    function outlineName(index: number): string {
+        return i18n.t("common.indexedName", { name: i18n.t("common.outline"), index: index + 1 });
     }
-    function stripSummary(construction: Strip): string {
-        const name = i18n.t("common.quotedName", { name: nameOf(construction.along) });
-        const edge = construction.within === undefined ? i18n.t("inspector.outlineOf", { name }) :
-            i18n.t("inspector.sharedEdge", { first: name, second: i18n.t("common.quotedName", { name: nameOf(construction.within) }) });
-        const range = construction.range;
-        return range ? i18n.t("inspector.edgeRange", { edge, from: range.from, to: range.to }) : edge;
+    function stripSelection(node: GeoNode, index?: number): SelectionPath {
+        const root = { kind: "geoNode", id: node.id } as const;
+        return index !== undefined && node.construction.type === "outline" && node.construction.outlines[index] ?
+            [root, holderLayer("outlines", index)] : [root];
+    }
+    function stripRangeLabel({ along, range }: Strip, index: number): string {
+        if (!range) return i18n.t("inspector.wholeOutline");
+        const source = editor.project.resolved.geoNodes.find(node => node.id === along), path = source && geometryPath(source, index);
+        const from = path?.nodes.findIndex(node => node.id === range.from) ?? -1;
+        const to = path?.nodes.findIndex(node => node.id === range.to) ?? -1;
+        return from < 0 || to < 0 ? i18n.t("errors.missingRange") : i18n.t("inspector.stripRangeNodes", { from: from + 1, to: to + 1 });
+    }
+    function editStrip(source: StripSource): void {
+        if (editor.tool === "strip") editor.cancelDrawing();
+        void editor.editNode(n.id, node => setStripSource(node, source));
     }
 </script>

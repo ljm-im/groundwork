@@ -51,7 +51,7 @@ test("Contour, curve and region menus follow the actual geometry and semantic ow
     d.geoNodes.push(addLayer(d, "S", { type: "strip", along: "T", widths: [1, 2] }, { type: "blend" }));
     const strip = contextMenuColumns(resolveDesign(d), selection("S"), true, hit("body"));
     assert.deepEqual(titles(strip), [["区域", "地件"]]);
-    assert.deepEqual(names(strip), [["重选边", "复制地件", "禁用地件", "删除地件"]]);
+    assert.deepEqual(names(strip), [["选取所沿的边", "复制地件", "禁用地件", "删除地件"]]);
 });
 
 test("Parameter geometry menus show member operations for profiles and peaks", () => {

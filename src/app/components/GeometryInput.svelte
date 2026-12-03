@@ -19,11 +19,11 @@
                 onclick={redraw}
             ><Icon name="pen" /></button>
         {/if}
-        {#if reference}
+        {#if reference || menu}
             <button
                 class="icon-button geometry-reference"
                 data-tip={menuLabel}
-                aria-label={i18n.t("geometry.referenceFor", { name: reference.name ?? label, action: menuLabel })}
+                aria-label={menu?.label ?? i18n.t("geometry.referenceFor", { name: reference?.name ?? label, action: menuLabel })}
                 aria-expanded={opened}
                 bind:this={toggle}
                 onclick={e => {
@@ -39,7 +39,7 @@
                     anchor={box}
                     groups={choices}
                     empty={i18n.t("geometry.noAvailable", { name: category })}
-                    singleLine={!!pointReference}
+                    singleLine={!!pointReference || !!menu}
                     {pointerOpened}
                     close={focus => close(focus)}
                     {choose}
@@ -109,6 +109,12 @@
         } | {
             target: PointTarget;
         });
+        menu?: {
+            label: string;
+            group: string;
+            items: readonly { id: string; name: string; icon?: IconName; selected?: boolean }[];
+            choose: (id: string) => void;
+        };
         redraw?: () => void;
         redrawLabel?: string;
         redrawing?: boolean;
@@ -127,20 +133,23 @@
         redrawing = false,
         onmouseenter,
         onmouseleave,
-        reference
+        reference,
+        menu
     }: Props = $props();
     let opened = $state(false), pointerOpened = $state(false);
     let box = $state<HTMLElement>(null!), toggle = $state<HTMLButtonElement>(null!);
     let curveReference = $derived(reference && "slot" in reference ? reference : undefined);
     let pointReference = $derived(reference && "target" in reference ? reference : undefined);
     let pointSlot = $derived(pointReference && pointSlotForSelection(pointReference.editor.project.design, pointReference.target));
-    let category = $derived(pointReference ? i18n.t("common.point") : i18n.t("common.curve"));
-    let menuLabel = $derived(i18n.t("geometry.reference", { name: category }));
+    let category = $derived(menu?.group ?? (pointReference ? i18n.t("common.point") : i18n.t("common.curve")));
+    let menuLabel = $derived(menu?.label ?? i18n.t("geometry.reference", { name: category }));
     let current = $derived(curveReference?.editor.curves.source(curveReference.slot).id);
     let item = $derived(current === undefined ? undefined : geometryAt(curveReference!.editor.project.design, current));
     let shoreAlias = $derived(curveReference?.slot.holder?.kind === "shore" && isHolderRef(curveReference.slot.holder.value));
     let choices = $derived.by(() => {
-        if (!opened || !reference) return [];
+        if (!opened) return [];
+        if (menu) return [{ title: menu.group, items: menu.items }];
+        if (!reference) return [];
         if (pointReference && pointSlot) {
             const editor = pointReference.editor, design = editor.project.design, { value } = pointSlot;
             const points = Object.entries(design.geometry).flatMap(([id, item]) => "point" in item ?
@@ -168,7 +177,8 @@
     }
     async function choose(id: string): Promise<void> {
         close(true);
-        if (pointReference && pointSlot) {
+        if (menu) menu.choose(id);
+        else if (pointReference && pointSlot) {
             const { value } = pointSlot, target = id === "unlink" ? undefined : id.slice(6);
             if ("point" in value && target === value.point) return;
             await pointReference.editor.changePointReference(pointReference.target, target);

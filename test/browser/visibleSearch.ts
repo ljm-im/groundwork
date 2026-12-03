@@ -34,7 +34,7 @@ export function checkVisibleSearch(url: string): Promise<void> {
         async function has(selector: string, present: boolean): Promise<void> {
             assert.equal(await evaluate(s => !!document.querySelector(s), selector), present, selector);
         }
-        for (const [term, id] of [["山脉", "mountain-key"], ["+27", "terrace-key"], ["沿 “台块甲”", "strip-key"], ["砂率", "field-writer"]]) {
+        for (const [term, id] of [["山脉", "mountain-key"], ["+27", "terrace-key"], ["沿“台块甲”", "strip-key"], ["砂率", "field-writer"]]) {
             await search("terrain-search", term);
             await has("[data-geo-node=" + id + "]", true);
         }

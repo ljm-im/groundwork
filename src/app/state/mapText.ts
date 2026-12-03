@@ -2,8 +2,8 @@ import * as i18n from "../i18n.svelte.ts";
 import { displayReading, displayValue } from "../../core/design/display.ts";
 import { fieldPrecision } from "../../core/design/defaults.ts";
 import { displaySteps, gridStep } from "../../core/design/functionTable.ts";
-import { type GeoDraft } from "../../core/edit/types.ts";
-import { type FieldDeclaration, type Point } from "../../core/design/v5.ts";
+import { type GeoDraft, type StripDraft } from "../../core/edit/types.ts";
+import { type Design, type FieldDeclaration, type Point } from "../../core/design/v5.ts";
 import { type GridSpec } from "../../core/math/geometry.ts";
 import { type Tool } from "../types.ts";
 
@@ -26,7 +26,6 @@ const cancel = hint(i18n.t("common.cancel"), [esc], true);
 const node = hint(i18n.t("drawing.placeNode"), [left], true);
 const square = hint(i18n.t("drawing.square"), [shift]), noSnap = hint(i18n.t("drawing.noSnap"), [ctrl]);
 const penControls = [hint(i18n.t("drawing.switchNode"), [{ key: "S" }]), hint(i18n.t("drawing.constrain"), [shift]), noSnap];
-const alternate = hint(i18n.t("drawing.selectCovered"), [alt, "plus", left]);
 const navigate = [
     hint(i18n.t("drawing.pan"), [{ mouse: "middle" }, "or", { key: "Space" }, "plus", left]),
     hint(i18n.t("map.zoom"), [{ mouse: "wheel" }])
@@ -45,7 +44,7 @@ export const hints: Record<Tool, readonly HintItem[]> = {
     rect: [hint(i18n.t("drawing.dragCorners"), [left], true), cancel, square, noSnap],
     circle: [radius, cancel],
     sector: [radius, hint(i18n.t("drawing.clickFinishAngle"), [left], true), cancel],
-    strip: [hint(i18n.t("drawing.followTerrain"), [left], true), cancel, alternate],
+    strip: [hint(i18n.t("drawing.followTerrain"), [left], true), hint(i18n.t("drawing.pickStripBelow"), [alt, "plus", left], true), cancel],
     addOutline: closedPen,
     shore: closedPen,
     ridge: line,
@@ -68,7 +67,14 @@ export const hints: Record<Tool, readonly HintItem[]> = {
 const pickCurve = [hint(i18n.t("drawing.swapCurve"), [left], true), hint(i18n.t("drawing.startAtBlank"), [left], true), cancel,
     hint(i18n.t("drawing.startOnCurve"), [ctrl, "plus", left])];
 
-export function drawingStatus(mode: Exclude<Tool, "select">, name: string, owner?: string, member?: number, names: string[] = [], curve?: GeoDraft["curve"], position?: GeoDraft["point"]): {
+export function stripDescription(d: Design, { along, outline, within }: Pick<StripDraft, "along" | "outline" | "within">): string | undefined {
+    if (along === undefined) return;
+    const name = (id: string): string => i18n.t("common.quotedName", { name: d.geoNodes.find(node => node.id === id)?.label ?? id });
+    const edge = outline === undefined ? name(along) : i18n.t("inspector.stripOutlineName", { name: name(along), index: outline + 1 });
+    return within === undefined ? i18n.t("inspector.along", { along: edge }) : i18n.t("inspector.alongWithin", { along: edge, within: name(within) });
+}
+
+export function drawingStatus(mode: Exclude<Tool, "select">, name: string, owner?: string, member?: number, strip?: string, curve?: GeoDraft["curve"], position?: GeoDraft["point"]): {
     title: string;
     end: string;
     finish: boolean;
@@ -81,8 +87,8 @@ export function drawingStatus(mode: Exclude<Tool, "select">, name: string, owner
         rect: [i18n.t("drawing.newRectangle"), i18n.t("drawing.pickRectangle"), false],
         circle: [i18n.t("drawing.newCircle"), i18n.t("drawing.pickRadius"), false],
         sector: [i18n.t("drawing.newSector"), i18n.t("drawing.pickSector"), false],
-        strip: owner ? [i18n.t("drawing.reselectStrip", { name: label }), i18n.t("drawing.confirmEndpoints"), true] :
-            [i18n.t("drawing.newStrip"), names.length ? i18n.t("drawing.confirmStrip", { names: names.map(name => "“" + name + "”").join("、") }) : i18n.t("drawing.followTerrain"), true],
+        strip: [owner ? i18n.t("drawing.pickNamedStripEdge", { name: label }) : i18n.t("drawing.newStrip"),
+            strip ? i18n.t("drawing.confirmStripEdge", { edge: strip }) : i18n.t("drawing.followTerrain"), true],
         addOutline: [i18n.t("drawing.addOutline", { name: label }), pen, true],
         shore: [i18n.t("drawing.redrawShore", { name: label }), pen, true],
         ridge: [member === undefined ? i18n.t("drawing.addRidge", { name: label }) : i18n.t("drawing.redrawRidge", { name: label }), lineEnd, true],
@@ -105,17 +111,18 @@ export function drawingStatus(mode: Exclude<Tool, "select">, name: string, owner
     return { title, end, finish, owner, member };
 }
 
-function stripHints(draft: GeoDraft): readonly HintItem[] {
-    const swap = hint(i18n.t("drawing.swapDirection"), [{ key: "Tab" }], true);
-    const confirm = hint(i18n.t("common.confirm"), [enter], true);
-    const range = hint(i18n.t("drawing.stripPart"), [left], true);
-    if (draft.anchors.length === 1) return [hint(i18n.t("drawing.clickEnd"), [left], true), cancel];
-    if (draft.anchors.length === 2) return [swap, confirm, cancel];
-    if (draft.owner) return [hint(i18n.t("drawing.clickEndpoints"), [left], true), swap, confirm, { ...cancel, primary: false }];
-    if (draft.ids.length === 1) return [hint(i18n.t("drawing.useSharedEdge"), [left], true), range, cancel,
-        hint(i18n.t("drawing.wholeLoop"), [enter]), alternate];
-    if (draft.ids.length === 2) return [range, hint(i18n.t("drawing.wholeEdge"), [enter], true), cancel];
-    return hints.strip;
+function stripHints(strip: StripDraft): readonly HintItem[] {
+    if (strip.along === undefined) return hints.strip;
+    const finish = [hint(i18n.t("drawing.stripUndo"), [{ key: "Backspace" }]), hint(i18n.t("drawing.stripEnter"), [enter], true), cancel];
+    return strip.outline === undefined ? [
+        hint(i18n.t("drawing.pickStripOutline"), [left], true),
+        hint(i18n.t("drawing.limitStrip"), [left]),
+        hint(i18n.t("drawing.pickStripPart"), [left]), ...finish
+    ] : [
+        hint(i18n.t("drawing.stripPart"), [left], true),
+        hint(i18n.t("drawing.stripFullOutline"), [left]),
+        hint(i18n.t("drawing.swapDirection"), [{ key: "Tab" }]), ...finish
+    ];
 }
 
 export function drawingHint(tool: Tool, draft?: GeoDraft): HintItem[] {
@@ -127,7 +134,7 @@ export function drawingHint(tool: Tool, draft?: GeoDraft): HintItem[] {
         [hint(i18n.t("drawing.finishRadius"), [left], true), cancel];
     else if (tool === "redrawCurve" && draft?.curve?.requiredClosed) items = closedPen;
     else if (tool === "redrawCurve" && draft?.curve?.openOnly) items = [...lineEndHints, ...penControls];
-    else if (tool === "strip" && draft) items = stripHints(draft);
+    else if (draft?.strip) items = stripHints(draft.strip);
     return [...items, ...navigate];
 }
 

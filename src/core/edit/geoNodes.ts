@@ -53,9 +53,9 @@ export function stripConstruction({ along, outline, range, within }: StripSource
     return { type: "strip", along, ...(outline !== undefined && { outline }), ...(range && { range }),
         ...(within !== undefined && { within }), widths: stripWidths(within !== undefined).map(p => Number(p.default)) as [number, number] };
 }
-export function stripRange(points: readonly string[], reverse = false): Strip["range"] {
+export function stripRange(points: readonly string[]): Strip["range"] {
     if (points.length !== 2 || points[0] === points[1]) return;
-    return { from: points[+reverse], to: points[+!reverse] };
+    return { from: points[0], to: points[1] };
 }
 export function createStrip(d: Design, source: StripSource, name: IndexedName): GeoNode {
     const construction = stripConstruction(source);
@@ -146,7 +146,8 @@ export function rangeUsers(d: Design, owner: string, index: number, nodes: reado
 
 export type RemovalUse = { kind: "parameter"; slot: Slot } | { kind: "curve"; slot: HolderSlot } |
     { kind: "geometry"; slot: GeometryHolderSlot } |
-    { kind: "strip" | "output"; node: GeoNode };
+    { kind: "strip"; node: GeoNode; property: "inspector.stripAlong" | "inspector.stripWithin" } |
+    { kind: "output"; node: GeoNode };
 
 export function curveRemovalUses(d: Design, matches: (slot: HolderSlot) => boolean): RemovalUse[] {
     return [...curveGraph(d).references()].flatMap(({ slot, target }) =>
@@ -162,13 +163,16 @@ export function removalUses(d: Design, kind: "geo" | "input" | "field" | "geomet
     const uses: RemovalUse[] = referenceSlots(d, kind, id)
         .map(slot => ({ kind: "parameter", slot }));
     if (kind === "geo") uses.push(...curveRemovalUses(d, slot => slot.location.kind === "geo" && slot.location.id === id));
-    if (kind === "geo") return [...uses, ...stripUsers(d, id).map(node => ({ kind: "strip" as const, node }))];
+    if (kind === "geo") return [...uses, ...stripUsers(d, id).map((node): RemovalUse => ({
+        kind: "strip", node, property: node.construction.along === id ? "inspector.stripAlong" : "inspector.stripWithin"
+    }))];
     if (kind === "field") return [...uses, ...d.geoNodes.filter(n => n.field === id).map(node => ({ kind: "output" as const, node }))];
     return uses;
 }
 
 export const removalUseName = (use: RemovalUse): Message => use.kind === "parameter" ? slotName(use.slot) :
-    use.kind === "curve" || use.kind === "geometry" ? quotedLocation(curveSlotName(use.slot)) : quotedLocation(use.node.label, message(use.kind === "strip" ? "common.edge" : "common.outputTo"));
+    use.kind === "curve" || use.kind === "geometry" ? quotedLocation(curveSlotName(use.slot)) :
+        quotedLocation(use.node.label, message(use.kind === "strip" ? use.property : "common.outputTo"));
 
 export function requireUnused(uses: RemovalUse[]): void {
     if (uses.length) throw new MessageError(message("errors.referenced", { uses: sequence(uses.map(removalUseName), "\n") }));

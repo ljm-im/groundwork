@@ -104,6 +104,7 @@
     import { type Expression, type GeoNode } from "../../core/design/v5.ts";
     import { matchesSearch } from "../state/inspector.ts";
     import { designProblemText } from "../state/designMessages.ts";
+    import { stripDescription } from "../state/mapText.ts";
     import Icon from "./Icon.svelte";
     import ListRow from "./ListRow.svelte";
     import EmptyState from "./EmptyState.svelte";
@@ -146,8 +147,7 @@
         return {
             name: i18n.t(functionTable[f.type].name),
             amount: f.type === "flat" ? flatAmount(n, f.amount) : undefined,
-            along: c.type === "strip" ? i18n.t("inspector.along", { names: [c.along, c.within].flatMap(id =>
-                id === undefined ? [] : [i18n.t("common.quotedName", { name: d.geoNodes.find(n => n.id === id)?.label ?? id })]).join("、") }) : undefined,
+            along: c.type === "strip" ? stripDescription(d, c) : undefined,
             field: n.field !== heightId ? declarationName(d, "field", n.field) ?? i18n.t("errors.missingField", { id: n.field }) : undefined
         };
     }

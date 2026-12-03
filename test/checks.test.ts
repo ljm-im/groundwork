@@ -234,7 +234,7 @@ test("Selection and hover use the same strokes at each map layer", t => {
 
     const placed = { id: closedId, curve: closed, offset: [0, 0] as Point };
     const loose = { id: "closed", curve: independentCurve };
-    const draft: GeoDraft = { tool: "redrawCurve", ids: [], nodes: [], anchors: [], reverse: false,
+    const draft: GeoDraft = { tool: "redrawCurve", nodes: [],
         curve: { key: "A", name: "A", original: closed, pen: "boundary", requiredClosed: true, pick: { label: "轮廓" } } };
     const choices = [{ key: "A", placements: [placed] }, { key: "B", placements: [loose] }];
     const displayed = { selectionPath: outline, layers: { ...layers, geoNodes: true } };

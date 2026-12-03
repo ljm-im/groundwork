@@ -80,7 +80,7 @@ function geoGroups(node: PlacedGeoNode, control?: GeoControl, handle?: HandleSid
     if (!control || control.role === "body" || outline !== undefined) {
         const item: Action = c.type === "outline"
             ? { id: "add-outline", name: i18n.t("inspector.addOutline"), icon: "plus", run: editor => editor.setTool("addOutline", id) }
-            : { id: "reselect-strip", name: i18n.t("contextMenu.reselectEdge"), icon: "strip", run: editor => editor.setTool("strip", id) };
+            : { id: "reselect-strip", name: i18n.t("drawing.pickStripEdge"), icon: "strip", run: editor => editor.setTool("strip", id) };
         right.push({ title: i18n.t("common.region"), items: [item] });
     }
     if (control) {

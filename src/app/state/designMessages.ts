@@ -11,7 +11,10 @@ function geoProperty(path: Address): string | undefined {
     const [group, item] = path;
     if (group === "field") return i18n.t("common.outputTo");
     if (group === "construction") {
-        if (item === "along" || item === "within" || item === "outline" || item === "range") return i18n.t("common.edge");
+        if (item === "along") return i18n.t("inspector.stripAlong");
+        if (item === "within") return i18n.t("inspector.stripWithin");
+        if (item === "range") return i18n.t("inspector.stripRange");
+        if (item === "outline") return i18n.t("common.outline");
         if (item === "widths") return i18n.t("inspector.stripWidth");
         return i18n.t("common.region");
     }

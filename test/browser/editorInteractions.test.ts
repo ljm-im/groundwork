@@ -297,7 +297,7 @@ async function checkEditor(url: string): Promise<void> {
                 return JSON.parse(await window.disk("editor-interactions.json")).geoNodes.find((node: { id: string }) => node.id === "T").prompt === "场地";
             }
             catch (error) {
-                if (error instanceof DOMException && error.name === "NotReadableError") return false;
+                if (error instanceof DOMException && ["NotReadableError", "NotFoundError"].includes(error.name)) return false;
                 throw error;
             }
         });
@@ -392,7 +392,7 @@ async function checkEditor(url: string): Promise<void> {
         assert.doesNotMatch(await text("#properties [role=alert]"), forbidden);
         await key("Escape");
         await panel("issues");
-        const brokenReference = "边 找不到下方地件“missing”";
+        const brokenReference = "沿 找不到下方地件“missing”";
         assert.equal(await text("#panel [data-issue] .row-text > span"), "X");
         assert.equal(await text("#panel [data-issue] small"), brokenReference);
         assert.doesNotMatch(await text("#panel"), forbidden);
@@ -955,7 +955,10 @@ async function checkEditor(url: string): Promise<void> {
         assert.equal(strip.outline, 0);
         assert.deepEqual(strip.range, { from: "0", to: "3" });
         await click("[data-property-tab=region]");
-        assert.equal(await text("#properties button[aria-label=边] span"), "“东台”和“西台”的公共边，从“0”到“3”");
+        assert.equal(await text("#properties button[aria-label=沿] span"), "东台");
+        assert.equal(await text("#properties button[aria-label=轮廓] span"), "轮廓 1");
+        assert.equal(await text("#properties [aria-label=范围]"), "从节点 1 到节点 4");
+        assert.equal(await text("#properties button[aria-label=限定在] span"), "西台");
         assert.equal(await text("#properties [data-parameter$='.construction.widths.0'] .param-name"), "“东台”一侧");
         assert.equal(await text("#properties [data-parameter$='.construction.widths.1'] .param-name"), "“西台”一侧");
         await undo();

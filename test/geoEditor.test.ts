@@ -37,13 +37,13 @@ function historyEdit(d: Design, edit: () => void): void {
     assert.equal(serializeDesign(history.step(true)), after);
 }
 function draft(tool: DrawTool, options: Partial<GeoDraft> = {}): GeoDraft {
-    return { tool, ids: [], nodes: [], anchors: [], reverse: false, ...options };
+    return { tool, nodes: [], ...options };
 }
 
 test("Closed tools add one unit to height and insert above the selection with one history step", () => {
     for (const tool of ["rect", "circle", "sector", "pen"] as const) {
         const d = syntheticDesign(), [ground, terrace] = d.geoNodes;
-        const t = generateTerrain(d), make = draft(tool, { ids: [ground.id], start: [2, 2], radius: [5, 4], cursor: [2, 6] });
+        const t = generateTerrain(d), make = draft(tool, { above: ground.id, start: [2, 2], radius: [5, 4], cursor: [2, 6] });
         make.nodes = [penNode("", [1, 1]), penNode("", [5, 1], [6, 2]), penNode("", [4, 6])];
         historyEdit(d, () => {
             const n = finishDraft(d, t, make), path = (n.construction.type === "outline" ? literalCurve(d, n.construction.outlines[0]) : undefined)!;
@@ -90,10 +90,10 @@ test("New circles place four nodes one quarter turn apart on the dragged radius"
 
 test("Strip direction, whole outlines, shared edges, ordering and referenced deletion survive history", () => {
     const d = syntheticDesign(), [lower, upper] = d.geoNodes, t = generateTerrain(d);
-    const options = { ids: [upper.id], anchors: ["0", "2"] };
-    for (const [anchors, reverse, expected] of [[[], false, undefined], [["0", "2"], false, { from: "0", to: "2" }], [["0", "2"], true, { from: "2", to: "0" }]] as const) {
+    const options = { along: upper.id, anchors: ["0", "2"] };
+    for (const [anchors, expected] of [[[], undefined], [["0", "2"], { from: "0", to: "2" }], [["2", "0"], { from: "2", to: "0" }]] as const) {
         historyEdit(d, () => {
-            const n = finishDraft(d, t, draft("strip", { ...options, outline: anchors.length ? 0 : undefined, anchors: [...anchors], reverse }));
+            const n = finishDraft(d, t, draft("strip", { strip: { ...options, outline: anchors.length ? 0 : undefined, anchors: [...anchors], steps: [] } }));
             assert(n.construction.type === "strip");
             assert.deepEqual(n.construction.range, expected);
             assert.deepEqual(n.construction.widths, [0, 6]);

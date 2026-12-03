@@ -1,4 +1,4 @@
-import { type PlacedGeoNode, type Curve, type Design, type GeometryObject, type Mark, type TextMark, type Point, type Section, type ResolvedGeoNode } from "../core/design/v5.ts";
+import { type PlacedGeoNode, type Curve, type Design, type GeometryObject, type Mark, type TextMark, type Point, type Section } from "../core/design/v5.ts";
 import { geometryAt, samePointSource, type curveGraph } from "../core/design/curveReferences.ts";
 import { displaySteps, markParameters } from "../core/design/functionTable.ts";
 import { fieldPrecision, fieldSettings, heightId } from "../core/design/defaults.ts";
@@ -101,6 +101,26 @@ function hitFaceOutlines(shape: RegionShape | undefined, point: Point): number[]
     if (x < left || x > right || y < bottom || y > top) return;
     const outlines = shape.containingOutlines(point);
     if (outlines.length) return outlines;
+}
+
+type OutlineHit = { outline: number; curve: Curve; hit: CurveHit };
+
+function terrainOutlineHits(node: PlacedGeoNode, shape: RegionShape | undefined, point: Point, scale: number,
+    hitAt: (curve: Curve) => CurveHit | undefined, boundary: boolean, selectedOutline?: number): OutlineHit[] {
+    if (node.construction.type !== "outline" || shape && selectedOutline === undefined && !nearBox(point, shape.box, 7 / scale)) return [];
+    return node.construction.outlines.flatMap((curve, outline) => {
+        const hit = hitAt(curve);
+        return hit && (hit.fill || boundary) ? [{ outline, curve, hit }] : [];
+    });
+}
+
+function nearestOutline(hits: OutlineHit[]): OutlineHit | undefined {
+    let edge: OutlineHit | undefined, face: OutlineHit | undefined;
+    for (const entry of hits) {
+        if (entry.hit.edge && (!edge || entry.hit.edge.distance <= edge.hit.edge!.distance)) edge = entry;
+        if (entry.hit.fill && (!face || entry.hit.area() < face.hit.area())) face = entry;
+    }
+    return edge ?? face;
 }
 
 export function nextMapHit(hits: Iterable<MapHit>, selection: SelectionPath | null, alternate = false): ClickHit | undefined {
@@ -422,9 +442,14 @@ export class ProjectMap {
         }
     }
     private outlineState(view: MapView, kind: "geoNode" | "section", id: string): HighlightState | undefined {
+        const strip = view.draft?.strip;
+        if (kind === "geoNode" && strip) {
+            if (id === strip.along && strip.outline === undefined || id === strip.within) return "selected";
+            if (strip.hovered?.kind === "geo" && strip.hovered.id === id) return "hovered";
+            return;
+        }
         const selected = view.selectionPath?.length === 1 && view.selectionPath[0].id === id && view.selectionPath[0].kind === kind;
-        const stripSource = kind === "geoNode" && view.draft?.tool === "strip" && view.draft.ids.includes(id);
-        if (selected || stripSource) return "selected";
+        if (selected) return "selected";
         if (view.hoverPath?.length === 1 && view.hoverPath[0].kind === kind && view.hoverPath[0].id === id) return "hovered";
     }
     sectionLineReading(view: MapView, screen: Point, sections: readonly Section<"resolved">[]): { section: string; s: number; } | undefined {
@@ -557,34 +582,24 @@ export class ProjectMap {
             if (pickingPoint) continue;
             const shape = terrain.regions.get(node.id)?.shape, enabled = !node.disabled || empty;
             const canHitBoundary = selected || showsGeoRegion(node, view.layers, empty);
-            let outline: MapHit | undefined, area = Infinity, edgeGap = Infinity;
-            if (node.construction.type === "outline" && (selected || !parameter) &&
-                (!shape || nearBox(p, shape.box, 7 / scale) || active.holder?.group === "outlines" && selected)) {
-                for (const [index, curve] of node.construction.outlines.entries()) {
-                    const holder = holderLayer("outlines", index);
-                    if (!enabled && !canHitBoundary && !matches(holder)) continue;
-                    const hasHit = curveHit(curve);
-                    if (!hasHit || !hasHit.fill && !canHitBoundary) continue;
-                    const path = placementSelection(authored, curves, root, holder);
-                    const hit = this.curveBranch(view, path, curve, p, index, "outline", hasHit);
-                    if (!hit) continue;
-                    if (matches(holder) && (purpose === "drag" || hasHit.edge || !parameter)) selectedHolder = hit;
-                    if (hasHit.fill) {
-                        const size = hasHit.area();
-                        if (size < area) {
-                            outline = hit;
-                            area = size;
-                        }
-                    }
-                    else if (area === Infinity && hasHit?.edge && hasHit.edge.distance <= edgeGap) {
-                        outline = hit;
-                        edgeGap = hasHit.edge.distance;
-                    }
-                }
+            const selectedOutline = selected && active.holder?.group === "outlines" ? active.holder.index : undefined;
+            const outlines = (selected || !parameter) && (enabled || canHitBoundary) ?
+                terrainOutlineHits(node, shape, p, scale, curveHit, canHitBoundary, selectedOutline) : [];
+            const current = outlines.find(entry => entry.outline === selectedOutline);
+            if (current && (purpose === "drag" || current.hit.edge || !parameter)) {
+                const path = placementSelection(authored, curves, root, holderLayer("outlines", current.outline));
+                selectedHolder = this.curveBranch(view, path, current.curve, p, current.outline, "outline", current.hit);
             }
-            const hit = selectedHolder ?? parameter ?? outline;
+            const hit = selectedHolder ?? parameter;
             if (hit) yield hit;
-            else if (enabled && hitFaceOutlines(shape, p)) yield { path: [root] };
+            else {
+                const nearest = nearestOutline(outlines);
+                if (nearest) {
+                    const path = placementSelection(authored, curves, root, holderLayer("outlines", nearest.outline));
+                    yield this.curveBranch(view, path, nearest.curve, p, nearest.outline, "outline", nearest.hit)!;
+                }
+                else if (enabled && hitFaceOutlines(shape, p)) yield { path: [root] };
+            }
         }
     }
     private deepestMenuHit(view: MapView, point: Point, hit: MapHit): MapHit {
@@ -687,13 +702,16 @@ export class ProjectMap {
         }
         return key;
     }
-    pickGeo(project: ProjectView, point: Point, after?: string, excluded: readonly string[] = []): ResolvedGeoNode | undefined {
-        const empty = !hasSamples(project.terrain);
-        const hits = project.design.geoNodes.filter(n => (!n.disabled || empty) && hitFaceOutlines(project.terrain.regions.get(n.id)?.shape, point)).reverse();
-        const start = after ? hits.findIndex(n => n.id === after) + 1 : 0;
-        for (let i = 0; i < hits.length; i++) {
-            const hit = hits[(start + i) % hits.length];
-            if (!excluded.includes(hit.id)) return hit;
+    *terrainHits({ project: { design, terrain }, layers, draft }: MapView, point: Point, before = design.geoNodes.length): Generator<{ id: string; outline?: number }, void> {
+        const empty = !hasSamples(terrain), tolerance = design.grid.step / 8, scale = this.scale;
+        const hitAt = (curve: Curve): CurveHit | undefined => hitCurve(curve, point, scale, tolerance);
+        for (let i = Math.min(before, design.geoNodes.length) - 1; i >= 0; i--) {
+            const node = design.geoNodes[i], shape = terrain.regions.get(node.id)?.shape;
+            if (node.disabled && !empty) continue;
+            const boundary = node.id === draft?.strip?.along || showsGeoRegion(node, layers, empty);
+            const outline = nearestOutline(terrainOutlineHits(node, shape, point, scale, hitAt, boundary));
+            const containing = outline ? undefined : hitFaceOutlines(shape, point);
+            if (outline || containing) yield { id: node.id, outline: outline?.outline ?? containing?.[0] };
         }
     }
     draw(view: MapView, theme: Theme): void {
@@ -754,7 +772,9 @@ export class ProjectMap {
         });
         const outlined = new Set<string>();
         if (active?.kind === "geoNode") outlined.add(active.id);
-        if (view.draft?.tool === "strip") for (const id of view.draft.ids) outlined.add(id);
+        const strip = view.draft?.strip;
+        if (strip) for (const id of [strip.along, strip.within, strip.hovered?.kind === "geo" ? strip.hovered.id : undefined])
+            if (id !== undefined) outlined.add(id);
         if (hovered?.kind === "geoNode") outlined.add(hovered.id);
         for (const id of outlined) {
             const r = t.regions.get(id), state = this.outlineState(view, "geoNode", id);
