@@ -11,7 +11,7 @@ import { editCurveSource, seedProfile } from "../../core/edit/curveEdits.ts";
 import { writeAt } from "../../core/design/address.ts";
 import { type DrawTool, type GeoDraft } from "../../core/edit/types.ts";
 import { closedPen, extendCurve, penNode, penPath, shapePath } from "../../core/edit/paths.ts";
-import { addGeometry, createOutline, createStrip, defaultFunction, holdPoint, nodeIds, stripConstruction, stripRange, tenth } from "../../core/edit/geoNodes.ts";
+import { addGeometry, addOutline, createOutline, createStrip, defaultFunction, holdPoint, nodeIds, setStripSource, stripConstruction, stripRange, tenth, type StripSource } from "../../core/edit/geoNodes.ts";
 import { distance } from "../../core/math/geometry.ts";
 import { constructionCenter, makeShape } from "../../core/design/regions.ts";
 import { sampleField, type Terrain } from "../../core/design/results.ts";
@@ -26,11 +26,18 @@ const pointTools: DrawTool[] = ["peak", "center", "geometryPoint"];
 export function startDrawing(e: Editor, tool: DrawTool, owner?: string, member?: number): GeoDraft {
     const d = e.project.design;
     const ids = tool !== "strip" && e.selection?.kind === "geoNode" ? [e.selection.id] : [];
+    let outline: number | undefined;
+    let anchors: string[] = [];
     if (tool === "strip" && owner) {
         const c = d.geoNodes.find(n => n.id === owner)?.construction;
-        if (c?.type === "strip") ids.push(...c.of);
+        if (c?.type === "strip") {
+            ids.push(c.along);
+            if (c.within !== undefined) ids.push(c.within);
+            outline = c.outline;
+            if (c.range) anchors = [c.range.from, c.range.to];
+        }
     }
-    return { tool, owner, member, ids, nodes: [], anchors: [], reverse: false };
+    return { tool, owner, member, ids, outline, nodes: [], anchors, reverse: false };
 }
 
 export function startCurveDrawing(e: Editor, tool: "redrawCurve" | "continueCurve", key: string, endpoint?: number, geometryPage = false): GeoDraft {
@@ -63,8 +70,12 @@ export function drawingReady(draft: GeoDraft): boolean {
 function stripSource(d: ResolvedDesign, draft: GeoDraft): ResolvedGeoNode | undefined {
     return d.geoNodes.findLast(n => draft.ids.includes(n.id));
 }
+export function stripDraftSource(d: Design, draft: GeoDraft): StripSource {
+    const [along, within] = draft.owner ? draft.ids : d.geoNodes.filter(n => draft.ids.includes(n.id)).map(n => n.id).reverse();
+    return { along, outline: draft.outline, range: stripRange(draft.anchors, draft.reverse), within };
+}
 function stripPreview(e: Editor, draft: GeoDraft): import("../../core/design/path.ts").Segment[] | undefined {
-    const d = e.project.design, c = stripConstruction(d, draft.ids, draft.anchors.length === 2 ? stripRange(draft.anchors, draft.reverse) : undefined);
+    const d = e.project.design, c = stripConstruction(stripDraftSource(d, draft));
     const shapes = new Map([...e.project.terrain.regions].map(([id, r]) => [id, r.shape]));
     return makeShape({ id: "", label: "", field: heightId, construction: c, function: { type: "blend" } }, shapes, d.grid.step / 8).spine;
 }
@@ -72,7 +83,7 @@ export function updatePreview(e: Editor, draft: GeoDraft): void {
     const { tool, cursor, start, radius, nodes } = draft;
     draft.path = undefined;
     if (tool === "strip") {
-        const range = JSON.stringify([draft.ids, draft.anchors, draft.reverse]);
+        const range = JSON.stringify([draft.ids, draft.outline, draft.anchors, draft.reverse]);
         if (range !== draft.spineRange) {
             try {
                 draft.spine = draft.ids.length ? stripPreview(e, draft) : undefined;
@@ -120,12 +131,12 @@ function pickStripPoint(e: Editor, draft: GeoDraft, at: Point, alt: boolean): vo
     };
     if (alt && canPickSource && pickSource()) return;
     const source = stripSource(e.project.resolved, draft);
-    const nodes = source?.construction.type === "outline" ? source.construction.outlines.flatMap(p => p.nodes) : [];
-    const v = nodes.filter(v => distance(v.p, at) * e.map.scale <= 9).sort((a, b) => distance(a.p, at) - distance(b.p, at))[0];
-    if (v) {
-        const next = draft.anchors.length === 1 ? [...draft.anchors, v.id] : [v.id];
-        if (next.length === 2) stripConstruction(e.project.design, draft.ids, stripRange(next));
-        draft.anchors = next;
+    const nodes = source?.construction.type === "outline" ? source.construction.outlines.flatMap((p, outline) =>
+        draft.anchors.length === 1 && outline !== draft.outline ? [] : p.nodes.map(node => ({ node, outline }))) : [];
+    const hit = nodes.filter(v => distance(v.node.p, at) * e.map.scale <= 9).sort((a, b) => distance(a.node.p, at) - distance(b.node.p, at))[0];
+    if (hit) {
+        draft.outline = hit.outline;
+        draft.anchors = draft.anchors.length !== 1 ? [hit.node.id] : draft.anchors[0] !== hit.node.id ? [...draft.anchors, hit.node.id] : [];
     }
     else if (canPickSource && !alt) pickSource();
 }
@@ -182,14 +193,12 @@ export function finishCurveDraft(d: Design, draft: GeoDraft, terrain?: Terrain):
 export function finishDraft(d: Design, terrain: Terrain, draft: GeoDraft): GeoNode {
     const { tool, owner, member } = draft, n = d.geoNodes.find(n => n.id === owner);
     if (tool === "strip") {
-        const range = stripRange(draft.anchors, draft.reverse);
+        const source = stripDraftSource(d, draft);
         if (n?.construction.type === "strip") {
-            stripConstruction(d, draft.ids, range);
-            if (range) n.construction.range = range;
-            else delete n.construction.range;
+            setStripSource(n, source);
             return n;
         }
-        return createStrip(d, draft.ids, newTerrainName, range);
+        return createStrip(d, source, newTerrainName);
     }
     const group = profileGroupForTool(tool);
     if (group && n) {
@@ -241,7 +250,7 @@ export function finishDraft(d: Design, terrain: Terrain, draft: GeoDraft): GeoNo
         return n;
     }
     if (tool === "addOutline" && n?.construction.type === "outline") {
-        n.construction.outlines.push({ curve: addGeometry(d, { curve: path }, newGeometryName) });
+        addOutline(d, n, path, newGeometryName);
         return n;
     }
     return createOutline(d, path, newTerrainName, newGeometryName, draft.ids[0]);

@@ -134,7 +134,7 @@ test("Shared strips match touching and overlapping rectangles and ranges survive
     const left = layer("A", rect(-12, -5, 0, 5), { type: "flat", amount: 3 });
     const right = rect(0, -10, 12, 10);
     const b = layer("B", right, { type: "flat", amount: 7 });
-    const band = layer("C", { type: "strip", of: ["A", "B"], widths: [2, 3] }, { type: "blend" });
+    const band = layer("C", { type: "strip", along: "B", within: "A", widths: [3, 2] }, { type: "blend" });
     const d = design([base(), left, b, band]);
     const mask = (): Uint8Array<ArrayBuffer> => {
         const terrain = evaluateStack(parseDesign(d)), region = terrain.regions.get("C")!;
@@ -153,7 +153,7 @@ test("Shared strips match touching and overlapping rectangles and ranges survive
     const [, a, rightNode, strip] = d.geoNodes;
     a.construction = fixtureConstruction(d, rect(-12, -5, 2, 5));
     assert.deepEqual(mask(), before);
-    const single: Extract<typeof strip.construction, { type: "strip" }> = { type: "strip", of: ["B"], widths: [1, 2], range: { from: "3", to: "0" } };
+    const single: Extract<typeof strip.construction, { type: "strip" }> = { type: "strip", along: "B", outline: 0, range: { from: "3", to: "0" }, widths: [1, 2] };
     strip.construction = single;
     assert(rightNode.construction.type === "outline");
     const selected = mask(), p = literalCurve(d, rightNode.construction.outlines[0]);
@@ -170,7 +170,7 @@ test("Shared strips match touching and overlapping rectangles and ranges survive
 
 test("Blend is monotone, split holds both side values, and a batter measures its grade and residual", () => {
     const plateau = layer("A", rect(-20, -10, 0, 10), { type: "flat", amount: 5 });
-    const d = design([base(), plateau, layer("B", { type: "strip", of: ["A"], widths: [2, 6], range: { from: "1", to: "2" } }, { type: "blend" })], .5);
+    const d = design([base(), plateau, layer("B", { type: "strip", along: "A", outline: 0, range: { from: "1", to: "2" }, widths: [2, 6] }, { type: "blend" })], .5);
     const strip = d.geoNodes[2];
     const across = (t: ReturnType<typeof generateTerrain>, xs: number[]): number[] => xs.map(x => t.fields.height.values[t.grid.index(x, 0)]);
     const xs = Array.from({ length: 16 }, (_, i) => -1.75 + i * .5);
@@ -192,7 +192,7 @@ test("Blend is monotone, split holds both side values, and a batter measures its
 
 test("Zero-width batter edges through grid centres take the input from the high side", () => {
     const top = layer("A", rect(-12, -10, .5, 10), { type: "flat", amount: 6 });
-    const strip = layer("B", { type: "strip", of: ["A"], widths: [0, 8], range: { from: "1", to: "2" } }, { type: "batter", grade: 1 });
+    const strip = layer("B", { type: "strip", along: "A", outline: 0, range: { from: "1", to: "2" }, widths: [0, 8] }, { type: "batter", grade: 1 });
     const t = generateTerrain(design([base(), top, strip]));
     assert.equal(t.fields.height.values[t.grid.index(1.5, .5)], 7);
     assert.equal(t.fields.height.values[t.grid.index(2.5, .5)], 6);
@@ -200,7 +200,7 @@ test("Zero-width batter edges through grid centres take the input from the high 
 
 test("Height diagnostics count uncovered cardinal pairs once and ignore non-height strips", () => {
     const top = layer("A", rect(-3, -2, 3, 2), { type: "flat", amount: 3 });
-    const band = layer("B", { type: "strip", of: ["A"], widths: [1, 1] }, { type: "split" }, "f");
+    const band = layer("B", { type: "strip", along: "A", widths: [1, 1] }, { type: "split" }, "f");
     const d = design([base(), top, band]);
     d.fields.f = { label: "F" };
     const issues = (): import("../src/app/types.ts").Issue[] => {
@@ -258,7 +258,7 @@ test("All functions operate on a design with only the built-in field", () => {
         layer("E", all, erosion), layer("I", all, { type: "islets", density: 1, reach: 5 }), layer("F", all, { type: "flat", amount: 5 }),
         layer("A", all, { type: "flat", amount: 1, feather: 3 }), layer("S", all, { type: "slope", kind: "path", lines: [{ curve: openCurve([{ p: [-2, 0], h: 2 }, { p: [2, 0], h: 3 }]) }], center: [0, 0], radius: 5, value: 2, rate: -.2 })];
     for (const type of ["blend", "batter", "split"] as const)
-        nodes.push(layer(type, { type: "strip", of: ["F"], widths: [2, 2] }, type === "batter" ? { type, grade: .4 } : { type }));
+        nodes.push(layer(type, { type: "strip", along: "F", widths: [2, 2] }, type === "batter" ? { type, grade: .4 } : { type }));
     const d = parseDesign(design(nodes)), a = new Project(d), b = new Project(parseDesign(d));
     assert.deepEqual(a.terrain.fields.height.values, b.terrain.fields.height.values);
     assert(a.terrain.fields.height.values.every(Number.isFinite));

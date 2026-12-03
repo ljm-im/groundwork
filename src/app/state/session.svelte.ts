@@ -19,11 +19,11 @@ import { curveGraph, curveKey, curveSlotName, geometryAt, geometryIndex, geometr
 import { curveNodePointUsers, curveNodeUsers, editCurve, localPoint, setCurveOverride, setCurveReference } from "../../core/edit/curveEdits.ts";
 import { type ControlPreview, type GeoControl, type GeometryTarget, copyGeometryItem, geometryItemCurveUses, geometryPath,
     insertCurveNode, previewPoint, removeCurveNode, removeCurveSegment, removeGeometryItem } from "../../core/edit/geoControls.ts";
-import { addInput, addField, copyGeo, copyGeometry, copyHeldGeometry, defaultFunction, deleteGeo, enableGeo, holdPoint, isLastInitializer, nextId, nextName, nodeIds, rangeUsers, removeUnusedGeometry,
+import { addInput, addField, copyGeo, copyGeometry, copyHeldGeometry, defaultFunction, deleteGeo, enableGeo, holdPoint, isLastInitializer, nextId, nextName, nodeIds, outlineUsers, rangeUsers, removeUnusedGeometry,
     parameterRemovalUses, pointMenuReference, removalUses, removeDeclaration, setGeometryIndependent, setPointReference, type RemovalUse } from "../../core/edit/geoNodes.ts";
 import { movePointGeometry } from "../../core/edit/controls.ts";
 import { canRemoveNode, cleanHandles, editWholeCurve, isEndpoint, retractHandle, segmentRemovalIndex, setNodeMode, setSegment } from "../../core/edit/paths.ts";
-import { drawingReady, drawingTools, finishCurveDraft, finishDraft, geoAt, startCurveDrawing, startDrawing, updatePreview } from "./geoTools.ts";
+import { drawingReady, drawingTools, finishCurveDraft, finishDraft, geoAt, startCurveDrawing, startDrawing, stripDraftSource, updatePreview } from "./geoTools.ts";
 import { type DrawTool, type GeoDraft, type PointDraft, type PointChoice } from "../../core/edit/types.ts";
 import { markParameters } from "../../core/design/functionTable.ts";
 import { revealInPanel } from "./layout.ts";
@@ -990,6 +990,14 @@ export class Editor {
             this.message(draft.ids.length ? i18n.t("drawing.chooseEndpoints") : i18n.t("drawing.chooseTerrain"));
             return;
         }
+        if (draft.tool === "strip" && draft.owner) {
+            const d = this.project.design, c = geoAt(d, draft.owner).construction, source = stripDraftSource(d, draft);
+            if (c.type === "strip" && c.along === source.along && c.outline === source.outline && c.within === source.within &&
+                c.range?.from === source.range?.from && c.range?.to === source.range?.to) {
+                this.cancelDrawing();
+                return;
+            }
+        }
         if (draft.tool === "continueCurve" && !this.drawingReady) {
             this.cancelDrawing();
             return;
@@ -1242,7 +1250,7 @@ export class Editor {
         if (c.type !== "outline" || c.outlines.length < 2 || !c.outlines[index]) return;
         const uses = geometryItemCurveUses(d, id, ["construction", "outlines"], index);
         if (uses.length) return this.blockRemoval(deletionTitle(i18n.t("common.indexedName", { name: i18n.t("common.outline"), index: index + 1 })), uses.map(use => this.removalItem(use)));
-        const affected = rangeUsers(d, id, geometryPath(geoAt(this.project.resolved, id), index)!.nodes.map(v => v.id));
+        const affected = outlineUsers(d, id, index);
         const perform = (): void => {
             this.edit(draft => {
                 removeGeometryItem(draft, geoAt(draft, id), ["construction", "outlines"], index);
@@ -1277,9 +1285,9 @@ export class Editor {
                 ...uses.parameters.map(use => this.referenceItem(use)), ...uses.points.map(slot => this.removalItem({ kind: "geometry", slot }))
             ]);
         const source = graph.source(slot).slot.key, affected = new Map<string, GeoNode>();
-        for (const candidate of graph.slots.values()) if (candidate.location.kind === "geo" && candidate.location.path[0] === "construction" &&
+        for (const candidate of graph.slots.values()) if (candidate.holder?.kind === "outline" && candidate.location.kind === "geo" &&
             graph.source(candidate).slot.key === source)
-            for (const n of rangeUsers(d, candidate.location.id, [curve.nodes[index].id])) affected.set(n.id, n);
+            for (const n of rangeUsers(d, candidate.location.id, geometryIndex(candidate), [curve.nodes[index].id])) affected.set(n.id, n);
         const perform = (): Promise<void> | undefined => {
             let next: CurveNode | undefined;
             return this.edit(draft => {

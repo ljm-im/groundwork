@@ -24,7 +24,7 @@ const height = Float32Array.from(filled, (_, k) => {
 });
 const other = Float32Array.from(filled, (_, k) => .62 + .2 * Math.sin(grid.point(k)[1] / 8));
 const free = rasterRegion(grid, makeShape({ field: "height", id: "A", label: "A", construction: resolvedRect(-28, -25, 28, 25), function: { type: "ground", value: 0 } }, new Map(), .125));
-const stripConstruction: GeoNode<number>["construction"] = { type: "strip", of: ["A"], widths: [3, 6], range: { from: "1", to: "2" } };
+const stripConstruction: GeoNode<number>["construction"] = { type: "strip", along: "A", outline: 0, range: { from: "1", to: "2" }, widths: [3, 6] };
 const side = makeShape({ field: "height", id: "A", label: "A", construction: resolvedRect(-22, -18, 4, 18), function: { type: "ground", value: 0 } }, new Map(), .125);
 const stripRegion = rasterRegion(grid, makeShape({ field: "height", id: "B", label: "B", construction: stripConstruction, function: { type: "split" } }, new Map([["A", side]]), .125));
 

@@ -47,29 +47,23 @@ export function createOutline(d: Design, path: ClosedCurve, name: IndexedName, g
     return insert(d, { ...identity(d, name), field: heightId, construction: { type: "outline", outlines: [{ curve: addGeometry(d, { curve: path }, geometryName) }] },
         function: defaultFunction(d, "flat", geometryName) }, above);
 }
-export function stripConstruction(d: Design, ids: string[], range?: Strip["range"]): Strip<number> {
-    const refs = d.geoNodes.filter(n => ids.includes(n.id)).reverse();
-    if (refs.length !== 1 && refs.length !== 2) throw new MessageError("errors.pickStripSources");
-    const of: Strip["of"] = refs.length === 1 ? [refs[0].id] : [refs[0].id, refs[1].id];
-    if (range) {
-        const c = refs[0].construction;
-        const graph = curveGraph(d);
-        if (c.type !== "outline" || !c.outlines.some((_, i) => {
-            const slot = graph.slots.get("geo:" + refs[0].id + ".construction.outlines." + i + ".curve")!;
-            return [range.from, range.to].every(id => graph.source(slot).curve.nodes.some(v => v.id === id));
-        }))
-            throw new MessageError("errors.sameStripPath");
-    }
-    return { type: "strip", of, widths: stripWidths(of.length === 2).map(p => Number(p.default)) as [number, number], ...(range && { range }) };
+export type StripSource = Pick<Strip, "along" | "outline" | "range" | "within">;
+
+export function stripConstruction({ along, outline, range, within }: StripSource): Strip<number> {
+    return { type: "strip", along, ...(outline !== undefined && { outline }), ...(range && { range }),
+        ...(within !== undefined && { within }), widths: stripWidths(within !== undefined).map(p => Number(p.default)) as [number, number] };
 }
-export function stripRange(points: string[], reverse = false): Strip["range"] {
-    if (!points.length) return;
-    if (points.length !== 2 || points[0] === points[1]) throw new MessageError("errors.sameEndpoint");
+export function stripRange(points: readonly string[], reverse = false): Strip["range"] {
+    if (points.length !== 2 || points[0] === points[1]) return;
     return { from: points[+reverse], to: points[+!reverse] };
 }
-export function createStrip(d: Design, ids: string[], name: IndexedName, range?: Strip["range"]): GeoNode {
-    const construction = stripConstruction(d, ids, range);
-    return insert(d, { ...identity(d, name), field: heightId, construction, function: { type: ids.length === 1 ? "blend" : "split" } }, construction.of[0]);
+export function createStrip(d: Design, source: StripSource, name: IndexedName): GeoNode {
+    const construction = stripConstruction(source);
+    return insert(d, { ...identity(d, name), field: heightId, construction,
+        function: { type: source.within === undefined ? "blend" : "split" } }, source.along);
+}
+export function setStripSource(n: GeoNode, source: StripSource): void {
+    if (n.construction.type === "strip") n.construction = { ...stripConstruction(source), widths: n.construction.widths };
 }
 export function retargetCopiedReferences(formula: string, from: string, to: string, remap: (key: string, next: string) => string): string {
     return formula.replace(/\{([^{}]+)\}/g, (text, key: string) =>
@@ -107,12 +101,29 @@ export function reorderGeo(d: Design, id: string, index: number): void {
     const stack = d.geoNodes.filter(n => n.id !== id);
     stack.splice(index, 0, d.geoNodes.find(n => n.id === id)!);
     const order = new Map(stack.map((n, i) => [n.id, i]));
-    if (stack.some((n, i) => n.construction.type === "strip" && n.construction.of.some(ref => (order.get(ref) ?? -1) >= i)))
-        throw new MessageError("errors.stripOrder");
+    for (const [i, { construction: c }] of stack.entries()) {
+        if (c.type !== "strip") continue;
+        const along = order.get(c.along), within = c.within === undefined ? undefined : order.get(c.within);
+        if ((along ?? -1) >= i || (within ?? -1) >= i) throw new MessageError("errors.stripOrder");
+        if (along !== undefined && within !== undefined && within > along) throw new MessageError(message("errors.withinAbove",
+            { within: quotedLocation(stack[within].label), along: quotedLocation(stack[along].label) }));
+    }
     d.geoNodes = stack;
 }
-export function stripUsers(d: Design, id: string): GeoNode[] {
-    return d.geoNodes.filter(n => n.construction.type === "strip" && n.construction.of.some(ref => ref === id));
+type StripNode = GeoNode & { construction: Strip };
+
+export function stripUsers(d: Design, id: string): StripNode[] {
+    return d.geoNodes.filter((n): n is StripNode => n.construction.type === "strip" && (n.construction.along === id || n.construction.within === id));
+}
+export function outlineUsers(d: Design, owner: string, index: number): StripNode[] {
+    return stripUsers(d, owner).filter(({ construction: c }) => c.along === owner && c.outline === index);
+}
+export function addOutline(d: Design, n: GeoNode, path: ClosedCurve, name: GeometryName): void {
+    if (n.construction.type !== "outline") return;
+    const { outlines } = n.construction;
+    // Keep missing references unresolved when a new outline would fill their index.
+    for (const { construction } of outlineUsers(d, n.id, outlines.length)) construction.outline = outlines.length + 1;
+    outlines.push({ curve: addGeometry(d, { curve: path }, name) });
 }
 export function isLastInitializer(d: Design, id: string): boolean {
     const initializers = d.geoNodes.filter(n => functionTable[n.function.type].initial);
@@ -128,12 +139,9 @@ export function deleteGeo(d: Design, id: string): true | undefined {
     d.geoNodes = d.geoNodes.filter(n => n.id !== id);
     return true;
 }
-export function rangeUsers(d: Design, owner: string, nodes: string[]): GeoNode[] {
-    return d.geoNodes.filter(n => {
-        const c = n.construction;
-        if (c.type !== "strip" || !c.range || ![c.range.from, c.range.to].some(id => nodes.includes(id))) return false;
-        return d.geoNodes.findLast(v => c.of.some(ref => v.id === ref))?.id === owner;
-    });
+export function rangeUsers(d: Design, owner: string, index: number, nodes: readonly string[]): StripNode[] {
+    return outlineUsers(d, owner, index).filter(({ construction: { range } }) =>
+        range && (nodes.includes(range.from) || nodes.includes(range.to)));
 }
 
 export type RemovalUse = { kind: "parameter"; slot: Slot } | { kind: "curve"; slot: HolderSlot } |

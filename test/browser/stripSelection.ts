@@ -31,7 +31,7 @@ export async function checkStripSelection(url: string): Promise<void> {
             const doc = await authored();
             const node = doc.geoNodes.find(n => n.construction.type === "strip")!;
             assert(node.construction.type === "strip");
-            assert.deepEqual(node.construction.of, ids);
+            assert.deepEqual([node.construction.along, node.construction.within].filter(id => id !== undefined), ids);
             assert.equal(node.construction.range, undefined);
             const spine = new Project(doc).terrain.regions.get(node.id)?.shape.spine ?? [];
             assert(spine.length > 0);
@@ -92,7 +92,7 @@ async function checkStripOverlay(url: string): Promise<void> {
     design.geoNodes.push(
         addLayer(design, "G", rect(-22, -18, 0, 18), { type: "ground", value: 4 }),
         addLayer(design, "A", { type: "outline", outlines: [{ curve: circle }] }, { type: "flat", amount: 2 }),
-        addLayer(design, "B", { type: "strip", of: ["A"], widths: [2, 3] }, { type: "blend" })
+        addLayer(design, "B", { type: "strip", along: "A", widths: [2, 3] }, { type: "blend" })
     );
     await withCurveMap(url, "strip-vector", async ({ click, disk, evaluate, frame, paint, pixels, pointer, screenshot, tap, tool, wait }) => {
         const fieldTab = "[data-property-tab=function]", regionTab = "[data-property-tab=region]";

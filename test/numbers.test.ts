@@ -243,7 +243,7 @@ test("Numeric drafts and committed edits agree on resolution and error wording",
     source.inputs.B = { label: "B", value: 2, range: [-1, 6, 1] };
     source.inputs.C = { label: "C", value: 4, range: [-1, 6, 1] };
     source.fields.F = { label: "F" };
-    source.geoNodes.push(addLayer(source, "S", { type: "strip", of: ["T"], widths: [0, 1] }, { type: "batter", grade: "{input:B}" }));
+    source.geoNodes.push(addLayer(source, "S", { type: "strip", along: "T", widths: [0, 1] }, { type: "batter", grade: "{input:B}" }));
     source.geoNodes.push(addLayer(source, "U", rect(-1, -1, 2, 2), {
         type: "slope", kind: "path", lines: [{ curve: openCurve<Expression>([{ p: [0, 0], h: 1 }, { p: [0, 1], h: 2 }, { p: [0, 2] }, { p: [0, 3], h: "{input:C}" }]), ease: true }], center: [0, 0], radius: 5, value: 2, rate: -.2
     }));

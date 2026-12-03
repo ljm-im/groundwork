@@ -122,6 +122,10 @@ export function serializeDesign(d: Design | null): string {
             key === "showLabel" && value === !terrain.has(this)) return undefined;
         if (key === "offset" && holders.has(this) && point(value) && !value.some(Boolean)) return undefined;
         if (key === "field" && terrain.has(this) && value === heightId) return undefined;
+        if (key === "construction" && terrain.has(this)) {
+            const c = value as Design["geoNodes"][number]["construction"];
+            if (c.type === "strip") return { type: c.type, along: c.along, outline: c.outline, range: c.range, within: c.within, widths: c.widths };
+        }
         if (key === "labelOffset" && (terrain.has(this) || sections.has(this)) && point(value) && value[0] === 0 && value[1] === 0) return undefined;
         if (key === "precision" && fields.has(this) && value === defaultFieldPrecision) return undefined;
         const kind = marks.get(this);

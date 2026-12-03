@@ -44,9 +44,9 @@ test("A cloned ShapeData rebuilds outlines, strip sides and multi-level strip ge
     const nodes = [
         geometry("A", resolvedRect(-20, -10, 2, 18)),
         geometry("B", resolvedRect(2, -10, 16, 18)),
-        geometry("C", { type: "strip", of: ["A", "B"], widths: [4, 5] }),
-        geometry("D", { type: "strip", of: ["C"], widths: [3, 2] }),
-        geometry("E", { type: "strip", of: ["B", "C"], widths: [2, 1] })
+        geometry("C", { type: "strip", along: "B", within: "A", widths: [5, 4] }),
+        geometry("D", { type: "strip", along: "C", widths: [3, 2] }),
+        geometry("E", { type: "strip", along: "C", within: "B", widths: [1, 2] })
     ];
     for (const n of nodes) {
         const shape = makeShape(n, original, tolerance), data = structuredClone(makeShapeData(n, original, tolerance));
@@ -103,8 +103,8 @@ function parallelDesign(): import("../src/app/types.ts").Design {
         addLayer(d, "C", full, { type: "coast", shore: { curve: shore },
             roughness: "{field:F}", harbor: { center: [12, 30], radius: 6, span: 8 } }),
         addLayer(d, "A", rect(-30, -25, 24, 23), { type: "flat", amount: 9 }),
-        addLayer(d, "B", { type: "strip", of: ["A"], widths: [12, 18] }, { type: "batter", grade: .2 }),
-        addLayer(d, "N", { type: "strip", of: ["B"], widths: [6, 6] }, { type: "flat", amount: "{field:F}" }),
+        addLayer(d, "B", { type: "strip", along: "A", widths: [12, 18] }, { type: "batter", grade: .2 }),
+        addLayer(d, "N", { type: "strip", along: "B", widths: [6, 6] }, { type: "flat", amount: "{field:F}" }),
         addLayer(d, "L", full, { type: "cliff", factor: "{field:F} + 1.2" }),
         addLayer(d, "I", full, { type: "islets", density: "{field:F}", reach: 25 }),
         addLayer(d, "E", full, { ...erosion, strength: "{field:F}", spacing: .8 })

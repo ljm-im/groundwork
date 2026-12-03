@@ -120,7 +120,7 @@ export class TerrainCache {
         let makeShapeTime = 0;
         for (const n of d.geoNodes) {
             const start = performance.now(), c = n.construction;
-            const refs = c.type === "strip" ? [...current].filter(([id]) => c.of.some(ref => ref === id)).map(([id, g]) => [id, g.revision]) : [];
+            const refs = c.type === "strip" ? [...current].filter(([id]) => id === c.along || id === c.within).map(([id, g]) => [id, g.revision]) : [];
             const key = JSON.stringify([d.grid.step, c, refs]);
             const old = this.geometry.get(n.id);
             const shapeStart = performance.now();

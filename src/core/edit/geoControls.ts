@@ -9,7 +9,7 @@ import { arcHandle, canRemoveNode, insertPathNode, moveHandle, nearestSegment, r
     setBulge } from "./paths.ts";
 import { flattenPath, neighbor, pathHandle } from "../design/path.ts";
 import { distance } from "../math/geometry.ts";
-import { copyHeldGeometry, nodeIds, parameterRemovalUses, requireUnused, retargetCopiedReferences, type GeometryName, type RemovalUse } from "./geoNodes.ts";
+import { copyHeldGeometry, nodeIds, parameterRemovalUses, requireUnused, retargetCopiedReferences, stripUsers, type GeometryName, type RemovalUse } from "./geoNodes.ts";
 
 export type GeometryTarget = {
     kind: "outline" | "curve" | "parameter";
@@ -283,6 +283,11 @@ export function removeGeometryItem(d: Design, n: GeoNode, path: Address, index: 
     requireUnused(geometryItemCurveUses(d, n.id, path, index));
     shiftGeometryReferences(d, n, path, index, -1);
     items.splice(index, 1);
+    if (path[0] === "construction" && path[1] === "outlines") for (const { construction: c } of stripUsers(d, n.id)) {
+        if (c.along !== n.id || c.outline === undefined || c.outline > items.length) continue;
+        if (c.outline === index) c.outline = items.length;
+        else if (c.outline > index) c.outline--;
+    }
 }
 export function copyGeometryItem(d: Design, n: GeoNode, path: [FunctionMember], index: number, name: GeometryName): void {
     const items = readAt(n.function, path);

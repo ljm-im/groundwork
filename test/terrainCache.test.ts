@@ -72,7 +72,7 @@ test("Incremental layers match a fresh stack byte for byte after every fixture e
         [d.geoNodes[i], d.geoNodes[j]] = [d.geoNodes[j], d.geoNodes[i]];
         check();
         d.geoNodes = d.geoNodes.filter(n => n.id !== rule.remove &&
-            !(n.construction.type === "strip" && n.construction.of.some(id => id === rule.remove)));
+            !(n.construction.type === "strip" && (n.construction.along === rule.remove || n.construction.within === rule.remove)));
         check();
         const index = d.geoNodes.findIndex(n => n.function.type === "noise"), detail = d.geoNodes[index];
         assert(detail?.function.type === "noise" && typeof detail.function.amplitude === "number");

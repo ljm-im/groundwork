@@ -111,7 +111,7 @@ async function checkEditor(url: string): Promise<void> {
     d.geoNodes.splice(1, 0,
         addLayer(d, "F", rect(-36, -36, 36, 36), { type: "ground", value: .4564 }, "F"),
         addLayer(d, "R", rect(-32, -32, 32, 32), { type: "flat", amount: .04 }, "F"));
-    d.geoNodes.push(addLayer(d, "X", { type: "strip", of: ["missing"], widths: [1, 2] }, { type: "blend" }));
+    d.geoNodes.push(addLayer(d, "X", { type: "strip", along: "missing", widths: [1, 2] }, { type: "blend" }));
     d.marks.push(fixtureMark(d, { id: "M", label: "比例尺", kind: "scale", point: [94, 120], follow: "screen", length: 10 }));
     const browser = await startChromium();
     const { cdp, click, evaluate, key, wait, idle, saved, fileAction } = browser;
@@ -950,7 +950,9 @@ async function checkEditor(url: string): Promise<void> {
         await selected();
         const strip = parseDesign(await disk()).geoNodes.find(n => n.construction.type === "strip")!.construction;
         assert(strip.type === "strip");
-        assert.deepEqual(strip.of, ["B", "A"]);
+        assert.equal(strip.along, "B");
+        assert.equal(strip.within, "A");
+        assert.equal(strip.outline, 0);
         assert.deepEqual(strip.range, { from: "0", to: "3" });
         await click("[data-property-tab=region]");
         assert.equal(await text("#properties button[aria-label=边] span"), "“东台”和“西台”的公共边，从“0”到“3”");

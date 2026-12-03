@@ -80,14 +80,12 @@ export function shapeWork(shape: RegionShape): { revision: number; references():
 export const intersects = (a: Box, b: Box): boolean => a[0] <= b[2] && a[2] >= b[0] && a[1] <= b[3] && a[3] >= b[1];
 const expand = (b: Box, w: number): Box => [b[0] - w, b[1] - w, b[2] + w, b[3] + w];
 
-function rangeOf(paths: Segment[][], range: Strip["range"]): Segment[] {
-    if (!range) return paths.flat();
-    const path = paths.find(parts => [range.from, range.to].every(id => parts.some(s => s.from === id)));
-    if (!path) return [];
+function rangeOf(path: Segment[], range: Strip["range"]): Segment[] {
+    if (!range) return path;
     const i = path.findIndex(s => s.from === range.from);
-    const rotated = path.slice(i).concat(path.slice(0, i));
-    const stop = rotated.findIndex((s, j) => j > 0 && s.from !== rotated[j - 1].from && s.from === range.to);
-    return stop < 0 ? rotated : rotated.slice(0, stop);
+    const j = path.findIndex(s => s.from === range.to);
+    if (i < 0 || j < 0 || i === j) return [];
+    return i < j ? path.slice(i, j) : path.slice(i).concat(path.slice(0, j));
 }
 
 function commonEdge(segment: Segment, lower: RegionShape, lowerEdges: Segment[], tolerance: number): Segment[] {
@@ -313,21 +311,26 @@ export function makeShapeData(node: GeoNode<number, "resolved">, below: Readonly
         const polygons = outlines.map(path => ({ points: path.map(s => s.a) }));
         return { type: "outline", outlines, polygons, box: bounds(polygons.flatMap(p => p.points)) };
     }
-    const references = [...below.keys()].filter(id => c.of.some(ref => ref === id));
-    const upperId = references.at(-1), lowerId = references.length === 2 ? references[0] : undefined;
-    const upper = upperId === undefined ? undefined : below.get(upperId);
+    const { along: upperId, within: lowerId } = c;
+    const upper = below.get(upperId);
     const lower = lowerId === undefined ? undefined : below.get(lowerId);
-    const firstInside = upperId === c.of[0];
-    const outline = upper && references.length === c.of.length ? rangeOf(upper.boundary(), c.range) : [], lowerEdges = lower?.boundary().flat() ?? [];
-    const edges = lower ? outline.flatMap(s => commonEdge(s, lower, lowerEdges, tolerance)) : outline;
+    const ordered = lowerId === undefined || lower && lowerId !== upperId &&
+        [...below.keys()].find(id => id === upperId || id === lowerId) === lowerId;
+    let outline: Segment[] = [];
+    if (upper && ordered) {
+        if (c.outline === undefined && !c.range) outline = upper.boundary().flat();
+        else if (c.outline !== undefined && upper.containingOutlines) outline = rangeOf(upper.boundary()[c.outline] ?? [], c.range);
+    }
+    const lowerEdges = outline.length ? lower?.boundary().flat() : undefined;
+    const edges = lower && lowerEdges ? outline.flatMap(s => commonEdge(s, lower, lowerEdges, tolerance)) : outline;
     const oriented = edges.filter(({ a, b }) => distance(a, b) > 0).map(({ a, b }) => {
         const length = distance(a, b), nx = (a[1] - b[1]) / length, ny = (b[0] - a[0]) / length, mid = mixPoint(a, b, .5);
-        const sign = upper!.contains([mid[0] + nx * tolerance * .001, mid[1] + ny * tolerance * .001]) === firstInside ? -1 : 1;
+        const sign = upper!.contains([mid[0] + nx * tolerance * .001, mid[1] + ny * tolerance * .001]) ? -1 : 1;
         return { a, b, normal: [sign * nx, sign * ny] as Point };
     });
     const reach = Math.max(...c.widths);
     return { type: "strip", box: expand(bounds(edges.flatMap(e => [e.a, e.b])), reach),
-        edges: oriented, widths: c.widths, firstInside, upperId, lowerId, reach };
+        edges: oriented, widths: c.widths, firstInside: true, upperId, lowerId, reach };
 }
 
 function fromOutlines({ box, outlines, polygons }: Extract<ShapeData, { type: "outline" }>): RegionShape {

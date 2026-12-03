@@ -85,9 +85,11 @@ export type Held<Extra = object> = CurveHolder<Extra> | HolderRef;
 type Geometry<C, State> = State extends "resolved" ? C : Held;
 export type Strip<N = Expression> = {
     type: "strip";
-    of: [string] | [string, string];
-    widths: [N, N];
+    along: string;
+    outline?: number;
     range?: { from: string; to: string };
+    within?: string;
+    widths: [N, N];
 };
 export type Construction<N = Expression, State extends GeometryState = "authored"> = { type: "outline"; outlines: Geometry<ClosedCurve, State>[] } | Strip<N>;
 type ProfileLine<N, State, Extra = object> = State extends "resolved" ? { curve: ProfileCurve<N> } & Extra : Held<NodeRecords<N> & Extra>;

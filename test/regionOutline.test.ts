@@ -3,7 +3,9 @@ import { test } from "node:test";
 import { makeShape, rasterRegion, trace, type RegionShape } from "../src/core/design/regions.ts";
 import { shapePath } from "../src/core/edit/paths.ts";
 import { bounds, createGrid, type Point } from "../src/core/math/geometry.ts";
+import { type Strip } from "../src/core/design/v5.ts";
 import { regionOutline, tracePaths } from "../src/render/regionOutline.ts";
+import { resolvedRect } from "./scenarios.ts";
 
 const tolerance = 1 / 8, step = tolerance / Math.SQRT2;
 let index = 0;
@@ -13,7 +15,7 @@ const source = makeShape({ id: "A", label: "A", field: "height", construction: {
 
 function strip(range = false): RegionShape {
     return makeShape({ id: "B", label: "B", field: "height", function: { type: "blend" }, construction: {
-        type: "strip", of: ["A"], widths: [2, 3], ...(range && { range: { from: "0", to: "1" } })
+        type: "strip", along: "A", ...(range && { outline: 0, range: { from: "0", to: "1" } }), widths: [2, 3]
     } }, new Map([["A", source]]), tolerance);
 }
 
@@ -26,6 +28,29 @@ test("A traced circular strip has two rings and a partial strip has one", () => 
     const ring = tracePaths([{ a: [1, 0], b: [0, 0] }, { a: [0, 1], b: [1, 0] }, { a: [0, 0], b: [step / 1500, 1] }], step);
     assert.equal(ring.length, 1);
     assert(ring[0].closed);
+});
+
+test("A strip follows all rings, a hole or a ranged part clipped by another region", () => {
+    const outside = resolvedRect(-20, -20, 20, 20).outlines[0], hole = resolvedRect(-8, -8, 8, 8).outlines[0];
+    const flat = { type: "flat", amount: 1 } as const;
+    const upper = makeShape({ id: "A", label: "A", field: "height", function: flat,
+        construction: { type: "outline", outlines: [outside, hole] } }, new Map(), tolerance);
+    const lower = makeShape({ id: "B", label: "B", field: "height", function: flat,
+        construction: resolvedRect(6, -2, 10, 10) }, new Map(), tolerance);
+    const shapes = new Map([["B", lower], ["A", upper]]);
+    const band = (source: Partial<Strip<number>> = {}): RegionShape =>
+        makeShape({ id: "S", label: "S", field: "height", function: { type: "split" },
+            construction: { type: "strip", along: "A", widths: [1, 2], ...source } }, shapes, tolerance);
+    const all = band(), inner = band({ outline: 1 }), part = band({ outline: 1, range: { from: "1", to: "2" } });
+    assert(all.contains([19.5, 0]) && all.contains([-7.5, 0]));
+    assert(!inner.contains([19.5, 0]) && inner.contains([-7.5, 0]));
+    assert(part.contains([7.5, 0]) && !part.contains([-7.5, 0]) && !part.contains([6.1, 8.5]));
+
+    const limited = band({ outline: 1, within: "B" }), both = band({ outline: 1, range: { from: "1", to: "2" }, within: "B" });
+    assert(limited.contains([6.1, 8.5]) && !both.contains([6.1, 8.5]));
+    assert(both.contains([7.5, 0]) && !both.contains([7.5, -2.5]));
+    assert(both.contains([8.5, -2.5]) && !both.contains([8.5, -4]));
+    assert.deepEqual(both.spine?.map(({ a, b }) => [a, b]), [[[8, -2], [8, 8]]]);
 });
 
 test("The rendered strip reaches beyond the sample grid and clipped traces are stroke-only", t => {

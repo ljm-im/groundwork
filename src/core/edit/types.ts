@@ -25,6 +25,7 @@ export type GeoDraft = {
     owner?: string;
     member?: number;
     ids: string[];
+    outline?: number;
     nodes: CurveNode[];
     anchors: string[];
     reverse: boolean;

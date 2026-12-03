@@ -380,12 +380,13 @@ test("Variable preview keeps cached geometry and matches a freshly opened design
 test("A shared strip quotes a side label and a full property path independently", () => {
     const d = syntheticDesign(), west = { ...d.geoNodes[1], label: "西台" },
         east = { ...addLayer(d, "B", rect(-7, -14, 5, -2), { type: "flat", amount: 3 }), label: "东台" };
-    const strip = { ...addLayer(d, "S", { type: "strip", of: [west.id, east.id], widths: [2, 3] }, { type: "split" }), label: "条带" };
+    const strip = { ...addLayer(d, "S", { type: "strip", along: east.id, within: west.id, widths: [3, 2] }, { type: "split" }), label: "条带" };
     d.geoNodes.push(east, strip);
     d.geoNodes[1] = west;
     const detail = message("errors.invalid"), path = ["construction", "widths", 0];
-    assert.equal(renderMessage(geoParameterName(d, strip, path, false)!), "“西台”一侧");
-    assert.equal(designProblemText({ location: { kind: "geo", id: strip.id, path }, message: detail }, d), "“条带.西台一侧” 无效");
+    assert.equal(renderMessage(geoParameterName(d, strip, path, false)!), "“东台”一侧");
+    assert.equal(renderMessage(geoParameterName(d, strip, ["construction", "widths", 1], false)!), "“西台”一侧");
+    assert.equal(designProblemText({ location: { kind: "geo", id: strip.id, path }, message: detail }, d), "“条带.东台一侧” 无效");
 });
 
 test("A committed prompt, undo and redo preserve all terrain references", async t => {
@@ -627,7 +628,7 @@ test("Terrain labels use the even-odd centroid, the nearest cell in a hole and t
     const centroid = geoLabelPoint(rasterRegion(grid, crossing), grid)!;
     assert(distance(centroid, [-109 / 28, 0]) < 1e-9);
     const shape = makeShape({ field: "height", id: "B", label: "B", function: { type: "blend" },
-        construction: { type: "strip", of: ["A"], widths: [1, 2], range: { from: "0", to: "2" } } }, new Map([["A", make([outer])]]), .125);
+        construction: { type: "strip", along: "A", outline: 0, range: { from: "0", to: "2" }, widths: [1, 2] } }, new Map([["A", make([outer])]]), .125);
     assert.deepEqual(geoLabelPoint(rasterRegion(grid, shape), grid), [6, -6]);
 });
 
@@ -1233,7 +1234,7 @@ test("Coordinate slots use design grid and sample bounds while longer readings s
 test("Removing a segment asks before leaving a strip reference to its removed endpoint", async t => {
     const { Editor } = await import("../src/app/state/session.svelte.ts");
     const editor = new Editor(testTerrainClient()), d = syntheticDesign();
-    d.geoNodes.push(addLayer(d, "S", { type: "strip", of: ["T"], widths: [1, 1], range: { from: "0", to: "1" } }, { type: "flat", amount: 1 }));
+    d.geoNodes.push(addLayer(d, "S", { type: "strip", along: "T", outline: 0, range: { from: "0", to: "1" }, widths: [1, 1] }, { type: "flat", amount: 1 }));
     t.mock.method(editor, "reconcileProject", () => {});
     t.mock.method(editor.files, "remember", () => {});
     await editor.replace(d, true);

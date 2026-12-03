@@ -1,9 +1,9 @@
 import { message, type Message } from "../message.ts";
-import { type ClosedCurve, type GeoNode, type Point, type ResolvedDesign, type ResolvedGeoNode, type Design, type NodeQuantity, type ProfileCurve, type NodeRecords, type PointHolder } from "./v5.ts";
+import { type GeoNode, type Point, type ResolvedDesign, type ResolvedGeoNode, type Design, type NodeQuantity, type ProfileCurve, type NodeRecords, type PointHolder } from "./v5.ts";
 import { fieldSettings, heightId, seedId } from "./defaults.ts";
 import { canWrite, expandKeys, functionParameters, functionTable, numericValid } from "./functionTable.ts";
 import { readAt, type Address } from "./address.ts";
-import { check, DesignError, type DesignProblem, type Location } from "./problems.ts";
+import { check, DesignError, quotedLocation, type DesignProblem, type Location } from "./problems.ts";
 import { hasHandleSide, neighbor } from "./path.ts";
 import { curveGraph, nodeQuantities, nodeQuantityPath, profileGroups, type ProfileGroup } from "./curveReferences.ts";
 import { interpolates, needsNodeValue } from "./polyline.ts";
@@ -187,7 +187,7 @@ export function validateGeo(d: ResolvedDesign, allowBrokenReferences = false): D
         check(validFieldPrecision(precision), "errors.positiveFinite", at(["precision"]));
     }
     const problems: DesignProblem[] = [];
-    const upperPaths = new Map<string, ClosedCurve[]>();
+    const below = new Map<string, { node: ResolvedGeoNode; index: number }>();
     for (const [index, n] of d.geoNodes.entries()) {
         const at = (path: Address): { kind: "geo"; id: string; index: number; path: Address; } => ({ kind: "geo" as const, id: n.id, index, path });
         const valid = (ok: unknown, path: Address): void => check(ok, "errors.invalid", at(path));
@@ -209,17 +209,30 @@ export function validateGeo(d: ResolvedDesign, allowBrokenReferences = false): D
             valid(Array.isArray(c.outlines) && c.outlines.length > 0, ["construction", "outlines"]);
         }
         else {
-            valid(Array.isArray(c.of) && [1, 2].includes(c.of.length) && c.of.every(id => typeof id === "string") && new Set(c.of).size === c.of.length, ["construction", "of"]);
-            for (const ref of c.of) if (!upperPaths.has(ref)) missing(["construction", "of"], message("errors.missingBelow", { id: ref }));
+            const { along, outline, range, within } = c;
+            valid(typeof along === "string", ["construction", "along"]);
+            valid(outline === undefined || Number.isInteger(outline) && outline >= 0, ["construction", "outline"]);
+            valid(range === undefined || outline !== undefined && record(range) &&
+                typeof range.from === "string" && typeof range.to === "string" && range.from !== range.to, ["construction", "range"]);
+            valid(within === undefined || typeof within === "string" && within !== along, ["construction", "within"]);
             valid(validStripWidths(c.widths), ["construction", "widths"]);
-            if (c.range) {
-                const upper = [...upperPaths.keys()].reverse().find(id => c.of.some(ref => ref === id))!;
-                const { from, to } = c.range;
-                if (!upperPaths.get(upper)?.some(p => [from, to].every(id => p.nodes.some(v => v.id === id))))
-                    missing(["construction", "range"], message("errors.missingRange", { from, to }));
+            const upper = below.get(along);
+            if (!upper) missing(["construction", "along"], message("errors.missingBelow", { id: along }));
+            if (within !== undefined) {
+                const lower = below.get(within);
+                if (!lower) missing(["construction", "within"], message("errors.missingBelow", { id: within }));
+                else if (upper && lower.index > upper.index) missing(["construction", "within"], message("errors.withinAbove",
+                    { within: quotedLocation(lower.node.label), along: quotedLocation(upper.node.label) }));
+            }
+            if (upper && outline !== undefined) {
+                const source = upper.node.construction, path = source.type === "outline" ? source.outlines[outline] : undefined;
+                if (!path) missing(["construction", "outline"], message("errors.missingOutline",
+                    { name: quotedLocation(upper.node.label), index: String(outline + 1) }));
+                else if (range && ![range.from, range.to].every(id => path.nodes.some(v => v.id === id)))
+                    missing(["construction", "range"], message("errors.missingRange"));
             }
         }
-        upperPaths.set(n.id, c.type === "outline" ? c.outlines : []);
+        below.set(n.id, { node: n, index });
         if (f.type === "slope") valid(f.kind === "path" || f.kind === "radial", fn(["kind"]));
         for (const p of ps) {
             for (const key of expandKeys(f, p.key)) {

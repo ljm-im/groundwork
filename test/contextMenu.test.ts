@@ -48,7 +48,7 @@ test("Contour, curve and region menus follow the actual geometry and semantic ow
     assert.deepEqual(titles(menu(hit("vertex"))), [["节点类型", "闭合曲线"], ["区域", "地件"]]);
     assert.deepEqual(menu(hit("segment"))[0][1].items.map(i => i.name), ["插入节点"]);
     assert.deepEqual(titles(menu(hit("outline"))), [["闭合曲线"], ["区域", "地件"]]);
-    d.geoNodes.push(addLayer(d, "S", { type: "strip", of: ["T"], widths: [1, 2] }, { type: "blend" }));
+    d.geoNodes.push(addLayer(d, "S", { type: "strip", along: "T", widths: [1, 2] }, { type: "blend" }));
     const strip = contextMenuColumns(resolveDesign(d), selection("S"), true, hit("body"));
     assert.deepEqual(titles(strip), [["区域", "地件"]]);
     assert.deepEqual(names(strip), [["重选边", "复制地件", "禁用地件", "删除地件"]]);

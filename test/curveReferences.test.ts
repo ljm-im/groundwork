@@ -267,7 +267,8 @@ test("Copies keep node IDs, rebase internal holders and retain geometry shared o
     assert.equal(f.floor, "{geo:" + copy.id + ".ridges.1.h.p0}");
     assert.equal(expressionGraph(d).get("geo:" + copy.id + ".floor"), 14);
 
-    const strip = createStrip(d, [t.id], newTerrainName, { from: literalCurve(d, first).nodes[0].id, to: literalCurve(d, first).nodes[1].id });
+    const strip = createStrip(d, { along: t.id, outline: 0,
+        range: { from: literalCurve(d, first).nodes[0].id, to: literalCurve(d, first).nodes[1].id } }, newTerrainName);
     assert.deepEqual(copyGeo(d, strip, copyName, newGeometryName).construction, strip.construction);
     assert.doesNotThrow(() => parseDesign(d));
 });

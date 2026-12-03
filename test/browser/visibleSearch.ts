@@ -16,7 +16,7 @@ export function checkVisibleSearch(url: string): Promise<void> {
     d.fields["field-key"] = { label: "砂率" };
     d.geoNodes.push(
         { ...addLayer(d, "mountain-key", rect(1, 1, 8, 8), { type: "mountain", ridges: [], valleys: [], peaks: [] }), label: "山体乙" },
-        { ...addLayer(d, "strip-key", { type: "strip", of: [terrace.id], widths: [1, 2] }, { type: "blend" }), label: "过渡带丙" },
+        { ...addLayer(d, "strip-key", { type: "strip", along: terrace.id, widths: [1, 2] }, { type: "blend" }), label: "过渡带丙" },
         { ...addLayer(d, "field-writer", rect(2, 2, 7, 7), { type: "ground", value: 2 }, "field-key"), label: "覆盖区丁" }
     );
     d.marks.push(fixtureMark(d, { id: "mark-key", label: "测点", kind: "text", follow: "map", point: [25, 13] }),

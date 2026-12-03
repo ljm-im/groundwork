@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { parseDesign } from "../src/core/design/model.ts";
 import { resolveDesign } from "../src/core/design/parameters.ts";
 import { makeShape, rasterRegion, regionMaskAt, trace, type RegionShape, type Segment } from "../src/core/design/regions.ts";
-import { type Construction, type Point, type Strip } from "../src/core/design/v5.ts";
+import { type Construction, type Point } from "../src/core/design/v5.ts";
 import { clamp, createGrid, distance, eachCell, mixPoint, projection } from "../src/core/math/geometry.ts";
 import { indexSegments } from "../src/core/math/segmentIndex.ts";
 import { random } from "../src/core/math/noise.ts";
@@ -47,7 +47,7 @@ test("The segment index matches a linear scan at ties, bucket boundaries and ran
 
 test("Strip cross sections preserve the projected point and normal at equal distances", () => {
     const lower = shape("A", resolvedRect(-2, -3, 6, 3)), reach = 3;
-    const strip = shape("B", { type: "strip", of: ["A"], widths: [reach, reach] }, new Map([["A", lower]]));
+    const strip = shape("B", { type: "strip", along: "A", widths: [reach, reach] }, new Map([["A", lower]]));
     const next = random(41), points: Point[] = [[-2, -3], [6, -3], [2, 0], [2, -6], [2, -6 - 1e-12], [-5, -3]];
     for (let i = 0; i < 80; i++) points.push([next() * 16 - 6, next() * 16 - 8]);
     for (const p of points) {
@@ -68,33 +68,33 @@ test("Strip cross sections preserve the projected point and normal at equal dist
     }
 });
 
-test("A strip range takes the first outline containing both of its node IDs", () => {
+test("A strip range follows the explicit outline when placements share node IDs", () => {
     const d = syntheticDesign();
     d.geometry.A = { label: "A", independent: true, curve: rect(0, 0, 6, 3).outlines[0].curve };
     const first = { curve: "A", offset: [-12, 4] as Point }, second = { curve: "A", offset: [8, -9] as Point };
     const outlines = [first, second];
     d.geoNodes.push(addLayer(d, "A", { type: "outline", outlines }, { type: "flat", amount: 1 }),
-        addLayer(d, "B", { type: "strip", of: ["A"], widths: [1, 2], range: { from: "0", to: "1" } }, { type: "blend" }));
+        addLayer(d, "B", { type: "strip", along: "A", outline: 1, range: { from: "0", to: "1" }, widths: [1, 2] }, { type: "blend" }));
     const spine = (): Point[][] => {
         const [source, strip] = resolveDesign(parseDesign(d)).geoNodes.slice(-2);
         const upper = makeShape(source, new Map(), tolerance);
         return makeShape(strip, new Map([["A", upper]]), tolerance).spine!.map(({ a, b }) => [a, b]);
     };
-    assert.deepEqual(spine(), [[[-12, 4], [-6, 4]]]);
+    assert.deepEqual(spine(), [[[8, -9], [14, -9]]]);
     const source = d.geoNodes.at(-2)!;
     assert(source.construction.type === "outline");
     source.construction.outlines.reverse();
-    assert.deepEqual(spine(), [[[8, -9], [14, -9]]]);
+    assert.deepEqual(spine(), [[[-12, 4], [-6, 4]]]);
 });
 
 test("Nested strips trace the same ordered segments as a full scan", () => {
     const a = shape("A", { type: "outline", outlines: [polygon([[-8, -4], [2, -7], [8, 3], [-3, 9]])] });
     const b = shape("B", resolvedRect(-7, -8, 10, 10));
-    const c = shape("C", { type: "strip", of: ["A"], widths: [1, 2] }, new Map([["A", a]]));
+    const c = shape("C", { type: "strip", along: "A", widths: [1, 2] }, new Map([["A", a]]));
     const dense = (region: RegionShape): RegionShape => ({ ...region, reach: undefined, boundary: () => trace({ ...region, reach: undefined }, tolerance) });
     assert.deepEqual(c.boundary(), dense(c).boundary());
-    for (const references of [["C"], ["B", "C"]] satisfies Strip<number>["of"][]) {
-        const construction: Construction<number> = { type: "strip", of: references, widths: [.5, 1.5] };
+    for (const within of [undefined, "B"]) {
+        const construction: Construction<number> = { type: "strip", along: "C", within, widths: [.5, 1.5] };
         const d = shape("D", construction, new Map([["B", b], ["C", c]]));
         const e = shape("D", construction, new Map([["B", b], ["C", dense(c)]]));
         assert(d.spine!.length > 0);

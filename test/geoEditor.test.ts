@@ -13,7 +13,7 @@ import { resolveDesign } from "../src/core/design/parameters.ts";
 import { parseDesign, serializeDesign } from "../src/core/design/model.ts";
 import { defaultInputRange } from "../src/core/design/defaults.ts";
 import { History } from "../src/core/edit/history.ts";
-import { addField, addInput, copyGeo, createStrip, removalUses, removalUseName, defaultFunction, deleteGeo, stripUsers, enableGeo,
+import { addField, addInput, addOutline, copyGeo, createStrip, removalUses, removalUseName, defaultFunction, deleteGeo, stripUsers, enableGeo,
     nodeIds, rangeUsers, removeDeclaration, reorderGeo, stripRange, holdPoint, removeUnusedGeometry } from "../src/core/edit/geoNodes.ts";
 import { arcHandle, insertPathNode, moveHandle, penNode, setNodeMode, setSegment, shapePath } from "../src/core/edit/paths.ts";
 import { defaultArcBulge, flattenPath, segmentType } from "../src/core/design/path.ts";
@@ -93,16 +93,16 @@ test("Strip direction, whole outlines, shared edges, ordering and referenced del
     const options = { ids: [upper.id], anchors: ["0", "2"] };
     for (const [anchors, reverse, expected] of [[[], false, undefined], [["0", "2"], false, { from: "0", to: "2" }], [["0", "2"], true, { from: "2", to: "0" }]] as const) {
         historyEdit(d, () => {
-            const n = finishDraft(d, t, draft("strip", { ...options, anchors: [...anchors], reverse }));
+            const n = finishDraft(d, t, draft("strip", { ...options, outline: anchors.length ? 0 : undefined, anchors: [...anchors], reverse }));
             assert(n.construction.type === "strip");
             assert.deepEqual(n.construction.range, expected);
             assert.deepEqual(n.construction.widths, [0, 6]);
             assert.equal(n.function.type, "blend");
         });
     }
-    assert.throws(() => stripRange(["0"]), hasMessage("errors.sameEndpoint"));
+    assert.equal(stripRange(["0", "0"]), undefined);
     historyEdit(d, () => {
-        const n = createStrip(d, [lower.id, upper.id], newTerrainName, stripRange(options.anchors));
+        const n = createStrip(d, { along: upper.id, within: lower.id, outline: 0, range: stripRange(options.anchors) }, newTerrainName);
         assert.equal(d.geoNodes[2], n);
         assert.equal(n.function.type, "split");
         assert(n.construction.type === "strip");
@@ -111,6 +111,7 @@ test("Strip direction, whole outlines, shared edges, ordering and referenced del
     const saved = serializeDesign(d), dependent = stripUsers(d, upper.id);
     assert.equal(dependent.length, 4);
     assert.throws(() => reorderGeo(d, dependent[0].id, 0), hasMessage("errors.stripOrder"));
+    assert.throws(() => reorderGeo(d, lower.id, 1), hasMessage("errors.withinAbove"));
     assert.throws(() => deleteGeo(d, upper.id), hasMessage("errors.referenced"));
     assert.equal(serializeDesign(d), saved);
     historyEdit(d, () => reorderGeo(d, dependent[0].id, d.geoNodes.length - 1));
@@ -119,6 +120,46 @@ test("Strip direction, whole outlines, shared edges, ordering and referenced del
         assert(deleteGeo(d, upper.id));
         assert.deepEqual(d.geoNodes, [lower]);
     });
+});
+
+test("Deleting an outline keeps later strip and holder references attached and reports the removed outline", () => {
+    const d = syntheticDesign(), n = d.geoNodes[1], index = 0;
+    const path = rect(-18, -11, -10, -5).outlines[0].curve;
+    addOutline(d, n, path, newGeometryName);
+    const lost = createStrip(d, { along: n.id, outline: 0 }, newTerrainName);
+    const kept = createStrip(d, { along: n.id, outline: 1, range: { from: "1", to: "2" } }, newTerrainName);
+    const holder = addLayer(d, "H", { type: "outline", outlines: [{ ref: "{geo:T.construction.outlines.1}" }] }, { type: "flat", amount: 4 });
+    d.geoNodes.push(holder);
+    const points = (shape: Project, id: string): Point[] =>
+        shape.terrain.regions.get(id)!.shape.spine!.map(edge => edge.a);
+    const before = points(new Project(d), kept.id);
+    historyEdit(d, () => removeGeometryItem(d, n, ["construction", "outlines"], index));
+    assert(kept.construction.type === "strip" && lost.construction.type === "strip" && holder.construction.type === "outline");
+    assert.equal(kept.construction.outline, 0);
+    assert.deepEqual(holder.construction.outlines[0], { ref: "{geo:T.construction.outlines.0}" });
+    const project = new Project(parseDesign(d, true));
+    assert.deepEqual(points(project, kept.id), before);
+    assert.deepEqual(points(project, lost.id), []);
+    assert.equal(project.issues.find(i => i.geoNode === lost.id)?.message.key, "errors.missingOutline");
+    addOutline(d, n, path, newGeometryName);
+    assert.throws(() => parseDesign(d), hasMessage("errors.missingOutline"));
+});
+
+test("Confirming an unchanged strip source bypasses editing and history", async t => {
+    await import("../configs/register-svelte.ts");
+    const { Editor } = await import("../src/app/state/session.svelte.ts");
+    const d = syntheticDesign(), editor = new Editor(testTerrainClient());
+    const n = createStrip(d, { along: "T", outline: 0, range: { from: "1", to: "2" }, within: "G" }, newTerrainName);
+    Object.assign(editor, { map: { frame() {} } });
+    await editor.replace(d, true);
+    editor.history = new History(d);
+    const edit = t.mock.method(editor, "edit");
+    editor.setTool("strip", n.id);
+    assert(editor.drawingReady);
+    await editor.completeDrawing();
+    assert.equal(editor.tool, "select");
+    assert.equal(edit.mock.callCount(), 0);
+    assert.equal(editor.history.states.length, 1);
 });
 
 test("Declarations report all writers, nested inputs and marks, and bindings retain their effective values", () => {
@@ -180,7 +221,7 @@ test("Declarations report all writers, nested inputs and marks, and bindings ret
 
 test("Copies preserve node IDs and references, geometry moves together and range damage stays repairable", () => {
     const d = syntheticDesign(), n = d.geoNodes[1], path = (n.construction.type === "outline" ? literalCurve(d, n.construction.outlines[0]) : undefined)!;
-    const strip = createStrip(d, [n.id], newTerrainName, { from: path.nodes[0].id, to: path.nodes[2].id });
+    const strip = createStrip(d, { along: n.id, outline: 0, range: { from: path.nodes[0].id, to: path.nodes[2].id } }, newTerrainName);
     historyEdit(d, () => {
         const copy = copyGeo(d, n, copyName, newGeometryName);
         assert(copy.construction.type === "outline" && n.construction.type === "outline");
@@ -198,7 +239,8 @@ test("Copies preserve node IDs and references, geometry moves together and range
         assert.deepEqual(copy.construction, strip.construction);
     });
     const id = path.nodes[0].id;
-    assert.equal(rangeUsers(d, n.id, [id]).length, 2);
+    assert.equal(rangeUsers(d, n.id, 0, [id]).length, 2);
+    assert.equal(rangeUsers(d, n.id, 1, [id]).length, 0);
     historyEdit(d, () => {
         path.nodes.shift();
     });
@@ -256,7 +298,7 @@ for (const construction of ["outline", "strip"] as const) test("Default shore an
     await import("../configs/register-svelte.ts");
     const { Editor } = await import("../src/app/state/session.svelte.ts");
     const editor = new Editor(testTerrainClient()), d = syntheticDesign(), source = d.geoNodes[1];
-    const n = construction === "strip" ? createStrip(d, [source.id], newTerrainName, { from: "0", to: "1" }) : source;
+    const n = construction === "strip" ? createStrip(d, { along: source.id, outline: 0, range: { from: "0", to: "1" } }, newTerrainName) : source;
     Object.assign(editor, { map: { frame() {} } });
     await editor.replace(d, true);
     editor.history = new History(d);
@@ -319,7 +361,7 @@ test("Disabled layers match deletion byte for byte and active strips can still u
         same(cache.generate(d), generateTerrain(d));
         enableGeo(target, true);
     }
-    const band = createStrip(d, [n.id], newTerrainName);
+    const band = createStrip(d, { along: n.id }, newTerrainName);
     enableGeo(n, false);
     const project = new Project(d);
     assert(project.terrain.regions.get(band.id)!.cells.length > 0);

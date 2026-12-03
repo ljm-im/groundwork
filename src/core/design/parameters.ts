@@ -17,7 +17,7 @@ export type Slot = { key: string; owner: Owner; id: string; name: MessagePart; l
 export function geoParameter(node: GeoNode, path: Address): ReturnType<typeof functionParameters>[number] | undefined {
     const [group, ...key] = path;
     const c = node.construction;
-    if (group === "construction" && c.type === "strip") return stripWidths(c.of?.length === 2).find(p => matchesKey(p.key, key));
+    if (group === "construction" && c.type === "strip") return stripWidths(c.within !== undefined).find(p => matchesKey(p.key, key));
     if (group === "function" && Object.hasOwn(functionTable, node.function.type))
         return functionParameters(node.function).find(p => matchesKey(p.key, key));
 }
@@ -28,8 +28,8 @@ export function geoParameterName(d: Design, node: GeoNode, path: Address, contex
     const spec = geoParameter(node, path);
     if (!spec) return;
     const c = node.construction;
-    if (path[0] === "construction" && c.type === "strip" && c.of?.length === 2 && typeof path[2] === "number") {
-        const id = c.of[path[2]];
+    if (path[0] === "construction" && c.type === "strip" && c.within !== undefined && typeof path[2] === "number") {
+        const id = path[2] === 0 ? c.along : c.within;
         const label = d.geoNodes.find(n => n.id === id)?.label ?? id;
         return message("common.side", { name: context ? label : quotedLocation(label) });
     }
@@ -96,7 +96,7 @@ export function parameters(d: Design, geoIndex?: number, curves = curveGraph(d),
                 }
             }
         }
-        if (c?.type === "strip") for (const p of stripWidths(c.of?.length === 2)) {
+        if (c?.type === "strip") for (const p of stripWidths(c.within !== undefined)) {
             const path = ["construction", ...p.key];
             addGeo(path, path, p);
         }

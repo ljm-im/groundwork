@@ -45,7 +45,7 @@ async function loadExample(): Promise<Example> {
     design.geoNodes.push(addLayer(design, "S", rect(-40, 6, -20, 10), { type: "flat", amount: -5 }),
         addLayer(design, "B", rect(-40, 10, -20, 18), { type: "flat", amount: -3 }),
         addLayer(design, "F", rect(-30, -6, 30, 8), { type: "ground", value: .123456 }, "F"),
-        addLayer(design, "X", { type: "strip", of: ["missing"], widths: [1, 2] }, { type: "blend" }));
+        addLayer(design, "X", { type: "strip", along: "missing", widths: [1, 2] }, { type: "blend" }));
     const project = new Project(parseDesign(design, true)), zip = await exportProject(project, commit, exportLocale), files = readZip(zip);
     return { project, zip, files, info: readProject(files) };
 }

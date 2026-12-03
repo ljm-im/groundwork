@@ -11,7 +11,7 @@ export async function checkMapIssues(url: string): Promise<void> {
             addLayer(d, "G", rect(-60, -38, 60, 38), { type: "ground", value: 3 }),
             addLayer(d, "A", rect(-32, -13, -12, 12), { type: "flat", amount: 4 }),
             addLayer(d, "B", rect(18, -16, 40, 14), { type: "flat", amount: 0 }),
-            ...["X", "Y"].map(id => addLayer(d, id, { type: "strip", of: ["missing", "B"], widths: [3, 3] }, { type: "split" }))
+            ...["X", "Y"].map(id => addLayer(d, id, { type: "strip", along: "B", within: "missing", widths: [3, 3] }, { type: "split" }))
         ] };
         const { issues } = new Project(parseDesign(design, true));
         const warning = issues.find(i => i.severity === "warning")!, errors = issues.filter(i => i.severity === "error");

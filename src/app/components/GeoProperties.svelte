@@ -276,8 +276,9 @@
         return geoAt(d, id)?.label ?? id;
     }
     function stripSummary(construction: Strip): string {
-        const names = construction.of.map(id => "“" + nameOf(id) + "”");
-        const edge = names.length === 2 ? i18n.t("inspector.sharedEdge", { first: names[0], second: names[1] }) : i18n.t("inspector.outlineOf", { name: names[0] });
+        const name = i18n.t("common.quotedName", { name: nameOf(construction.along) });
+        const edge = construction.within === undefined ? i18n.t("inspector.outlineOf", { name }) :
+            i18n.t("inspector.sharedEdge", { first: name, second: i18n.t("common.quotedName", { name: nameOf(construction.within) }) });
         const range = construction.range;
         return range ? i18n.t("inspector.edgeRange", { edge, from: range.from, to: range.to }) : edge;
     }

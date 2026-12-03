@@ -7,15 +7,16 @@ import assert from "node:assert/strict";
 import { undeclaredDesignField } from "../configs/fixtureSchema.ts";
 import { designFixtures, fixtureOptions } from "../configs/read-fixture.ts";
 import { parseDesign, serializeDesign } from "../src/core/design/model.ts";
-import { type Design } from "../src/core/design/v5.ts";
+import { type Design, type Strip } from "../src/core/design/v5.ts";
 import { createDesign } from "../src/app/state/defaultNames.ts";
 import { fieldPrecision, fieldSettings } from "../src/core/design/defaults.ts";
 import { isBuiltinFunction } from "../src/core/design/functionTable.ts";
 import { resolveDesign } from "../src/core/design/parameters.ts";
 import { removeDeclaration, holdPoint } from "../src/core/edit/geoNodes.ts";
 import { declarationName } from "../src/app/state/declarations.ts";
-import { DesignError } from "../src/core/design/problems.ts";
+import { DesignError, quotedLocation } from "../src/core/design/problems.ts";
 import { generateTerrain } from "../src/core/terrain/terrain.ts";
+import { Project } from "../src/core/project.ts";
 import { fixtureMark, fixtureSection, syntheticDesign, rect, addLayer, polygon, literalCurve, fixtureCurve } from "./scenarios.ts";
 
 test("Version five opens atomically and older formats have a common version error", () => {
@@ -46,14 +47,51 @@ test("Geo references report their location and reject invalid field writers", ()
     n.function = { type: "flat", feather: 0, amount: "{input:absent}" };
     assert.throws(() => parseDesign(d), /amount.*errors.missingInput/);
     n.function = { type: "flat", amount: 1 };
-    n.construction = { type: "strip", of: ["N"], widths: [1, 1] };
-    assert.throws(() => parseDesign(d), /of.*errors.missingBelow/);
+    n.construction = { type: "strip", along: "N", widths: [1, 1] };
+    assert.throws(() => parseDesign(d), /along.*errors.missingBelow/);
     n.construction = p;
     literalCurve(d, p.outlines[0]).nodes.push(structuredClone(literalCurve(d, p.outlines[0]).nodes[0]));
     assert.throws(() => parseDesign(d), /nodes\[4\].id errors.duplicate/);
     literalCurve(d, p.outlines[0]).nodes.pop();
     n.id = d.geoNodes[0].id;
     assert.throws(() => parseDesign(d), /geoNodes\[2\].id/);
+});
+
+test("Strips validate their sources, outline and range against the stack", () => {
+    const d = syntheticDesign(), [ground, terrace] = d.geoNodes;
+    const other = rect(-17, -10, -12, -6).outlines[0];
+    for (const node of other.curve.nodes) node.id = "hole-" + node.id;
+    assert(terrace.construction.type === "outline");
+    terrace.construction.outlines.push(fixtureCurve(d, other));
+    const strip = addLayer(d, "S", { type: "strip", along: terrace.id, widths: [1, 2] }, { type: "blend" });
+    const base = strip.construction as Strip;
+    d.geoNodes.push(addLayer(d, "P", base, { type: "blend" }), strip, addLayer(d, "X", rect(0, 0, 4, 4), { type: "flat", amount: 1 }));
+    const range = { from: "0", to: "1" };
+    for (const change of [{ along: null }, { outline: -1 }, { outline: 0.5 }, { outline: "0" }, { range },
+        { outline: 0, range: { from: "0", to: "0" } }, { outline: 0, range: {} }, { within: terrace.id }, { within: 1 }]) {
+        strip.construction = { ...base, ...change } as Strip;
+        assert.throws(() => parseDesign(d, true), hasMessage("errors.invalid"));
+    }
+    const broken = [
+        [{ along: "absent" }, message("errors.missingBelow", { id: "absent" })],
+        [{ along: "X" }, message("errors.missingBelow", { id: "X" })],
+        [{ within: "absent" }, message("errors.missingBelow", { id: "absent" })],
+        [{ within: "X" }, message("errors.missingBelow", { id: "X" })],
+        [{ along: ground.id, within: terrace.id }, message("errors.withinAbove", { along: quotedLocation("G"), within: quotedLocation("T") })],
+        [{ outline: 2 }, message("errors.missingOutline", { name: quotedLocation("T"), index: "3" })],
+        [{ along: "P", outline: 0 }, message("errors.missingOutline", { name: quotedLocation("P"), index: "1" })],
+        [{ outline: 1, range }, message("errors.missingRange")]
+    ] as const;
+    for (const [change, detail] of broken) {
+        strip.construction = { ...base, ...change };
+        assert.throws(() => parseDesign(d), hasMessage(detail.key, detail.params));
+        const { issues, terrain } = new Project(parseDesign(d, true));
+        assert.deepEqual(issues.find(i => i.geoNode === strip.id)?.message, detail);
+        assert.equal(terrain.regions.get(strip.id)!.cells.length, 0);
+    }
+    strip.construction = { type: "strip", widths: [1, 2], within: ground.id, range, outline: 0, along: terrace.id };
+    const disk = serializeDesign(parseDesign(d));
+    assert.deepEqual(Object.keys(JSON.parse(disk).geoNodes[3].construction), ["type", "along", "outline", "range", "within", "widths"]);
 });
 
 test("Peak height has its own numeric address and its position is a coordinate", () => {

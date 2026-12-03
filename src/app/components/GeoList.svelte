@@ -41,7 +41,7 @@
                 onmouseenter={() => {
                     if (dragged !== undefined || editor.tool !== "select" || editor.gesture) return;
                     editor.hoverSelection({ kind: "geoNode", id: n.id });
-                    editor.hover(c.type === "strip" ? [...c.of] : []);
+                    editor.hover(c.type === "strip" ? c.within === undefined ? [c.along] : [c.along, c.within] : []);
                 }}
                 onmouseleave={() => {
                     editor.hoverSelection();
@@ -146,7 +146,8 @@
         return {
             name: i18n.t(functionTable[f.type].name),
             amount: f.type === "flat" ? flatAmount(n, f.amount) : undefined,
-            along: c.type === "strip" ? i18n.t("inspector.along", { names: c.of.map(id => "“" + (d.geoNodes.find(n => n.id === id)?.label ?? id) + "”").join("、") }) : undefined,
+            along: c.type === "strip" ? i18n.t("inspector.along", { names: [c.along, c.within].flatMap(id =>
+                id === undefined ? [] : [i18n.t("common.quotedName", { name: d.geoNodes.find(n => n.id === id)?.label ?? id })]).join("、") }) : undefined,
             field: n.field !== heightId ? declarationName(d, "field", n.field) ?? i18n.t("errors.missingField", { id: n.field }) : undefined
         };
     }
