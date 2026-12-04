@@ -37,7 +37,7 @@ export function startDrawing(e: Editor, tool: DrawTool, owner?: string, member?:
         }
         return { tool, owner, strip, nodes: [] };
     }
-    return { tool, owner, member, above: e.selection?.kind === "geoNode" ? e.selection.id : undefined, nodes: [] };
+    return { tool, owner, member, above: e.lastSelection?.kind === "geoNode" ? e.lastSelection.id : undefined, nodes: [] };
 }
 
 export function startCurveDrawing(e: Editor, tool: "redrawCurve" | "continueCurve", key: string, endpoint?: number, geometryPage = false): GeoDraft {

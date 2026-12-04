@@ -7,8 +7,8 @@ import { type SelectionPath } from "./selection.ts";
 type EditStep = {
     metadata?: Address;
     group?: symbol;
-    before?: SelectionPath | null;
-    after?: SelectionPath | null;
+    before?: readonly SelectionPath[];
+    after?: readonly SelectionPath[];
 };
 
 export class History {

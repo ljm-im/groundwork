@@ -38,7 +38,8 @@ type Frame = {
     localOrigin: Point;
     scale: number;
     selection: Selection | null;
-    selectionPath: View["selectionPath"];
+    selectionPath: View["selectionPaths"][number] | null;
+    selectionPaths: View["selectionPaths"];
     hoverPath?: View["hoverPath"];
     hovered?: Selection;
     geometry?: GeometryTarget;
@@ -142,7 +143,8 @@ async function observeCurveMap(): Promise<void> {
         probe.geometryFills = [];
         draw.call(this, view, theme);
         const localOrigin = this.screen([0, 0]), box = this.canvas.getBoundingClientRect();
-        const { root, holder, leaf } = selectionLayers(view.selectionPath), hover = selectionLayers(view.hoverPath);
+        const selectionPath = view.selectionPaths.length === 1 ? view.selectionPaths[0] : null;
+        const { root, holder, leaf } = selectionLayers(selectionPath), hover = selectionLayers(view.hoverPath);
         const target = (selection: typeof root, placed: typeof holder): GeometryTarget | undefined => {
             const owner = selection?.kind === "geoNode" && view.project.design.geoNodes.find(n => n.id === selection.id);
             return owner && placed ? holderTarget(owner, placed) : undefined;
@@ -154,7 +156,7 @@ async function observeCurveMap(): Promise<void> {
         probe.frame = {
             localOrigin, origin: [box.left + localOrigin[0], box.top + localOrigin[1]], scale: this.scale,
             selection: endpoint(root, holder) ?? null, hovered: endpoint(hover.root, hover.holder),
-            selectionPath: view.selectionPath, hoverPath: view.hoverPath,
+            selectionPath, selectionPaths: view.selectionPaths, hoverPath: view.hoverPath,
             geometry, vertex: probe.editor?.vertex, outline: leaf?.kind === "holder" && holder?.group === "outlines" ? holder.index : undefined,
             hoverPart: hoverRole ? { role: hoverRole } : undefined,
             section: view.project.design.sections.find(section => section.id === "Q")?.points
@@ -201,7 +203,7 @@ type CurveMap = Chromium & {
     nodeTitles: () => Promise<string[]>;
     pixels: (f: Frame, [x, y]: Point, local?: boolean) => Point;
     tap: (p: Point, modifiers?: number, button?: string, count?: number) => Promise<void>;
-    tapLayer: (p: Point, kind: NonNullable<View["selectionPath"]>[number]["kind"], owner?: string) => Promise<void>;
+    tapLayer: (p: Point, kind: View["selectionPaths"][number][number]["kind"], owner?: string) => Promise<void>;
     drag: (p: Point, modifiers?: number, preview?: () => Promise<void>) => Promise<void>;
     tool: (category: "\u5730\u4EF6" | "\u6807\u8BB0", id: string) => Promise<void>;
     open: (first?: boolean) => Promise<void>;
@@ -247,7 +249,7 @@ function curveMap(browser: Chromium, design: Design, name: string, url: string):
         await mouse("mouseReleased", at, modifiers, button, count);
         await paint();
     }
-    async function tapLayer(p: Point, kind: NonNullable<View["selectionPath"]>[number]["kind"], owner?: string): Promise<void> {
+    async function tapLayer(p: Point, kind: View["selectionPaths"][number][number]["kind"], owner?: string): Promise<void> {
         for (let i = 0; i < 4; i++) {
             await tap(p);
             const path = (await frame()).selectionPath;

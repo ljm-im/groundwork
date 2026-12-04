@@ -12,7 +12,7 @@ import { addLayer, fixtureMark, fixtureSection, literalCurve, openCurve, rect, s
 
 const view = (project: Project, layers: Partial<MapView["layers"]>): MapView => ({
     project: project.view(), layers: { ...layerDefaults, ...layers }, grid: gridDefaults,
-    authored: project.design, curves: curveGraph(project.design), selectionPath: null, displayField: "height"
+    authored: project.design, curves: curveGraph(project.design), selectionPaths: [], displayField: "height"
 });
 
 test("Text marks read the current field at their map position", () => {
@@ -181,7 +181,7 @@ test("Selection and hover use the same strokes at each map layer", t => {
         assert(strokes.filter(s => s.alpha === hoverAlpha).every(s => s.color === accent));
         if (path[0].kind === "section" && path.length === 1)
             assert.equal(dots.filter(dot => dot.color === accent && dot.alpha === hoverAlpha).length, 2);
-        draw({ selectionPath: path });
+        draw({ selectionPaths: [path] });
         const selectedStroke = [width, dashes, 1];
         assert.deepEqual(highlights(), segment ? [[2, [], 1], selectedStroke] : [selectedStroke], JSON.stringify(path));
         assert.deepEqual(fills, selectionFill);
@@ -199,7 +199,7 @@ test("Selection and hover use the same strokes at each map layer", t => {
         [endpointPath, [-10, 9]]
     ];
     for (const [path, [x, y]] of points) for (const state of ["selected", "hovered"] as const) {
-        draw(state === "selected" ? { selectionPath: path } : { hoverPath: path });
+        draw(state === "selected" ? { selectionPaths: [path] } : { hoverPath: path });
         const selected = state === "selected";
         const handleFills = dots.filter(dot => dot.center[0] === x && dot.center[1] === y).map(({ color, alpha }) => [color, alpha]);
         assert.deepEqual(handleFills, selected ? [[accent, 1]] : [[colors.bgPanel, 1], [accent, hoverAlpha]]);
@@ -210,7 +210,7 @@ test("Selection and hover use the same strokes at each map layer", t => {
     const vertex: SelectionPath = [...outline, { kind: "vertex", nodeId: closed.nodes[0].id }];
     const ridgeVertex: SelectionPath = [...ridge, { kind: "vertex", nodeId: line.nodes[0].id }];
     for (const [path, fill] of [[vertex, [.1]], [ridgeVertex, []]] as const) {
-        draw({ selectionPath: path });
+        draw({ selectionPaths: [path] });
         assert.deepEqual(fills, fill);
         assert.deepEqual(highlights(), [[2, [], 1]]);
         assert.equal(dots.filter(dot => dot.color === accent && dot.alpha === 1).length, 1);
@@ -222,14 +222,14 @@ test("Selection and hover use the same strokes at each map layer", t => {
 
     draw({ hoverPath: shore, layers: { ...base.layers, geoNodes: true } });
     assert.equal(strokes.filter(s => s.color === colors.parameterGeometry).length, 2, "Both the ridge and the hovered shore are purple");
-    draw({ selectionPath: vertex, hoverPath: outline });
+    draw({ selectionPaths: [vertex], hoverPath: outline });
     assert.deepEqual(fills, [.1]);
     assert.deepEqual(highlights(), [[4, [], hoverAlpha], [2, [], 1]]);
 
     const layers = { ...base.layers, geometry: true };
     draw({ hoverPath: [section], layers });
     assert.equal(dots.length, 6, "Two hovered endpoints over two idle independent points");
-    draw({ selectionPath: [section, endpoint], layers });
+    draw({ selectionPaths: [[section, endpoint]], layers });
     assert.equal(dots.length, 3, "The selected endpoint replaces its idle independent point at the same location");
 
     const placed = { id: closedId, curve: closed, offset: [0, 0] as Point };
@@ -237,7 +237,7 @@ test("Selection and hover use the same strokes at each map layer", t => {
     const draft: GeoDraft = { tool: "redrawCurve", nodes: [],
         curve: { key: "A", name: "A", original: closed, pen: "boundary", requiredClosed: true, pick: { label: "轮廓" } } };
     const choices = [{ key: "A", placements: [placed] }, { key: "B", placements: [loose] }];
-    const displayed = { selectionPath: outline, layers: { ...layers, geoNodes: true } };
+    const displayed = { selectionPaths: [outline], layers: { ...layers, geoNodes: true } };
     draw(displayed);
     const before = { fills: fills.slice(), strokes: strokes.slice(), dots: dots.slice() };
     draw({ ...displayed, draft, curveChoices: choices });

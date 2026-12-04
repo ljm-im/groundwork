@@ -5,7 +5,7 @@ import { distance } from "../../core/math/geometry.ts";
 import { moveHandle, moveSection, sectionHandlePoint } from "../../core/edit/controls.ts";
 import { commitControl, controlPreview } from "../../core/edit/geoControls.ts";
 import { localPoint as geometryLocalPoint } from "../../core/edit/curveEdits.ts";
-import { geometrySelectionPath, selectionLayers } from "../../core/edit/selection.ts";
+import { selectionLayers } from "../../core/edit/selection.ts";
 import { doubleClickTools, draftPointer, undoStripStep, updatePreview } from "./geoTools.ts";
 import { controlSnap, sectionSnap, type SnapModifiers } from "./mapSnaps.ts";
 import { type GeoDraft } from "../../core/edit/types.ts";
@@ -23,7 +23,7 @@ export function attachController(editor: session.Editor, canvas: HTMLCanvasEleme
     const wheel = wheelInput();
     let pinchScale = 0;
     const dragThreshold = 3;
-    let hoverFrame = 0, hoverPoint: Point | undefined, hoverAlternate = false;
+    let hoverFrame = 0, hoverPoint: Point | undefined, hoverAlternate = false, hoverShift = false;
     let pointerInside = false, spaceHeld = false;
     let lastPointer: { screen: Point; pointerId: number } | undefined;
     canvas.addEventListener("pointerenter", () => pointerInside = true, { signal });
@@ -65,16 +65,25 @@ export function attachController(editor: session.Editor, canvas: HTMLCanvasEleme
         if (hoverPoint) hoverFrame ||= requestAnimationFrame(updateHover);
     }
 
-    function pick(screen: Point, alternate: boolean, hover = false): ReturnType<typeof nextMapHit> | { issues: Issue[] } {
-        const view = editor.mapView!, hits = map.objectHits(view, screen);
+    function pick(screen: Point, alternate: boolean, shift: boolean, hover = false): ReturnType<typeof nextMapHit> | { issues: Issue[] } {
+        const view = editor.mapView!, type = editor.selectionType;
+        if (type && (shift || editor.selectionPaths.length > 1)) {
+            for (const target of map.hitsOfType(view, screen, type)) {
+                if (shift && alternate && editor.isSelected(target.path)) continue;
+                if (shift || editor.isSelected(target.path)) return { ...target, fullPath: target.path };
+                break;
+            }
+            if (shift) return;
+        }
+        const hits = map.objectHits(view, screen), active = editor.selectionPaths.at(-1) ?? null;
         let hit: ReturnType<typeof nextMapHit>;
         if (hover) {
-            const preview = mapHoverHit(hits, view.selectionPath, editor.pausedHoverPath, alternate);
+            const preview = mapHoverHit(hits, active, editor.pausedHoverPath, alternate);
             editor.pausedHoverPath = preview.paused;
             hit = preview.hit;
             if (!hit) return;
         }
-        else hit = nextMapHit(hits, view.selectionPath, alternate);
+        else hit = nextMapHit(hits, active, alternate);
         if (!alternate && (!hit || hit.path.length === 1 || editor.tab === "issues") &&
             hit?.path[0].kind !== "mark" && !selectionLayers(hit?.path).part) {
             const issues = map.issueHits(view, screen);
@@ -88,11 +97,11 @@ export function attachController(editor: session.Editor, canvas: HTMLCanvasEleme
         const reading = map.sectionLineReading(editor.mapView, hoverPoint, editor.plotSections);
         if (reading) editor.readSection(reading.section, reading.s, "map");
         else editor.clearSectionReading("map");
-        const hit = pick(hoverPoint, hoverAlternate, true);
+        const hit = pick(hoverPoint, hoverAlternate, hoverShift, true);
         if (!hit || "issues" in hit) return editor.hoverSelection();
-        const { part } = selectionLayers(hit.path), role = part && hit.control?.role, selected = editor.selectionPath;
-        const path = hit.pointCurve && part && selected ? [...geometrySelectionPath(selected), part] as const : hit.path;
-        editor.hoverSelectionPath(path, role === "in" || role === "out" || role === "arc" ? role : undefined);
+        const { part } = selectionLayers(hit.path), role = part && hit.control?.role;
+        const path = hit.pointCurve && part ? [...hit.pointCurve.placement, part] as const : hit.path;
+        editor.hoverSelectionPath(path, role === "in" || role === "out" || role === "arc" ? role : undefined, hoverShift);
     }
     function selectionChanged(): void {
         if (!hoverPoint) return;
@@ -105,8 +114,9 @@ export function attachController(editor: session.Editor, canvas: HTMLCanvasEleme
     }
     editor.selectionChanged = selectionChanged;
     function hoverModifier(ev: KeyboardEvent): void {
-        if (ev.key !== "Alt" || hoverAlternate === ev.altKey) return;
+        if (ev.key !== "Alt" && ev.key !== "Shift" || hoverAlternate === ev.altKey && hoverShift === ev.shiftKey) return;
         hoverAlternate = ev.altKey;
+        hoverShift = ev.shiftKey;
         if (hoverPoint) hoverFrame ||= requestAnimationFrame(updateHover);
     }
     canvas.addEventListener("contextmenu", ev => {
@@ -146,10 +156,14 @@ export function attachController(editor: session.Editor, canvas: HTMLCanvasEleme
             return;
         }
     }
-    function selectClick(screen: Point, alternate: boolean): void {
+    function selectClick(screen: Point, alternate: boolean, shift: boolean): void {
         if (!editor.mapCurrent) return;
-        const hit = pick(screen, alternate);
-        if (hit && "issues" in hit) editor.pickMarkers(hit.issues);
+        const toggle = shift && editor.selectionPaths.length > 0;
+        const hit = pick(screen, alternate, shift);
+        if (toggle) {
+            if (hit && "path" in hit) editor.toggleSelection(hit.path);
+        }
+        else if (hit && "issues" in hit) editor.pickMarkers(hit.issues);
         else editor.selectMapPath(hit?.path ?? null, hit?.fullPath);
         if (hoverPoint) hoverFrame ||= requestAnimationFrame(updateHover);
     }
@@ -158,7 +172,7 @@ export function attachController(editor: session.Editor, canvas: HTMLCanvasEleme
         editor.clearSectionReading("map");
         if (!editor.mapCurrent) return;
         const view = editor.mapView!, p = map.world(...screen), pointer = down.pointerId;
-        const hit = dragMapHit(map.objectHits(view, screen, "drag"), view.selectionPath);
+        const hit = dragMapHit(map.objectHits(view, screen, "drag"), editor.selectionPaths.at(-1) ?? null);
         const h = hit?.handle, sectionEnd = h?.kind === "section";
         const label = !sectionEnd && !selectionLayers(hit?.path).part && !map.markHits(...screen).next().value && map.hitLabel(...screen);
         if (label) {
@@ -170,7 +184,7 @@ export function attachController(editor: session.Editor, canvas: HTMLCanvasEleme
         const { root, leaf, part } = selectionLayers(hit.path);
         if (!root || !leaf) return;
         if (sectionEnd) {
-            const selected = view.selectionPath?.[0];
+            const selected = editor.selection;
             if (selected?.kind !== "section" || selected.id !== root.id) editor.selectPath([root]);
         }
         else if (!part || !hitsCurveControl(hit)) editor.selectPath(hit.path);
@@ -262,7 +276,7 @@ export function attachController(editor: session.Editor, canvas: HTMLCanvasEleme
             }
             return;
         }
-        if (ev.altKey || editor.tool !== "select") return;
+        if (ev.altKey || ev.shiftKey || editor.tool !== "select" || editor.selectionPaths.length > 1) return;
         ev.preventDefault();
         const view = editor.mapView!;
         const hit = map.curvePartHit(view, map.world(...localPoint(ev)), true);
@@ -283,6 +297,7 @@ export function attachController(editor: session.Editor, canvas: HTMLCanvasEleme
         if (editor.tool === "select" && pointerInside) {
             hoverPoint = screen;
             hoverAlternate = ev.altKey;
+            hoverShift = ev.shiftKey;
         }
         if (spaceHeld && !editor.gesture) return;
         if (press && press.state !== "active" && press.down.pointerId === ev.pointerId && !press.up) {
@@ -457,8 +472,9 @@ export function attachController(editor: session.Editor, canvas: HTMLCanvasEleme
                 if (ev.pointerType !== "touch") {
                     hoverPoint = screen;
                     hoverAlternate = ev.altKey;
+                    hoverShift = ev.shiftKey;
                 }
-                selectClick(current.selectFrom, ev.altKey);
+                selectClick(current.selectFrom, ev.altKey, ev.shiftKey);
             }
             else if (!editor.busy) {
                 if (!current.dragged) beginSelectionDrag(current.down, current.selectFrom);

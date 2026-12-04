@@ -148,7 +148,7 @@
         detail?: Snippet;
         actions?: Snippet;
         actionsWidth?: string;
-        select?: () => void;
+        select?: (event: MouseEvent) => void;
         onmenu?: (event: MouseEvent) => void;
         ondragstart?: (event: DragEvent) => void;
         ondragend?: () => void;

@@ -48,12 +48,13 @@ async function observeCurveEditing(): Promise<void> {
         draw.call(this, view, theme);
         const canvas = document.querySelector("#map")!.getBoundingClientRect(), [x, y] = this.screen([0, 0]);
         const dragged = view.dragNode?.function;
-        const { root, holder, part } = selectionLayers(view.selectionPath);
+        const selectionPath = view.selectionPaths.length === 1 ? view.selectionPaths[0] : null;
+        const { root, holder, part } = selectionLayers(selectionPath);
         const owner = root?.kind === "geoNode" ? view.project.design.geoNodes.find(n => n.id === root.id) : undefined;
         const geometry = owner && holder ? holderTarget(owner, holder) : undefined;
         const curve = owner && geometry ? geometryPath(owner, geometry.index) : undefined;
         const vertex = curve && part && geometry ? partControl(curve, part, geometry.index) : undefined;
-        probe.frame = { origin: [canvas.left + x, canvas.top + y], scale: this.scale, selected: root?.id, selectionPath: view.selectionPath,
+        probe.frame = { origin: [canvas.left + x, canvas.top + y], scale: this.scale, selected: root?.id, selectionPath,
             geometry, vertex, ridgePreview: dragged?.type === "mountain" ? dragged.ridges[0].curve : undefined,
             section: view.project.design.sections.find(s => s.id === "Q")?.points,
             height: sampleField(view.project.terrain, "height", [-23, 5]) };

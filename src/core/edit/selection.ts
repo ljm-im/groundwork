@@ -13,6 +13,22 @@ export type CurvePartLayer = { kind: "vertex" | "segment"; nodeId: string };
 type ChildLayer = HolderLayer | GeometryLayer | CurvePartLayer;
 export type SelectionPath = readonly [Selection, ...ChildLayer[]];
 
+export type SelectionType = Exclude<Selection["kind"], "geometry" | "mark"> | HolderGroup | CurvePartLayer["kind"] |
+    "point" | "curve" | "text" | "scale";
+
+export function selectionType(design: Design, path: SelectionPath): SelectionType | undefined {
+    const leaf = path.at(-1)!;
+    switch (leaf.kind) {
+        case "holder": return leaf.group;
+        case "geometry": {
+            const item = geometryAt(design, leaf.id);
+            return item && ("point" in item ? "point" : "curve");
+        }
+        case "mark": return design.marks.find(mark => mark.id === leaf.id)?.kind;
+        default: return leaf.kind;
+    }
+}
+
 export const holderLayer = (group: HolderGroup, index = 0): HolderLayer => ({ kind: "holder", group, index });
 
 type SelectionLayers = {
@@ -46,6 +62,10 @@ export function commonSelectionLength(a: SelectionPath, b: SelectionPath): numbe
 
 export function includesSelection(path: SelectionPath, prefix: SelectionPath): boolean {
     return commonSelectionLength(path, prefix) === prefix.length;
+}
+
+export function sameSelection(a: SelectionPath, b: SelectionPath): boolean {
+    return a.length === b.length && includesSelection(a, b);
 }
 
 export function selectionPrefix(path: SelectionPath, length: number): SelectionPath {
@@ -172,6 +192,22 @@ export function validSelection(design: Design, graph: ReturnType<typeof curveGra
         return selectionPrefix(path, holder ? 2 : 1);
     if (part && (!("curve" in item) || !partControl(item.curve, part, -1))) return geometrySelectionPath(path);
     return path;
+}
+
+export function validSelectionGroup(design: Design, graph: ReturnType<typeof curveGraph>, paths: readonly SelectionPath[]): readonly SelectionPath[] {
+    const kept: SelectionPath[] = [];
+    let type: SelectionType | undefined;
+    for (const path of paths.toReversed()) {
+        if (validSelection(design, graph, path) !== path) continue;
+        const candidate = selectionType(design, path);
+        type ??= candidate;
+        if (candidate && candidate === type && !kept.some(other => sameSelection(path, other))) kept.push(path);
+    }
+    return kept.length === paths.length ? paths : kept.reverse();
+}
+
+export function selectionParents(paths: readonly SelectionPath[]): SelectionPath[] {
+    return paths.flatMap(path => path.length > 1 ? [selectionPrefix(path, path.length - 1)] : []);
 }
 
 export function partControl(curve: Curve, part: CurvePartLayer, path: number, role: GeoControl["role"] = part.kind): GeoControl | undefined {

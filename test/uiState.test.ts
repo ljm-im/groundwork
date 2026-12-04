@@ -81,7 +81,7 @@ test("Visible map controls follow the selected landform, holder or curve", async
     }
     const hit = (point: Point): MapHit => [...map.objectHits(editor.mapView!, map.screen(point))].find(h => h.path[0].id === "A")!;
     const click = (point: Point): SelectionPath | undefined => nextMapHit(map.objectHits(editor.mapView!, map.screen(point)), editor.selectionPath)?.path;
-    const shown = (): (import("../src/core/edit/types.ts").HolderLayer | undefined)[] => visibleControlCurves(editor.mapView!).map(({ holder }) => holder);
+    const shown = (): (import("../src/core/edit/types.ts").HolderLayer | undefined)[] => visibleControlCurves(editor.mapView!).map(({ path }) => selectionLayers(path).holder);
     const vertex: Point = [-16, 10], edge: Point = [-16, 8], ridgeNode: Point = [-12, 10];
     const path = hit(vertex).path, ridge = hit(ridgeNode).path;
     assert.equal(path.length, 3);
@@ -258,8 +258,8 @@ test("Every map tool supplies ordered primary hints and a shared navigation foot
         assert.deepEqual(items.slice(-2).map(item => item.text), ["拖动平移", "缩放"], key);
     }
     const selected = drawingHint("select").filter(item => item.primary);
-    assert.deepEqual(selected.map(item => item.text), ["逐层选中", "退回一层", "切换重叠的对象"]);
-    assert.deepEqual(selected.map(item => item.glyphs), [[{ mouse: "left" }], [{ key: "Esc" }], [{ key: "Alt" }, "plus", { mouse: "left" }]]);
+    assert.deepEqual(selected.map(item => item.text), ["逐层选中", "加选或取消选中", "退回一层"]);
+    assert.deepEqual(selected.map(item => item.glyphs), [[{ mouse: "left" }], [{ key: "Shift" }, "plus", { mouse: "left" }], [{ key: "Esc" }]]);
     assert(drawingHint("continueCurve").some(item => item.text === "删除上一个节点" &&
         item.glyphs.some(glyph => typeof glyph === "object" && "key" in glyph && glyph.key === "Backspace")));
     assert.deepEqual(numberPreviewHint(.4)[0]?.text, "拖动中按 0.4 m 间距预览");
@@ -1048,7 +1048,7 @@ test("Dragging a visible curve control keeps the selection through undo and redo
         assert.deepEqual(after.slice(1), before.slice(1));
         assert.deepEqual(editor.selectionPath, path);
         assert.equal(editor.propertyTab, tab);
-        assert.deepEqual(editor.history.editStep(false), { before: path, after: path });
+        assert.deepEqual(editor.history.editStep(false), { before: [path], after: [path] });
 
         await editor.navigate(false);
         assert.deepEqual(editor.selectionPath, path);
@@ -1060,7 +1060,7 @@ test("Dragging a visible curve control keeps the selection through undo and redo
     }
 });
 
-test("Escape and history preserve hierarchy, truncating a missing holder and blocking deletion of a shared geometry", async t => {
+test("Escape and history preserve hierarchy, dropping a missing holder and blocking deletion of a shared geometry", async t => {
     const { Editor } = await import("../src/app/state/session.svelte.ts");
     const d = overlappingLandforms(), editor = new Editor(testTerrainClient());
     t.mock.method(editor, "reconcileProject", () => {});
@@ -1107,8 +1107,8 @@ test("Escape and history preserve hierarchy, truncating a missing holder and blo
     assert.deepEqual(open(), [root, holder]);
     await editor.navigate(true);
     assert.deepEqual(open(), [root]);
-    await editor.replace(editor.project.design, false, path);
-    assert.deepEqual(open(), [root]);
+    await editor.replace(editor.project.design, false, [path]);
+    assert.equal(open(), null);
     editor.dispose();
 });
 

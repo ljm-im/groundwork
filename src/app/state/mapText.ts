@@ -38,8 +38,9 @@ const finishAngle = hint(i18n.t("drawing.finishAngle"), [left], true);
 const point = (label: string): HintItem[] => [hint(i18n.t("drawing.place", { name: label }), [left], true), cancel];
 
 export const hints: Record<Tool, readonly HintItem[]> = {
-    select: [hint(i18n.t("drawing.select"), [left], true), hint(i18n.t("drawing.backLevel"), [esc], true),
-        hint(i18n.t("drawing.cycleSelection"), [alt, "plus", left], true), hint(i18n.t("drawing.openMenu"), [right])],
+    select: [hint(i18n.t("drawing.select"), [left], true), hint(i18n.t("drawing.toggleSelection"), [shift, "plus", left], true),
+        hint(i18n.t("drawing.backLevel"), [esc], true),
+        hint(i18n.t("drawing.cycleSelection"), [alt, "plus", left]), hint(i18n.t("drawing.openMenu"), [right])],
     pen: closedPen,
     rect: [hint(i18n.t("drawing.dragCorners"), [left], true), cancel, square, noSnap],
     circle: [radius, cancel],

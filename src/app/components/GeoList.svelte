@@ -33,8 +33,8 @@
                 muted={!!n.disabled}
                 outside={!!anchor && stack.indexOf(n) < hiddenCount}
                 referenced={editor.hoverRefs.includes(n.id)}
-                selected={editor.selection?.kind === "geoNode" && editor.selection.id === n.id}
-                select={() => editor.focus("geoNode", n.id)}
+                selected={editor.rowSelected("geoNode", n.id)}
+                select={event => editor.selectRow("geoNode", n.id, event.shiftKey)}
                 onmenu={event => editor.openMenu({ kind: "geoNode", id: n.id }, event)}
                 ondragstart={e => start(e, n.id)}
                 ondragend={clear}
@@ -162,6 +162,8 @@
     }
     const mime = "application/x-groundwork-stack";
     function start(e: DragEvent, id: string | null): void {
+        if (id !== null && editor.selectionPaths.length > 1 && editor.isSelected([{ kind: "geoNode", id }]))
+            editor.select({ kind: "geoNode", id });
         editor.hoverSelection();
         editor.hover([]);
         dragged = id;

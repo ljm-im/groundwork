@@ -5,7 +5,8 @@ import { type ProjectView } from "../../core/project.ts";
 import { TerrainClient, type ProjectModel } from "./terrainClient.ts";
 import { History } from "../../core/edit/history.ts";
 import { existsSelection, holderForTarget, holderLayer, holderTarget, includesSelection, partControl,
-    placementRedrawLabel, placementSelection, pointSlotForSelection, selectionLayers, selectionPlacement, selectionPrefix, validSelection, withCurvePart,
+    placementRedrawLabel, placementSelection, pointSlotForSelection, sameSelection, selectionLayers, selectionParents, selectionPlacement, selectionPrefix, selectionType,
+    validSelection, validSelectionGroup, withCurvePart,
     type HolderGroup, type HolderLayer, type PointTarget, type SelectionPath } from "../../core/edit/selection.ts";
 import { copyAt, readAt, writeAt, type Address } from "../../core/design/address.ts";
 import { readDisplaySettings, saveDisplaySettings } from "./layers.ts";
@@ -81,7 +82,14 @@ export class Editor {
         return drawingStatus(this.tool, name, owner, member, strip && stripDescription(d, strip), curve, point);
     });
     drawingReady = $derived(this.geoDraft ? drawingReady(this.geoDraft) : false);
-    selectionPath = $state.raw<SelectionPath | null>(null);
+    private selectedPaths = $state.raw<readonly SelectionPath[]>([]);
+    selectionPaths = $derived(this.selectedPaths);
+    selectionPath = $derived(this.selectedPaths.length === 1 ? this.selectedPaths[0] : null);
+    lastSelection = $derived(this.selectedPaths.at(-1)?.[0] ?? null);
+    selectionType = $derived.by(() => {
+        const path = this.selectedPaths.at(-1);
+        return path && selectionType(this.project.design, path);
+    });
     pausedHoverPath?: SelectionPath;
     selectionChanged?: () => void;
     private layersSelected = $derived(selectionLayers(this.selectionPath));
@@ -102,6 +110,7 @@ export class Editor {
     displayField = $state(heightId);
     private hoverPath = $state.raw<SelectionPath>();
     private hoverHandle = $state<"in" | "out" | "arc">();
+    private hoverSelected = $state(false);
     geometryPage = $derived.by(() => {
         const { root, holder, geometry, part } = this.layersSelected;
         if (!root || !geometry && !part) return;
@@ -138,8 +147,7 @@ export class Editor {
         if (!project || !(draft?.curve?.pick || draft?.point?.target)) return [];
         const graph = this.curves, empty = !hasSamples(project.terrain);
         const showsOutline = draft.point?.target ? showsGeoBoundary : showsGeoRegion;
-        const display = { layers: this.layers, selectionPath: this.selectionPath };
-        const { root, holder } = selectionLayers(display.selectionPath);
+        const display = { layers: this.layers, selectionPaths: this.selectedPaths };
         const nodes = new Map(project.design.geoNodes.map(n => [n.id, n]));
         return [...graph.slots.values()].flatMap(slot => {
             if (slot.holder) return [];
@@ -147,8 +155,11 @@ export class Editor {
                 const node = nodes.get(placement.location.id);
                 if (!node || !placement.active) return false;
                 if (placement.index < 0) return showsParameterGeometry(display, node);
-                return showsOutline(node, display.layers, empty) || root?.kind === "geoNode" && root.id === node.id &&
-                    (!holder || holder.group === "outlines" && holder.index === placement.index);
+                return showsOutline(node, display.layers, empty) || display.selectionPaths.some(path => {
+                    const { root, holder } = selectionLayers(path);
+                    return root?.kind === "geoNode" && root.id === node.id &&
+                        (!holder || holder.group === "outlines" && holder.index === placement.index);
+                });
             });
             const ownPosition = display.layers.geometry && !!geometryAt(project.design, slot.id)?.independent;
             const placements = this.curvePlacements(slot, visible, ownPosition);
@@ -267,13 +278,13 @@ export class Editor {
         return { ...design, sections, marks };
     });
     plotSections = $derived(this.sectionPanelOpen ? this.mapDesign?.sections.filter(section =>
-        this.selection?.kind !== "section" || section.id === this.selection.id) ?? [] : []);
+        this.lastSelection?.kind !== "section" || section.id === this.lastSelection.id) ?? [] : []);
     mapView = $derived.by((): MapView | null => {
         if (!this.mapProject) return null;
         const draft = this.geoDraft;
         return {
             project: { ...this.mapProject, design: this.mapDesign! }, authored: this.project.design, curves: this.curves,
-            selectionPath: this.selectionPath, hoverPath: this.hoverPath, hoverHandle: this.hoverHandle,
+            selectionPaths: this.selectedPaths, hoverPath: this.hoverPath, hoverHandle: this.hoverHandle, hoverSelected: this.hoverSelected,
             draft: draft && { ...draft, nodes: [...draft.nodes], strip: draft.strip && { ...draft.strip, anchors: [...draft.strip.anchors] } },
             dragNode: this.dragNode, dragGeometry: this.dragGeometry, dragNodes: this.dragPreview?.nodes, dragCurve: this.dragPreview?.curve,
             dragControl: this.dragCommitting ? undefined : this.dragPreview?.control,
@@ -327,8 +338,8 @@ export class Editor {
         const page = root === this.selection ? this.geometryPage : undefined;
         return page?.point && "node" in page.point ? { kind: "geometry", id: page.id } as const : root;
     }
-    private restoreSelection(path: SelectionPath | null): void {
-        this.setSelectionPath(path);
+    private restoreSelection(paths: readonly SelectionPath[]): void {
+        this.setSelectionPaths(validSelectionGroup(this.project.design, this.curves, paths));
         if (this.selectionPath && this.selectionPath.length > 1) this.revealGeometry();
     }
     private descriptionAddress(target: DescriptionTarget): Address {
@@ -346,7 +357,7 @@ export class Editor {
     private editMetadata(address: Address, value: string | undefined, group?: symbol): void {
         if (this.busy || readAt(this.project.design, address) === value) return;
         this.project = this.project.withPrompt(address, value);
-        const selection = this.selectionPath;
+        const selection = this.selectedPaths;
         this.syncHistory(this.history.record(this.project.design, { before: selection, after: selection, metadata: address, group }));
     }
     changePropertyTab(tab: PropertyTab): void {
@@ -366,13 +377,16 @@ export class Editor {
         this.setSelectionPath(selection ? [selection] : null);
     }
     private setSelectionPath(path: SelectionPath | null, fromMapClick = false): void {
-        const previous = this.selectionPath, paused = this.pausedHoverPath;
+        const valid = validSelection(this.project.design, this.curves, path);
+        this.setSelectionPaths(valid ? [valid] : [], fromMapClick);
+    }
+    private setSelectionPaths(next: readonly SelectionPath[], fromMapClick = false): void {
+        const previous = this.selectedPaths, paused = this.pausedHoverPath;
         this.pausedHoverPath = undefined;
-        const next = validSelection(this.project.design, this.curves, path);
-        const { root, holder } = selectionLayers(next);
+        const { root, holder } = selectionLayers(next.length === 1 ? next[0] : null);
         this.propertyTab = tabForSelection(root ?? null, this.propertyTab);
-        this.selectionPath = next;
-        if (!fromMapClick && (paused || previous?.length !== next?.length || previous && next && !includesSelection(previous, next)))
+        this.selectedPaths = next;
+        if (!fromMapClick && (paused || previous.length !== next.length || previous.some((path, i) => !sameSelection(path, next[i]))))
             this.selectionChanged?.();
         if (!root || !holder) return;
         const { group, index } = holder;
@@ -453,7 +467,7 @@ export class Editor {
     selectPath(path: SelectionPath | null, open = true, source?: "map-click"): void {
         if (this.tool !== "select") this.cancelDrawing();
         this.menu = null;
-        const root = path?.[0], previous = this.selection;
+        const root = path?.[0], previous = this.lastSelection;
         if (this.properties && (root?.id !== previous?.id || root?.kind !== previous?.kind)) this.properties.scrollTop = 0;
         this.setSelectionPath(path, source === "map-click");
         this.selectedIssues = [];
@@ -464,6 +478,26 @@ export class Editor {
             if (["input", "field", "geometry"].includes(root.kind)) this.tab = "inputs";
         }
         if (path && path.length > 1) this.revealGeometry();
+    }
+    isSelected(path: SelectionPath): boolean {
+        return this.selectedPaths.some(current => sameSelection(current, path));
+    }
+    rowSelected(kind: Selection["kind"], id: string): boolean {
+        return this.selectedPaths.some(([root]) => root.kind === kind && root.id === id);
+    }
+    selectRow(kind: Selection["kind"], id: string, shift: boolean): void {
+        if (shift && this.selectedPaths.length) this.toggleSelection([{ kind, id }]);
+        else this.focus(kind, id);
+    }
+    toggleSelection(path: SelectionPath): void {
+        const { design } = this.project;
+        if (!this.selectionType || selectionType(design, path) !== this.selectionType || validSelection(design, this.curves, path) !== path) return;
+        if (this.tool !== "select") this.cancelDrawing();
+        this.menu = null;
+        this.selectedIssues = [];
+        this.issueStart = undefined;
+        this.restoreSelection(this.isSelected(path) ? this.selectedPaths.filter(current => !sameSelection(current, path)) :
+            [...this.selectedPaths, path]);
     }
     selectMapPath(path: SelectionPath | null, fullPath?: SelectionPath): void {
         this.selectPath(path, true, "map-click");
@@ -493,13 +527,22 @@ export class Editor {
         this.sectionRanges = ranges;
     }
     stepSelectionOut(): void {
-        const path = this.selectionPath;
-        this.selectPath(path && path.length > 1 ? selectionPrefix(path, path.length - 1) : null, false);
+        this.menu = null;
+        this.selectedIssues = [];
+        this.issueStart = undefined;
+        this.restoreSelection(selectionParents(this.selectedPaths));
     }
     reconcileProject(reset = false): void {
         this.hoveredCurveReference = this.hoveredPointReference = undefined;
-        const current = this.selectionPath, valid = validSelection(this.project.design, this.curves, current);
-        if (current !== valid) this.setSelectionPath(valid);
+        const current = this.selectedPaths;
+        if (current.length === 1) {
+            const valid = validSelection(this.project.design, this.curves, current[0]);
+            if (current[0] !== valid) this.setSelectionPaths(valid ? [valid] : []);
+        }
+        else {
+            const valid = validSelectionGroup(this.project.design, this.curves, current);
+            if (current !== valid) this.setSelectionPaths(valid);
+        }
         if (this.selectedIssues.some(i => !this.project.issues.includes(i))) {
             this.selectedIssues = [];
             this.issueStart = undefined;
@@ -890,7 +933,7 @@ export class Editor {
             this.busyText = missing === "base" ? i18n.t("inspector.generating") : missing === "natural" ? i18n.t("inspector.updating") : null;
         });
     }
-    async replace(design: Design | string, reset = false, state = reset ? null : this.selectionPath): Promise<ProjectModel> {
+    async replace(design: Design | string, reset = false, state: readonly SelectionPath[] = reset ? [] : this.selectedPaths): Promise<ProjectModel> {
         const ownsBusy = !this.busy;
         if (ownsBusy) this.busy = true;
         try {
@@ -946,7 +989,7 @@ export class Editor {
         const target = this.history.target(forward);
         if (!target) return;
         const step = this.history.editStep(forward), selected = forward ? step?.after : step?.before;
-        const state = selected === undefined ? this.selectionPath : selected;
+        const state = selected ?? this.selectedPaths;
         if (step?.metadata) {
             this.project = this.project.withPrompt(step.metadata, readAt(JSON.parse(target), step.metadata) as string | undefined);
             this.history.advance(forward);
@@ -964,7 +1007,7 @@ export class Editor {
     edit(fn: (d: Design) => Selection | null | void, after?: () => void, immediate = false): Promise<void> | undefined {
         if (this.busy) return;
         return this.working(null, async () => {
-            const before = this.selectionPath, draft = structuredClone(this.project.design), selected = fn(draft);
+            const before = this.selectedPaths, draft = structuredClone(this.project.design), selected = fn(draft);
             removeUnusedGeometry(this.project.design, draft);
             this.pendingDesign = draft;
             this.project = await this.generate(draft, false, immediate);
@@ -972,7 +1015,7 @@ export class Editor {
             if (selected !== undefined) this.select(selected);
             after?.();
             this.reconcileProject();
-            this.syncHistory(this.history.record(this.project.design, { before, after: this.selectionPath }));
+            this.syncHistory(this.history.record(this.project.design, { before, after: this.selectedPaths }));
         }, error => {
             if (immediate) this.clearNumberPreview();
             this.message(designErrorText(error, this.project.design));
@@ -1083,11 +1126,12 @@ export class Editor {
     hoverSelection(root?: Selection): void {
         this.hoverSelectionPath(root && [root]);
     }
-    hoverSelectionPath(path?: SelectionPath, handle?: "in" | "out" | "arc"): void {
+    hoverSelectionPath(path?: SelectionPath, handle?: "in" | "out" | "arc", highlightSelected = false): void {
         if (path && (this.tool !== "select" || this.gesture || this.busy)) return;
         const previous = this.hoverPath;
         if (!path || !previous || path.length !== previous.length || !includesSelection(path, previous)) this.hoverPath = path;
         this.hoverHandle = handle;
+        this.hoverSelected = highlightSelected;
     }
     hoverHolder(group: HolderGroup, index: number, geometry = false): void {
         const holder = holderLayer(group, index), path = this.placementPath(holder);

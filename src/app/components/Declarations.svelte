@@ -17,8 +17,8 @@
                 {builtin}
                 actionsWidth="55%"
                 attributes={{ "data-select-input": id }}
-                selected={h?.kind === "input" && h.id === id}
-                select={() => editor.focus("input", id)}
+                selected={editor.rowSelected("input", id)}
+                select={event => editor.selectRow("input", id, event.shiftKey)}
                 onmenu={builtin ? undefined : event => editor.openMenu({ kind: "input", id }, event)}
             >
                 {#snippet actions()}
@@ -51,8 +51,8 @@
                 name={declarationName(d, "field", id)!}
                 {builtin}
                 attributes={{ "data-select-field": id }}
-                selected={h?.kind === "field" && h.id === id}
-                select={() => editor.focus("field", id)}
+                selected={editor.rowSelected("field", id)}
+                select={event => editor.selectRow("field", id, event.shiftKey)}
                 onmenu={builtin ? undefined : event => editor.openMenu({ kind: "field", id }, event)}
             />
         {:else}<EmptyState search />{/each}
@@ -73,8 +73,8 @@
                 icon={geometryIcon(item)}
                 name={item.label}
                 attributes={{ "data-select-geometry": id }}
-                selected={h?.kind === "geometry" && h.id === id}
-                select={() => editor.focus("geometry", id)}
+                selected={editor.rowSelected("geometry", id)}
+                select={event => editor.selectRow("geometry", id, event.shiftKey)}
                 onmenu={event => editor.openMenu(target, event)}
                 onmouseenter={() => editor.hoverSelection(target)}
                 onmouseleave={() => editor.hoverSelection()}

@@ -12,8 +12,8 @@ import { objectIssues } from "../core/checks/issues.ts";
 import { displayCurveTolerance, hitCurveVertex, hitGeoControl, hitPointHandle, parameterPoints, pathEntries, pointHandleHitRadius,
     type ControlPreview, type GeoControl } from "../core/edit/geoControls.ts";
 import { nearestSegment } from "../core/edit/paths.ts";
-import { commonSelectionLength, geometrySelectionPath, holderForTarget, holderLayer, holderTarget, includesSelection, placementSelection, selectionLayers, selectionPlacement, selectionPrefix,
-    withCurvePart, type HolderLayer, type SelectionPath } from "../core/edit/selection.ts";
+import { commonSelectionLength, geometrySelectionPath, holderForTarget, holderLayer, holderTarget, includesSelection, placementSelection, sameSelection, selectionLayers, selectionPlacement, selectionPrefix,
+    selectionType, withCurvePart, type HolderLayer, type SelectionPath, type SelectionType } from "../core/edit/selection.ts";
 import { flattenPath, type Segment } from "../core/design/path.ts";
 import { insidePolygon, polygonArea } from "../core/math/polygon.ts";
 import { contourLabels, fieldContours } from "./fieldContours.ts";
@@ -41,7 +41,7 @@ type TextFade = { entry: ScreenText; world: Point; from: number; start: number; 
 type MarkLayout = { text: string; width: number; box: Box } &
     ({ ruler: number; baseline?: never; textBox?: never } | { ruler?: never; baseline: number; textBox: Box });
 export type LabelPreview = LabelTarget & { offset: Point };
-export type MapHit = { path: SelectionPath; control?: GeoControl; handle?: Handle; pointCurve?: { offset?: Point } };
+export type MapHit = { path: SelectionPath; control?: GeoControl; handle?: Handle; pointCurve?: { placement: SelectionPath; offset?: Point } };
 type ClickHit = MapHit & { fullPath: SelectionPath; normalPath?: SelectionPath };
 type HitPurpose = "select" | "drag" | "point" | "menu";
 export type CurvePlacement = { id: string; curve: Curve; offset?: Point };
@@ -189,9 +189,10 @@ export type MapView = Readonly<{
     displayField: string;
     authored: Design;
     curves: ReturnType<typeof curveGraph>;
-    selectionPath: SelectionPath | null;
+    selectionPaths: readonly SelectionPath[];
     hoverPath?: SelectionPath;
     hoverHandle?: "in" | "out" | "arc";
+    hoverSelected?: boolean;
     referenceCurves?: readonly CurvePlacement[];
     referencePoints?: readonly Point[];
     curveChoices?: readonly CurveChoice[];
@@ -432,7 +433,7 @@ export class ProjectMap {
     }
     private drawIssueShapes(ctx: Context, view: MapView, colors: MapColors): void {
         const chosen = view.selectedIssues?.filter(issue => view.project.issues.includes(issue)) ?? [], scale = this.scale;
-        const related = objectIssues(view.project, view.selectionPath?.[0] ?? null);
+        const related = objectIssues(view.project, view.selectionPaths.length === 1 ? view.selectionPaths[0][0] : null);
         for (const issue of [...related.filter(i => !chosen.includes(i)), ...chosen]) {
             const active = chosen.includes(issue), elapsed = performance.now() - (view.issueStart ?? 0);
             ctx.save();
@@ -448,16 +449,17 @@ export class ProjectMap {
             if (strip.hovered?.kind === "geo" && strip.hovered.id === id) return "hovered";
             return;
         }
-        const selected = view.selectionPath?.length === 1 && view.selectionPath[0].id === id && view.selectionPath[0].kind === kind;
+        const selected = view.selectionPaths.some(path => path.length === 1 && path[0].id === id && path[0].kind === kind);
+        const hovered = view.hoverPath?.length === 1 && view.hoverPath[0].kind === kind && view.hoverPath[0].id === id;
+        if (hovered && (!selected || view.hoverSelected)) return "hovered";
         if (selected) return "selected";
-        if (view.hoverPath?.length === 1 && view.hoverPath[0].kind === kind && view.hoverPath[0].id === id) return "hovered";
     }
     sectionLineReading(view: MapView, screen: Point, sections: readonly Section<"resolved">[]): { section: string; s: number; } | undefined {
         if (!sections.length) return;
-        const point = this.world(...screen), active = view.selectionPath?.[0];
+        const point = this.world(...screen);
         for (let i = sections.length - 1; i >= 0; i--) {
             const { id, points } = sections[i];
-            if (!view.layers.sections && !(active?.kind === "section" && active.id === id)) continue;
+            if (!view.layers.sections && !view.selectionPaths.some(([root]) => root.kind === "section" && root.id === id)) continue;
             const hit = sectionLineHit(points, point, this.scale);
             if (hit) return { section: id, s: hit.t * distance(...points) };
         }
@@ -468,7 +470,7 @@ export class ProjectMap {
             yield* hits;
             return;
         }
-        const selected = view.selectionPath?.[0], point = this.world(...screen), covered: MapHit[] = [];
+        const selected = view.selectionPaths.length === 1 ? view.selectionPaths[0][0] : undefined, point = this.world(...screen), covered: MapHit[] = [];
         if (selected) for (let next = hits.next(); !next.done; next = hits.next()) {
             const hit = next.value, root = hit.path[0];
             if (root.kind === selected.kind && root.id === selected.id) {
@@ -481,14 +483,15 @@ export class ProjectMap {
         for (const hit of hits) yield this.deepestMenuHit(view, point, hit);
     }
     private *hitsOnMap(view: MapView, screen: Point, purpose: HitPurpose): Generator<MapHit> {
-        const { authored, curves, project: { terrain, design }, selectionPath } = view, scale = this.scale;
+        const { authored, curves, project: { terrain, design }, selectionPaths } = view, scale = this.scale;
+        const selectionPath = selectionPaths.at(-1), current = selectionPath ? [selectionPath] : [];
         const p = this.world(...screen), active = selectionLayers(selectionPath), pickingPoint = purpose === "point";
         const linkedSelection = !pickingPoint && active.part && !active.geometry;
         const linkedSection = linkedSelection && purpose === "drag" && active.root?.kind === "section" &&
             design.sections.find(section => section.id === active.root?.id);
         const sectionEnd = linkedSection && linkedSection.points.some(point => distance(point, p) * scale < endpointHitRadius);
         if (linkedSelection && !sectionEnd) {
-            const control = this.curvePartHit(view, p);
+            const control = this.curvePartHit(view, p, false, current);
             if (control) yield control;
         }
         if (pickingPoint) {
@@ -521,7 +524,7 @@ export class ProjectMap {
             if (purpose !== "menu" || !hit?.edge || hit.edge.distance * scale <= curveHitRadius || hitCurveVertex(curve, p, scale)) return hit;
             if (hit.fill) return { ...hit, edge: undefined };
         };
-        const controlHit = pickingPoint || linkedSelection ? undefined : this.curvePartHit(view, p);
+        const controlHit = pickingPoint || linkedSelection ? undefined : this.curvePartHit(view, p, false, current);
         if (!pickingPoint && active.root?.kind === "geometry") {
             const item = geometryAt(design, active.root.id);
             if (controlHit) yield controlHit;
@@ -602,6 +605,107 @@ export class ProjectMap {
             }
         }
     }
+    *hitsOfType(view: MapView, screen: Point, type: SelectionType): Generator<MapHit> {
+        const { authored, curves, project: { terrain, design }, selectionPaths } = view, scale = this.scale;
+        const point = this.world(...screen), tolerance = design.grid.step / 8;
+        const ofType = (path: SelectionPath): SelectionPath | undefined => {
+            for (let depth = path.length; depth > 0; depth--) {
+                const prefix = selectionPrefix(path, depth);
+                if (selectionType(authored, prefix) === type) return prefix;
+            }
+        };
+        const curveHit = (curve: Curve): CurveHit | undefined =>
+            hitCurve(curve, point, scale, tolerance, type === "vertex" ? pointHandleHitRadius : curveHitRadius);
+        const curvePart = (path: SelectionPath, curve: Curve, index: number, hit: CurveHit | undefined,
+            role: "outline" | "curve"): MapHit | undefined => {
+            if (!hit) return;
+            const vertex = type === "vertex" && hitCurveVertex(curve, point, scale);
+            const part = vertex ? { ...vertex, path: index } : type === "segment" ? segmentControl(curve, index, hit.edge) : undefined;
+            const matching = ofType(part ? withCurvePart(path, curve, part) : path);
+            if (matching) return { path: matching, control: part ?? { role, path: index, index: 0, point } };
+        };
+        const drawsRoot = ([root]: SelectionPath, kind: Selection["kind"], id: string): boolean => root.kind === kind && root.id === id;
+
+        for (const handle of this.markHits(...screen)) {
+            const root = { kind: "mark", id: handle.id } as const;
+            const path = ofType(placementSelection(authored, curves, root));
+            if (path && (path.length === 1 || hitPointHandle(handle.point, point, scale))) yield { path, handle };
+        }
+        for (const section of design.sections.toReversed()) {
+            if (!view.layers.sections && !selectionPaths.some(path => drawsRoot(path, "section", section.id))) continue;
+            const root = { kind: "section", id: section.id } as const;
+            if (type === "section") {
+                if (sectionLineHit(section.points, point, scale) || section.points.some(end => distance(end, point) * scale < endpointHitRadius))
+                    yield { path: [root] };
+                continue;
+            }
+            const endpoints = [0, 1].sort((a, b) => distance(section.points[a], point) - distance(section.points[b], point));
+            for (const index of endpoints) {
+                const end = section.points[index];
+                if (distance(end, point) * scale >= endpointHitRadius) continue;
+                const path = ofType(placementSelection(authored, curves, root, holderLayer("endpoints", index)));
+                if (path) yield { path, handle: { ...root, role: "vertex", point: end, index } };
+            }
+        }
+        if (type === "point" || type === "curve" || type === "vertex" || type === "segment")
+            for (const [id, item] of Object.entries(design.geometry).reverse()) {
+                if (!(view.layers.geometry && item.independent) && !selectionPaths.some(path => drawsRoot(path, "geometry", id))) continue;
+                const path: SelectionPath = [{ kind: "geometry", id }];
+                if ("curve" in item) {
+                    const hit = curvePart(path, item.curve, -1, curveHit(item.curve), "curve");
+                    if (hit) yield hit;
+                }
+                else if (type === "point" && hitPointHandle(item.point, point, scale)) yield { path };
+            }
+        if (type === "input" || type === "field" || type === "text" || type === "scale" || type === "section" || type === "endpoints") return;
+        const empty = !hasSamples(terrain);
+        for (const node of design.geoNodes.toReversed()) {
+            const root = { kind: "geoNode", id: node.id } as const;
+            let hitParameter = false;
+            if (showsParameterGeometry(view, node)) {
+                for (const [index, at] of parameterPoints(node).reverse()) {
+                    if (!hitPointHandle(at, point, scale)) continue;
+                    const holder = holderForTarget(node, { kind: "parameter", index });
+                    if (!holder) continue;
+                    const path = ofType(placementSelection(authored, curves, root, holder));
+                    if (!path) continue;
+                    hitParameter = true;
+                    yield { path, control: { role: "parameter", path: index, index: 0, point: at } };
+                    if (type === "geoNode") break;
+                }
+                if (type === "geoNode" && hitParameter) continue;
+                for (const [index, curve] of pathEntries(node).reverse()) {
+                    if (index >= 0) continue;
+                    const holder = holderForTarget(node, { kind: "curve", index });
+                    const path = holder && placementSelection(authored, curves, root, holder);
+                    const hit = path && curvePart(path, curve, index, curveHit(curve), "curve");
+                    if (!hit) continue;
+                    hitParameter = true;
+                    yield hit;
+                    if (type === "geoNode") break;
+                }
+            }
+            if (type === "geoNode" && hitParameter) continue;
+            const shape = terrain.regions.get(node.id)?.shape, enabled = !node.disabled || empty;
+            const visible = showsGeoRegion(node, view.layers, empty);
+            const selected = selectionPaths.filter(path => drawsRoot(path, "geoNode", node.id));
+            const outlines = terrainOutlineHits(node, shape, point, scale, curveHit, visible || !!selected.length);
+            outlines.sort((a, b) => (a.hit.edge?.distance ?? Infinity) - (b.hit.edge?.distance ?? Infinity) ||
+                (a.hit.edge ? b.outline - a.outline : a.hit.area() - b.hit.area()));
+            let hitOutline = false;
+            for (const { outline, curve, hit } of outlines) {
+                const holder = holderLayer("outlines", outline);
+                if (!visible && !selected.some(path => path.length === 1 || includesSelection(path, [root, holder])) &&
+                    !(type === "geoNode" && enabled && hit.fill)) continue;
+                const part = curvePart(placementSelection(authored, curves, root, holder), curve, outline, hit, "outline");
+                if (!part) continue;
+                yield part;
+                hitOutline = true;
+                if (type === "geoNode") break;
+            }
+            if (type === "geoNode" && !hitOutline && enabled && hitFaceOutlines(shape, point)) yield { path: [root] };
+        }
+    }
     private deepestMenuHit(view: MapView, point: Point, hit: MapHit): MapHit {
         const root = hit.path[0], { design } = view.project;
         if (hit.pointCurve || hit.control?.role === "parameter") return hit;
@@ -626,10 +730,8 @@ export class ProjectMap {
         }
         return best;
     }
-    curvePartHit(view: MapView, point: Point, includeSegments = false): MapHit | undefined {
-        const root = view.selectionPath?.[0];
-        if (!root) return;
-        const targets = visibleControlCurves(view), tolerance = view.project.design.grid.step / 8;
+    curvePartHit(view: MapView, point: Point, includeSegments = false, paths = view.selectionPaths): MapHit | undefined {
+        const targets = visibleControlCurves(view, false, paths), tolerance = view.project.design.grid.step / 8;
         let best: { target: typeof targets[number]; control: GeoControl } | undefined, bestGap = Infinity;
         for (const target of targets) {
             const { curve, index, pointPlacement } = target;
@@ -646,18 +748,17 @@ export class ProjectMap {
             }
         }
         if (!best) return;
-        const { target: { curve, holder, pointPlacement }, control } = best;
+        const { target: { curve, path, pointPlacement }, control } = best;
         if (pointPlacement) {
-            const path = withCurvePart([{ kind: "geometry", id: pointPlacement.id }], curve, control);
-            return { path, control, pointCurve: { offset: pointPlacement.offset } };
+            return { path: withCurvePart([{ kind: "geometry", id: pointPlacement.id }], curve, control), control,
+                pointCurve: { placement: path, offset: pointPlacement.offset } };
         }
-        const path = placementSelection(view.authored, view.curves, root, holder);
         return { path: withCurvePart(path, curve, control), control };
     }
     private curveBranch(view: MapView, path: SelectionPath, curve: Curve, point: Point, index: number,
         role: "outline" | "curve", hit: ReturnType<typeof hitCurve>): MapHit | undefined {
         if (!hit) return;
-        const part = view.selectionPath && includesSelection(view.selectionPath, path) && segmentControl(curve, index, hit.edge);
+        const part = view.selectionPaths.some(active => includesSelection(active, path)) && segmentControl(curve, index, hit.edge);
         if (part) return { path: withCurvePart(path, curve, part), control: part };
         return { path, control: { role, path: index, index: 0, point } };
     }
@@ -740,8 +841,9 @@ export class ProjectMap {
             ctx.restore();
         }
         if (view.layers.grid) this.drawGrid(ctx, view, scale, base);
-        const { dragNode, dragNodes } = view, active = view.selectionPath?.[0], hovered = view.hoverPath?.[0];
-        const draggedRegionId = dragNode && view.selectionPath?.length === 1 && hasOutlinePreview(dragNodes?.get(dragNode.id)?.paths) ? dragNode.id : undefined;
+        const { dragNode, dragNodes, selectionPaths } = view, hovered = view.hoverPath?.[0];
+        const draggedRegionId = dragNode && selectionPaths.length === 1 && selectionPaths[0].length === 1 &&
+            hasOutlinePreview(dragNodes?.get(dragNode.id)?.paths) ? dragNode.id : undefined;
         const movedOutlines = dragNodes && new Map<string, Path2D>();
         for (const n of d.geoNodes) {
             if (n.disabled && !empty) continue;
@@ -771,7 +873,7 @@ export class ProjectMap {
             ctx.stroke(path);
         });
         const outlined = new Set<string>();
-        if (active?.kind === "geoNode") outlined.add(active.id);
+        for (const [root] of selectionPaths) if (root.kind === "geoNode") outlined.add(root.id);
         const strip = view.draft?.strip;
         if (strip) for (const id of [strip.along, strip.within, strip.hovered?.kind === "geo" ? strip.hovered.id : undefined])
             if (id !== undefined) outlined.add(id);
@@ -798,7 +900,7 @@ export class ProjectMap {
         ctx.lineCap = "round";
         for (const sec of d.sections) {
             if (!view.layers.sections && !(hovered?.kind === "section" && hovered.id === sec.id) &&
-                !(active?.kind === "section" && active.id === sec.id)) continue;
+                !selectionPaths.some(([root]) => root.kind === "section" && root.id === sec.id)) continue;
             const points = sec.points.map(p => this.screen(p)), state = this.outlineState(view, "section", sec.id);
             if (state) strokeHighlight(ctx, colors, state, overlay.selectedWidth, () => {
                 line(ctx, points);
@@ -958,13 +1060,13 @@ export class ProjectMap {
     }
     private collectLabels(view: MapView): MapTextCandidate[] {
         const { design: d, terrain } = view.project;
-        const entries: MapTextCandidate[] = [], active = view.selectionPath?.[0];
+        const entries: MapTextCandidate[] = [];
         const add = (target: LabelTarget, name: string, point: Point, dragging: boolean): void => {
             if (!name) return;
             const [x, y] = this.screen(point);
             const section = target.kind === "section", at: Point = section ? [x + 7, y - 8] : [x, y];
             const metrics = this.measureLabel(name), box = offsetBox(metrics.box, section ? [at[0] + metrics.width / 2, at[1]] : at);
-            const selected = active?.kind === target.kind && active.id === target.id;
+            const selected = view.selectionPaths.some(([root]) => root.kind === target.kind && root.id === target.id);
             entries.push({ key: (section ? "section:" : "geo:") + target.id, text: name, at, left: section, box,
                 priority: dragging ? 0 : selected ? 1 : section ? 3 : 4, label: { ...target, point, box } });
         };
@@ -1057,18 +1159,18 @@ export class ProjectMap {
             if (mark?.follow !== "screen" || distance(mark.point, point) !== 0) this.markHandoffs!.delete(id);
         }
         for (const mark of view.project.design.marks) {
-            const active = view.selectionPath?.[0], hover = view.hoverPath?.[0];
+            const active = view.selectionPaths.find(([root]) => root.kind === "mark" && root.id === mark.id), hover = view.hoverPath?.[0];
             const hovered = hover?.kind === "mark" && hover.id === mark.id;
-            const selected = active?.kind === "mark" && active.id === mark.id;
+            const selected = !!active && !(view.hoverSelected && view.hoverPath && sameSelection(active, view.hoverPath));
             if (!view.layers.marks && !hovered) continue;
-            const selectedPoint = selected && view.selectionPath?.[1]?.kind === "geometry";
+            const selectedPoint = selected && active?.[1]?.kind === "geometry";
             const hoveredPoint = hovered && view.hoverPath?.[1]?.kind === "geometry";
             const dragging = view.dragMark?.id === mark.id;
             const point = dragging ? view.dragMark!.point : mark.point;
             const { text, width, ruler, box, baseline, textBox } = this.markLayout(mark, view, point);
             const screen = mark.follow === "screen";
             const [x, y] = this.visibleMarkPoint(mark, point, box);
-            const selectedNode = selected && view.selectionPath?.[1]?.kind === "vertex";
+            const selectedNode = selected && active?.[1]?.kind === "vertex";
             const hoveredNode = hovered && view.hoverPath?.[1]?.kind === "vertex";
             const selectedMark = selected && !selectedPoint && !selectedNode, hoveredMark = hovered && !hoveredPoint && !hoveredNode;
             const handle: Handle = { kind: "mark", id: mark.id, role: "body", point: screen ? [x, y] : point };
@@ -1081,7 +1183,7 @@ export class ProjectMap {
                 stroke(ctx, [[x, y - 4], [x, y], [right, y], [right, y - 4]], colors.bgPanel, 4);
                 stroke(ctx, [[x, y - 4], [x, y], [right, y], [right, y - 4]], color, selectedMark ? overlay.selectedWidth : 1.7);
                 mapText(ctx, colors, text, right + 6, y - 2, false, width);
-                if (selectedMark) drawHandle(ctx, colors, x, y, "selected");
+                if (selectedMark || hoveredMark && view.hoverSelected) drawHandle(ctx, colors, x, y, selectedMark ? "selected" : "hovered");
                 this.markBoxes.push(hit);
                 obstacles.push(hit.box);
                 ctx.restore();
@@ -1107,7 +1209,7 @@ export class ProjectMap {
             if (x >= l && x <= r && y >= t && y <= b || anchor && hitPointHandle(anchor, [x, y], 1)) yield mark;
     }
     private drawOverlays(view: MapView, colors: MapColors): void {
-        const ctx = this.ctx, active = selectionLayers(view.selectionPath), hover = selectionLayers(view.hoverPath);
+        const ctx = this.ctx, active = view.selectionPaths.map(selectionLayers), hover = selectionLayers(view.hoverPath);
         if (view.layers.issues)
             for (const problem of view.project.issues) {
                 const [x, y] = this.screen(problem.point);
@@ -1123,11 +1225,11 @@ export class ProjectMap {
         for (const h of this.sectionControls(view)) {
             const [x, y] = this.screen(h.point);
             if (x < -12 || y < -12 || x > this.width + 12 || y > this.height + 12) continue;
-            const matches = (layers: typeof active): boolean => layers.root?.kind === "section" && layers.root.id === h.id && layers.holder?.index === h.index;
-            const selected = matches(active) || view.dragSection?.id === h.id && view.dragSection.index === h.index;
+            const matches = (layers: typeof hover): boolean => layers.root?.kind === "section" && layers.root.id === h.id && layers.holder?.index === h.index;
+            const selected = active.some(matches) || view.dragSection?.id === h.id && view.dragSection.index === h.index;
             const hovered = matches(hover);
             const hoverSection = hover.leaf?.kind === "section" && hover.leaf.id === h.id && this.outlineState(view, "section", h.id) === "hovered";
-            drawHandle(ctx, colors, x, y, selected ? "selected" : hovered || hoverSection ? "hovered" : "normal");
+            drawHandle(ctx, colors, x, y, selected && !(hovered && view.hoverSelected) ? "selected" : hovered || hoverSection ? "hovered" : "normal");
         }
         for (const issue of view.selectedIssues ?? []) {
             if (!view.project.issues.includes(issue)) continue;
@@ -1136,8 +1238,7 @@ export class ProjectMap {
         }
     }
     private sectionControls(view: MapView): Handle[] {
-        const active = view.selectionPath?.[0], hover = view.hoverPath?.[0];
-        const focusses = [active, hover].filter(root => root?.kind === "section");
+        const focusses = [...view.selectionPaths.map(([root]) => root), view.hoverPath?.[0]].filter(root => root?.kind === "section");
         if (view.layers.sections) return sectionHandles(view.project.design, true);
         return sectionHandles(view.project.design, true).filter(handle => focusses.some(root => root?.id === handle.id));
     }

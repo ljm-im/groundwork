@@ -1,6 +1,6 @@
 import { geometryAt, translateCurve } from "../core/design/curveReferences.ts";
-import { geometrySelectionPath, holderLayer, holderTarget, includesSelection, partControl, selectionLayers, selectionPlacement,
-    type HolderLayer, type SelectionPath } from "../core/edit/selection.ts";
+import { geometrySelectionPath, holderLayer, holderTarget, includesSelection, partControl, placementSelection, sameSelection, selectionLayers, selectionPlacement,
+    type SelectionPath } from "../core/edit/selection.ts";
 import { type MapView, type ProjectMap, type CurvePlacement } from "./map.ts";
 import { displayCurveTolerance, geoControls, geometryPath, parameterPoints, pathEntries, type GeometryTarget } from "../core/edit/geoControls.ts";
 import { flattenPath, flattenSegment } from "../core/design/path.ts";
@@ -101,9 +101,8 @@ export function strokeHighlight(ctx: CanvasRenderingContext2D, colors: MapColors
     ctx.restore();
 }
 
-export function showsParameterGeometry(view: Pick<MapView, "layers" | "selectionPath">, node: PlacedGeoNode): boolean {
-    const selection = view.selectionPath?.[0];
-    return selection?.kind === "geoNode" && selection.id === node.id || view.layers.geoNodes && !node.disabled;
+export function showsParameterGeometry(view: Pick<MapView, "layers" | "selectionPaths">, node: PlacedGeoNode): boolean {
+    return view.layers.geoNodes && !node.disabled || view.selectionPaths.some(([root]) => root.kind === "geoNode" && root.id === node.id);
 }
 
 export function hasOutlinePreview(paths?: ReadonlySet<number>): boolean {
@@ -191,15 +190,15 @@ export function drawParameterGeometry(map: ProjectMap, view: MapView, colors: Ma
         const visible = showsParameterGeometry(view, owner), preview = view.dragNodes?.get(owner.id);
         if (!visible && (!preview || owner.disabled)) continue;
         const n = preview?.node ?? owner;
-        const selected = !drawing && focusedTarget(view.selectionPath, n);
+        const selected = drawing ? [] : view.selectionPaths.filter(path => !isHighlightedSelection(view, path)).map(path => focusedTarget(path, n));
         for (const [i, curve] of pathEntries(n)) {
             if (i >= 0 || !visible && !preview?.paths.has(i) ||
-                selected && selected.kind === "curve" && selected.index === i) continue;
+                selected.some(target => target?.kind === "curve" && target.index === i)) continue;
             strokeEdges(map, flattenPath(curve, tolerance), colors.parameterGeometry, overlay.parameterWidth, true);
         }
         if (!visible) continue;
         for (const [i, point] of parameterPoints(n)) {
-            if (selected && selected.kind === "parameter" && selected.index === i) continue;
+            if (selected.some(target => target?.kind === "parameter" && target.index === i)) continue;
             drawHandle(ctx, colors, ...map.screen(point));
         }
         if (n.function.type === "coast" && owner.function.type === "coast" && owner.function.harbor.radius > 0) {
@@ -242,22 +241,34 @@ function shapeAt(view: MapView, path: SelectionPath, preview: boolean): ({ index
     return curve && { index, curve };
 }
 
-export function visibleControlCurves(view: MapView, preview = false): {
-    curve: Curve; index: number; holder?: HolderLayer; pointPlacement?: { id: string; nodeId: string; offset?: Point }
-}[] {
-    const path = view.selectionPath;
-    if (!path || drawingDraft(view)) return [];
-    const { root, holder } = selectionLayers(path);
-    if (root?.kind === "geoNode" && !holder) {
-        const construction = placedNode(view, root.id, preview)?.construction;
-        return construction?.type === "outline" ?
-            construction.outlines.map((curve, index) => ({ curve, index, holder: holderLayer("outlines", index) })) : [];
+type ControlCurve = {
+    curve: Curve;
+    index: number;
+    path: SelectionPath;
+    pointPlacement?: { id: string; nodeId: string; offset?: Point };
+};
+
+export function visibleControlCurves(view: MapView, preview = false, paths = view.selectionPaths): ControlCurve[] {
+    if (drawingDraft(view)) return [];
+    const targets: ControlCurve[] = [];
+    for (const path of paths) {
+        const { root, holder } = selectionLayers(path);
+        if (root?.kind === "geoNode" && !holder) {
+            const construction = placedNode(view, root.id, preview)?.construction;
+            if (construction?.type === "outline") construction.outlines.forEach((curve, index) => {
+                targets.push({ curve, index, path: placementSelection(view.authored, view.curves, root, holderLayer("outlines", index)) });
+            });
+        }
+        else {
+            const shape = shapeAt(view, path, preview);
+            const parent = root && geometrySelectionPath(placementSelection(view.authored, view.curves, root, holder));
+            if (parent && shape && "curve" in shape && !targets.some(target => sameSelection(target.path, parent))) targets.push({ ...shape, path: parent });
+        }
     }
-    const shape = shapeAt(view, path, preview);
-    return shape && "curve" in shape ? [{ ...shape, holder }] : [];
+    return targets;
 }
 
-function drawSelection(map: ProjectMap, view: MapView, path: SelectionPath, colors: MapColors, state: HighlightState, tolerance: number): void {
+function drawSelection(map: ProjectMap, view: MapView, path: SelectionPath, colors: MapColors, state: HighlightState, tolerance: number, paintParent = true): void {
     const { leaf, part, root } = selectionLayers(path), selected = state === "selected";
     const shape = shapeAt(view, path, selected);
     if (!leaf || !shape) return;
@@ -281,20 +292,23 @@ function drawSelection(map: ProjectMap, view: MapView, path: SelectionPath, colo
     else if (part) {
         const control = partControl(curve, part, index, selected ? part.kind : view.hoverHandle ?? part.kind);
         if (!control) return;
-        if (selected) drawCurveHighlight(map, curve, colors, state, tolerance, { kind: "parentCurve" });
-        if (control.role === "segment") {
+        if (selected && paintParent) drawCurveHighlight(map, curve, colors, state, tolerance, { kind: "parentCurve" });
+        if (control.role === "segment" && !(selected && isHighlightedSelection(view, path))) {
             drawCurveHighlight(map, curve, colors, state, tolerance, { kind: "segment", dashed: parameter, index: control.index });
         }
         else if (!selected) drawHandle(ctx, colors, ...map.screen(control.point), state, control.role === "in" || control.role === "out");
     }
 }
 
-function drawSelectedControls(map: ProjectMap, view: MapView, path: SelectionPath, colors: MapColors): void {
-    const { part } = selectionLayers(path), hover = selectionLayers(view.hoverPath);
-    const dragging = view.dragControl;
-    for (const { curve, holder, index } of visibleControlCurves(view, true)) {
-        const prefix: SelectionPath = holder ? [path[0], holder] : [path[0]];
-        const hoverPart = view.hoverPath && includesSelection(view.hoverPath, prefix) ? hover.part : undefined;
+function isHighlightedSelection(view: MapView, path: SelectionPath): boolean {
+    return !!view.hoverSelected && !!view.hoverPath && sameSelection(path, view.hoverPath);
+}
+
+function drawSelectedControls(map: ProjectMap, view: MapView, colors: MapColors): void {
+    const hover = selectionLayers(view.hoverPath), dragging = view.dragControl;
+    for (const { curve, path, index } of visibleControlCurves(view, true)) {
+        const parts = view.selectionPaths.filter(active => includesSelection(active, path)).map(active => selectionLayers(active).part);
+        const hoverPart = view.hoverPath && includesSelection(view.hoverPath, path) ? hover.part : undefined;
         const controls = geoControls({ label: "", curve });
         for (const c of controls) if (c.role === "in" || c.role === "out") {
             const node = curve.nodes[c.index];
@@ -302,10 +316,10 @@ function drawSelectedControls(map: ProjectMap, view: MapView, path: SelectionPat
         }
         for (const c of controls) {
             const node = curve.nodes[c.index], tangent = c.role === "in" || c.role === "out";
-            const selected = c.role === part?.kind && node.id === part.nodeId ||
+            const selected = parts.some(part => c.role === part?.kind && node.id === part.nodeId) ||
                 dragging?.path === index && dragging.role === c.role && dragging.index === c.index;
             const hovered = c.role === (view.hoverHandle ?? hoverPart?.kind) && node.id === hoverPart?.nodeId;
-            drawHandle(map.ctx, colors, ...map.screen(c.point), selected ? "selected" : hovered ? "hovered" : "normal", tangent);
+            drawHandle(map.ctx, colors, ...map.screen(c.point), selected && !(hovered && view.hoverSelected) ? "selected" : hovered ? "hovered" : "normal", tangent);
         }
     }
 }
@@ -332,7 +346,7 @@ export function drawGeoOverlay(map: ProjectMap, view: MapView, colors: MapColors
     const ctx = map.ctx, scale = map.scale, d = view.project.design, draft = drawingDraft(view);
     const dot = (point: Point, state?: HandleState, control = false): void => drawHandle(ctx, colors, ...map.screen(point), state, control);
     ctx.save();
-    const active = view.selectionPath, hover = view.hoverPath;
+    const active = view.selectionPaths, hover = view.hoverPath;
     if (draft?.owner) {
         const owner = d.geoNodes.find(n => n.id === draft.owner);
         if (owner?.construction.type === "outline") for (const path of owner.construction.outlines)
@@ -340,23 +354,33 @@ export function drawGeoOverlay(map: ProjectMap, view: MapView, colors: MapColors
     }
     if (!draft) {
         const tolerance = displayCurveTolerance(d.grid.step / 8, scale);
-        const { root, geometry, holder } = selectionLayers(active);
         const hovered = selectionLayers(hover);
-        const placement = root && holder ? selectionPlacement(view.authored, view.curves, root, holder) : undefined;
+        const selectedGeometry = new Set<string>();
+        for (const path of active) {
+            const { root, geometry, holder } = selectionLayers(path);
+            const placement = root && holder ? selectionPlacement(view.authored, view.curves, root, holder) : undefined;
+            const id = geometry?.id ?? (root?.kind === "section" ? placement?.id : undefined);
+            if (id !== undefined && !placement?.offset?.some(Boolean)) selectedGeometry.add(id);
+        }
         if (view.layers.geometry) for (const [id, item] of Object.entries(d.geometry)) {
-            const selected = id === geometry?.id || root?.kind === "section" && id === placement?.id;
-            if (!item.independent || selected && !placement?.offset?.some(Boolean)) continue;
+            if (!item.independent || selectedGeometry.has(id)) continue;
             if ("point" in item) dot(item.point);
             else strokeEdges(map, flattenPath(item.curve, tolerance), colors.parameterGeometry, overlay.parameterWidth);
         }
-        const hoverIsActive = active && hover && active.length === hover.length && includesSelection(active, hover);
-        const hoverIsPart = hovered.part && active && hover && includesSelection(hover, geometrySelectionPath(active));
-        if (hover && !hoverIsActive && (!hoverIsPart || !hovered.geometry && !selectionLayers(active).part))
+        const hoverIsActive = hover && active.some(path => sameSelection(path, hover));
+        const hoverParent = hovered.part && hover && active.find(path => includesSelection(hover, geometrySelectionPath(path)));
+        if (hover && (hoverIsActive ? view.hoverSelected : !hoverParent || !hovered.geometry && !selectionLayers(hoverParent).part))
             drawSelection(map, view, hover, colors, "hovered", tolerance);
-        if (active) drawSelection(map, view, active, colors, "selected", tolerance);
-        if (hover && hoverIsPart && !hoverIsActive && hovered.part?.kind === "segment" && !view.hoverHandle)
+        const parents: SelectionPath[] = [];
+        for (const path of active) {
+            if (isHighlightedSelection(view, path) && !selectionLayers(path).part) continue;
+            const parent = geometrySelectionPath(path), first = !parents.some(previous => sameSelection(previous, parent));
+            if (first) parents.push(parent);
+            drawSelection(map, view, path, colors, "selected", tolerance, first);
+        }
+        if (hover && hoverParent && !hoverIsActive && hovered.part?.kind === "segment" && !view.hoverHandle)
             drawSelection(map, view, hover, colors, "hovered", tolerance);
-        if (active) drawSelectedControls(map, view, active, colors);
+        drawSelectedControls(map, view, colors);
         for (const { curve } of hoveredCurvePlacements(view)) drawCurveHighlight(map, curve, colors, "hovered", tolerance, { kind: "geometry" });
         for (const point of view.referencePoints ?? []) dot(point, "hovered");
         const pointDraft = view.draft?.point;

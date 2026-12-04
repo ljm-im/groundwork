@@ -477,6 +477,7 @@
         "finishAngle": "确定终止角",
         "place": "放置{{name}}",
         "select": "逐层选中",
+        "toggleSelection": "加选或取消选中",
         "backLevel": "退回一层",
         "cycleSelection": "切换重叠的对象",
         "openMenu": "打开菜单",

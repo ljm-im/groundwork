@@ -30,7 +30,7 @@ type MapSnapTargets = {
 
 export function mapSnapTargets(editor: Editor): MapSnapTargets {
     const { map, mapView, curves } = editor, view = mapView!;
-    const { design, terrain } = view.project, selection = view.selectionPath?.[0];
+    const { design, terrain } = view.project, selection = view.selectionPaths.at(-1)?.[0];
     const margin = 4 * snapPixels;
     const [left, bottom] = map.world(-margin, map.height + margin);
     const [right, top] = map.world(map.width + margin, -margin);
