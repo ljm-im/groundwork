@@ -7,13 +7,13 @@ import { test } from "node:test";
 import { bindField, bindHeight, resolved } from "./expressionHelpers.ts";
 import assert from "node:assert/strict";
 import { fixtureOptions, readFixture } from "../configs/read-fixture.ts";
-import { fixtureMark, literalCurve, syntheticDesign, rect, addLayer } from "./scenarios.ts";
+import { fixtureCurve, fixtureMark, literalCurve, syntheticDesign, rect, addLayer } from "./scenarios.ts";
 import { type Design, type GeoFunction, type Point } from "../src/core/design/v5.ts";
 import { resolveDesign } from "../src/core/design/parameters.ts";
 import { parseDesign, serializeDesign } from "../src/core/design/model.ts";
 import { defaultInputRange } from "../src/core/design/defaults.ts";
 import { History } from "../src/core/edit/history.ts";
-import { addField, addInput, addOutline, copyGeo, createStrip, removalUses, removalUseName, defaultFunction, deleteGeo, stripUsers, enableGeo,
+import { addField, addInput, copyGeo, createStrip, removalUses, removalUseName, defaultFunction, deleteGeo, stripUsers, enableGeo,
     nodeIds, rangeUsers, removeDeclaration, reorderGeo, stripRange, holdPoint, removeUnusedGeometry } from "../src/core/edit/geoNodes.ts";
 import { arcHandle, insertPathNode, moveHandle, penNode, setNodeMode, setSegment, shapePath } from "../src/core/edit/paths.ts";
 import { defaultArcBulge, flattenPath, segmentType } from "../src/core/design/path.ts";
@@ -122,27 +122,32 @@ test("Strip direction, whole outlines, shared edges, ordering and referenced del
     });
 });
 
-test("Deleting an outline keeps later strip and holder references attached and reports the removed outline", () => {
-    const d = syntheticDesign(), n = d.geoNodes[1], index = 0;
-    const path = rect(-18, -11, -10, -5).outlines[0].curve;
-    addOutline(d, n, path, newGeometryName);
-    const lost = createStrip(d, { along: n.id, outline: 0 }, newTerrainName);
+test("Outline deletion blocks direct strip references and shifts later references", () => {
+    const d = syntheticDesign(), n = d.geoNodes[1], path = ["construction", "outlines"];
+    assert(n.construction.type === "outline");
+    n.construction.outlines.push(fixtureCurve(d, rect(-18, -11, -10, -5).outlines[0]));
+    const whole = createStrip(d, { along: n.id }, newTerrainName);
     const kept = createStrip(d, { along: n.id, outline: 1, range: { from: "1", to: "2" } }, newTerrainName);
-    const holder = addLayer(d, "H", { type: "outline", outlines: [{ ref: "{geo:T.construction.outlines.1}" }] }, { type: "flat", amount: 4 });
+    const initial = serializeDesign(d), stripUse = "“" + kept.label + ".沿”";
+    assert.throws(() => removeGeometryItem(d, n, path, 1), error =>
+        hasMessage("errors.referenced")(error) && errorText(error).includes(stripUse));
+    assert.equal(serializeDesign(d), initial);
+
+    const holder = addLayer(d, "A", { type: "outline", outlines: [{ ref: "{geo:T.construction.outlines.1}" }] }, { type: "flat", amount: 4 });
     d.geoNodes.push(holder);
+    assert.throws(() => removeGeometryItem(d, n, path, 1), error =>
+        hasMessage("errors.referenced")(error) && errorText(error).includes(stripUse) && errorText(error).includes("“A.轮廓 1”"));
     const points = (shape: Project, id: string): Point[] =>
         shape.terrain.regions.get(id)!.shape.spine!.map(edge => edge.a);
     const before = points(new Project(d), kept.id);
-    historyEdit(d, () => removeGeometryItem(d, n, ["construction", "outlines"], index));
-    assert(kept.construction.type === "strip" && lost.construction.type === "strip" && holder.construction.type === "outline");
+    historyEdit(d, () => removeGeometryItem(d, n, path, 0));
+    assert(kept.construction.type === "strip" && whole.construction.type === "strip" && holder.construction.type === "outline");
     assert.equal(kept.construction.outline, 0);
+    assert.equal(whole.construction.outline, undefined);
     assert.deepEqual(holder.construction.outlines[0], { ref: "{geo:T.construction.outlines.0}" });
-    const project = new Project(parseDesign(d, true));
+    const project = new Project(parseDesign(d));
     assert.deepEqual(points(project, kept.id), before);
-    assert.deepEqual(points(project, lost.id), []);
-    assert.equal(project.issues.find(i => i.geoNode === lost.id)?.message.key, "errors.missingOutline");
-    addOutline(d, n, path, newGeometryName);
-    assert.throws(() => parseDesign(d), hasMessage("errors.missingOutline"));
+    assert.equal(points(project, whole.id).length, 4);
 });
 
 test("Confirming an unchanged strip source bypasses editing and history", async t => {

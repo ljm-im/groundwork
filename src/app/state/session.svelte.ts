@@ -17,9 +17,9 @@ import { geoParameter, slotName, type Slot } from "../../core/design/parameters.
 import { numberEdits, type NumberChange } from "../../core/design/numberEdit.ts";
 import { curveGraph, curveKey, curveSlotName, geometryAt, geometryIndex, geometrySlot, geometryUsers, memberLabel, placedPoint, pointSource, profileGroupForTool, profileIndex, translateCurve, type CurveSlot, type FunctionMember, type ProfileGroup } from "../../core/design/curveReferences.ts";
 import { curveNodePointUsers, curveNodeUsers, editCurve, localPoint, setCurveOverride, setCurveReference } from "../../core/edit/curveEdits.ts";
-import { type ControlPreview, type GeoControl, type GeometryTarget, copyGeometryItem, geometryItemCurveUses, geometryPath,
+import { type ControlPreview, type GeoControl, type GeometryTarget, copyGeometryItem, geometryItemRemovalUses, geometryPath,
     insertCurveNode, previewPoint, removeCurveNode, removeCurveSegment, removeGeometryItem } from "../../core/edit/geoControls.ts";
-import { addInput, addField, copyGeo, copyGeometry, copyHeldGeometry, defaultFunction, deleteGeo, enableGeo, holdPoint, isLastInitializer, nextId, nextName, nodeIds, outlineUsers, rangeUsers, removeUnusedGeometry,
+import { addInput, addField, copyGeo, copyGeometry, copyHeldGeometry, defaultFunction, deleteGeo, enableGeo, holdPoint, isLastInitializer, nextId, nextName, nodeIds, rangeUsers, removeUnusedGeometry,
     parameterRemovalUses, pointMenuReference, removalUses, removeDeclaration, setGeometryIndependent, setPointReference, type RemovalUse } from "../../core/edit/geoNodes.ts";
 import { movePointGeometry } from "../../core/edit/controls.ts";
 import { canRemoveNode, cleanHandles, editWholeCurve, isEndpoint, retractHandle, segmentRemovalIndex, setNodeMode, setSegment } from "../../core/edit/paths.ts";
@@ -428,7 +428,7 @@ export class Editor {
     changeMember(owner: string, group: FunctionMember, index: number, copy: boolean): void | Promise<void> {
         const d = this.project.design, path: [typeof group] = [group];
         if (!copy) {
-            const uses = geometryItemCurveUses(d, owner, path, index);
+            const uses = geometryItemRemovalUses(d, owner, path, index);
             const label = i18n.t("common.indexedName", { name: i18n.render(memberLabel(group)), index: index + 1 });
             if (uses.length) return this.blockRemoval(deletionTitle(label), uses.map(use => this.removalItem(use)));
         }
@@ -1246,19 +1246,20 @@ export class Editor {
     removeOutline(id: string, index: number): void {
         const d = this.project.design, c = geoAt(d, id).construction;
         if (c.type !== "outline" || c.outlines.length < 2 || !c.outlines[index]) return;
-        const uses = geometryItemCurveUses(d, id, ["construction", "outlines"], index);
-        if (uses.length) return this.blockRemoval(deletionTitle(i18n.t("common.indexedName", { name: i18n.t("common.outline"), index: index + 1 })), uses.map(use => this.removalItem(use)));
-        const affected = outlineUsers(d, id, index);
+        const path = ["construction", "outlines"], uses = geometryItemRemovalUses(d, id, path, index);
+        if (uses.length) {
+            const label = i18n.t("common.indexedName", { name: i18n.t("common.outline"), index: index + 1 });
+            return this.blockRemoval(deletionTitle(label), uses.map(use => this.removalItem(use)));
+        }
         const perform = (): void => {
             this.edit(draft => {
-                removeGeometryItem(draft, geoAt(draft, id), ["construction", "outlines"], index);
+                removeGeometryItem(draft, geoAt(draft, id), path, index);
             }, () => {
                 this.discardSubitem(id, "outlines", index);
                 this.shiftSelectedHolder(id, "outlines", index, false);
             });
         };
-        this.removal = { title: i18n.t("dialogs.confirmOutline"), detail: affected.length ? i18n.t("dialogs.outlineUsedByStrip") : "",
-            items: affected.map(v => this.geoReference(v.id, v.label, i18n.t("inspector.stripAlong"), "region")), action: i18n.t("inspector.deleteOutline"), perform };
+        this.removal = { title: i18n.t("dialogs.confirmOutline"), detail: "", action: i18n.t("inspector.deleteOutline"), perform };
     }
     removeGeo(id: string): void | Promise<void> {
         const d = this.project.design, n = geoAt(d, id);

@@ -11,7 +11,7 @@ import { editCurveSource, seedProfile } from "../../core/edit/curveEdits.ts";
 import { writeAt } from "../../core/design/address.ts";
 import { type DrawTool, type GeoDraft, type StripDraft, type StripHit } from "../../core/edit/types.ts";
 import { closedPen, extendCurve, penNode, penPath, shapePath } from "../../core/edit/paths.ts";
-import { addGeometry, addOutline, createOutline, createStrip, defaultFunction, holdPoint, nodeIds, setStripSource, stripConstruction, stripRange, tenth, type StripSource } from "../../core/edit/geoNodes.ts";
+import { addGeometry, createOutline, createStrip, defaultFunction, holdPoint, nodeIds, setStripSource, stripConstruction, stripRange, tenth, type StripSource } from "../../core/edit/geoNodes.ts";
 import { distance } from "../../core/math/geometry.ts";
 import { constructionCenter, makeShape, type Segment } from "../../core/design/regions.ts";
 import { hitCurveVertex } from "../../core/edit/geoControls.ts";
@@ -302,7 +302,7 @@ export function finishDraft(d: Design, terrain: Terrain, draft: GeoDraft): GeoNo
         return n;
     }
     if (tool === "addOutline" && n?.construction.type === "outline") {
-        addOutline(d, n, path, newGeometryName);
+        n.construction.outlines.push({ curve: addGeometry(d, { curve: path }, newGeometryName) });
         return n;
     }
     return createOutline(d, path, newTerrainName, newGeometryName, draft.above);

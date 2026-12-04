@@ -118,13 +118,6 @@ export function stripUsers(d: Design, id: string): StripNode[] {
 export function outlineUsers(d: Design, owner: string, index: number): StripNode[] {
     return stripUsers(d, owner).filter(({ construction: c }) => c.along === owner && c.outline === index);
 }
-export function addOutline(d: Design, n: GeoNode, path: ClosedCurve, name: GeometryName): void {
-    if (n.construction.type !== "outline") return;
-    const { outlines } = n.construction;
-    // Keep missing references unresolved when a new outline would fill their index.
-    for (const { construction } of outlineUsers(d, n.id, outlines.length)) construction.outline = outlines.length + 1;
-    outlines.push({ curve: addGeometry(d, { curve: path }, name) });
-}
 export function isLastInitializer(d: Design, id: string): boolean {
     const initializers = d.geoNodes.filter(n => functionTable[n.function.type].initial);
     return initializers.length === 1 && initializers[0].id === id;

@@ -50,11 +50,11 @@ export async function checkStripSelection(url: string): Promise<void> {
         console.log("whole strips, selection colors and Alt cycling");
         await stripTool();
         assert.equal(await text(status + " span"), "单击要沿的地件");
-        assert.deepEqual((await hintActions()).slice(0, -2), ["单击要沿的地件", "按住 Alt 单击选下面的地件", "取消"]);
+        assert.deepEqual((await hintActions()).slice(0, -2), ["单击要沿的地件", "选下面的地件", "取消"]);
         await tap(await at([0, 6]), 1);
         assert.equal(await text(status + " span"), "沿“台地 A”，回车确认");
         assert.deepEqual((await hintActions()).slice(0, -2),
-            ["再次单击只沿一条轮廓", "单击另一个地件限定在它以内", "单击节点只取一段", "退格撤销", "回车确认", "取消"]);
+            ["再次单击只沿一条轮廓", "单击另一个地件限定在它以内", "单击节点只取一段", "撤销", "确认", "取消"]);
         await key("Enter");
         await saved();
         await assertStrip("A");
@@ -102,7 +102,7 @@ async function checkStripOutlines(url: string): Promise<void> {
         addLayer(design, "B", { type: "strip", along: "A", outline: 1, range, within: "C", widths }, batter),
         addLayer(design, "Q", { type: "strip", along: "B", widths: [1, 1] }, { type: "blend" })
     );
-    await withCurveMap(url, "strip-outlines", async ({ authored, click, evaluate, frame, key, paint, pixels, pointer, saved, screenshot, tap, text, tool, undo }) => {
+    await withCurveMap(url, "strip-outlines", async ({ authored, click, evaluate, frame, key, paint, pixels, pointer, saved, screenshot, tap, text, tool, undo, wait }) => {
         const status = ".drawing-status", pen = "button[aria-label=选取所沿的边]", from: Point = [12, -8], to: Point = [12, 8];
         const readState = (): Promise<readonly [string | null, number | null, string | null, string[]] | null> => evaluate(() => {
             const strip = window.curveMapProbe.editor!.geoDraft?.strip;
@@ -141,6 +141,8 @@ async function checkStripOutlines(url: string): Promise<void> {
         assert.deepEqual(await hovered(), { kind: "outline", id: "A", outline: 1 });
         await tap([0, 0]);
         assert.equal(await text(status + " span"), "沿“A”的轮廓 2，回车确认");
+        assert.equal(await evaluate(() => [...document.querySelectorAll("[data-mode-hint-details] li")]
+            .find(item => item.querySelector("kbd")?.textContent === "Tab")?.querySelector(".hint-text")?.textContent), "交换方向");
         await tap([30, 0]);
         assert.equal(await text(status + " span"), "沿“A”的轮廓 2，限定在“C”以内，回车确认");
         await move(from);
@@ -230,6 +232,24 @@ async function checkStripOutlines(url: string): Promise<void> {
         const edited = await readStrip();
         assert.deepEqual(edited.construction, { type: "strip", along: "A", outline: 1, within: "C", widths });
         assert.deepEqual(edited.function, batter);
+
+        await region("A");
+        const beforeRemoval = await history();
+        await click("[data-outline=hole-0] button[aria-label=删除轮廓]");
+        assert.equal(await text("#remove-dialog h2"), "无法删除“轮廓 2”");
+        assert.equal(await text("#affected-items button"), "“B.沿”");
+        assert(await evaluate(() => !document.querySelector("#remove-dialog [value=remove]")));
+        await click("#affected-items button");
+        await wait(() => document.querySelector("[data-geo-node=B]")?.getAttribute("aria-pressed") === "true");
+        assert.equal(await text("button[aria-label=轮廓] span"), "轮廓 2");
+        assert.deepEqual(await history(), beforeRemoval);
+
+        await region("A");
+        await click("[data-outline='0'] button[aria-label=删除轮廓]");
+        assert.equal(await text("#remove-dialog h2"), "删除这条轮廓？");
+        await click("#remove-dialog button[value=remove]");
+        await saved();
+        assert.deepEqual((await readStrip()).construction, { type: "strip", along: "A", outline: 0, within: "C", widths });
     }, design);
 }
 

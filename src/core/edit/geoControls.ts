@@ -9,7 +9,7 @@ import { arcHandle, canRemoveNode, insertPathNode, moveHandle, nearestSegment, r
     setBulge } from "./paths.ts";
 import { flattenPath, neighbor, pathHandle } from "../design/path.ts";
 import { distance } from "../math/geometry.ts";
-import { copyHeldGeometry, nodeIds, parameterRemovalUses, requireUnused, retargetCopiedReferences, stripUsers, type GeometryName, type RemovalUse } from "./geoNodes.ts";
+import { copyHeldGeometry, nodeIds, outlineUsers, parameterRemovalUses, requireUnused, retargetCopiedReferences, stripUsers, type GeometryName, type RemovalUse } from "./geoNodes.ts";
 
 export type GeometryTarget = {
     kind: "outline" | "curve" | "parameter";
@@ -270,23 +270,24 @@ export function commitControl(d: Design, selection: Selection, control: GeoContr
         editCurve(d, selection, control.path, (curve, local) => moveCurveControl(curve, control, offset ? localPoint(offset, at) : local(at), independent, dragDelta(control, at)));
 }
 
-export function geometryItemCurveUses(d: Design, id: string, path: Address, index: number): RemovalUse[] {
+export function geometryItemRemovalUses(d: Design, id: string, path: Address, index: number): RemovalUse[] {
     const prefix = path[0] === "construction" ? [...path, index] : ["function", ...path, index];
     const matches = (location: { kind: string; id?: string; path: Address }): boolean =>
         location.kind === "geo" && location.id === id && prefix.every((part, i) => location.path[i] === part);
-    return parameterRemovalUses(d, matches);
+    const uses = parameterRemovalUses(d, matches);
+    if (path[0] === "construction" && path[1] === "outlines")
+        for (const node of outlineUsers(d, id, index)) uses.push({ kind: "strip", node, property: "inspector.stripAlong" });
+    return uses;
 }
 
 export function removeGeometryItem(d: Design, n: GeoNode, path: Address, index: number): void {
     const items = readAt(path[0] === "construction" ? n : n.function, path);
     if (!Array.isArray(items) || !items[index]) return;
-    requireUnused(geometryItemCurveUses(d, n.id, path, index));
+    requireUnused(geometryItemRemovalUses(d, n.id, path, index));
     shiftGeometryReferences(d, n, path, index, -1);
     items.splice(index, 1);
     if (path[0] === "construction" && path[1] === "outlines") for (const { construction: c } of stripUsers(d, n.id)) {
-        if (c.along !== n.id || c.outline === undefined || c.outline > items.length) continue;
-        if (c.outline === index) c.outline = items.length;
-        else if (c.outline > index) c.outline--;
+        if (c.along === n.id && c.outline !== undefined && c.outline > index && c.outline <= items.length) c.outline--;
     }
 }
 export function copyGeometryItem(d: Design, n: GeoNode, path: [FunctionMember], index: number, name: GeometryName): void {
