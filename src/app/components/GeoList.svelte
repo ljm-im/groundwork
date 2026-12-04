@@ -162,7 +162,7 @@
     }
     const mime = "application/x-groundwork-stack";
     function start(e: DragEvent, id: string | null): void {
-        if (id !== null && editor.selectionPaths.length > 1 && editor.isSelected([{ kind: "geoNode", id }]))
+        if (id !== null && editor.selectionPaths.length > 1 && editor.rowSelected("geoNode", id))
             editor.select({ kind: "geoNode", id });
         editor.hoverSelection();
         editor.hover([]);

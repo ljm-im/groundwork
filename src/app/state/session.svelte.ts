@@ -20,8 +20,12 @@ import { curveGraph, curveKey, curveSlotName, geometryAt, geometryIndex, geometr
 import { curveNodePointUsers, curveNodeUsers, editCurve, localPoint, setCurveOverride, setCurveReference } from "../../core/edit/curveEdits.ts";
 import { type ControlPreview, type GeoControl, type GeometryTarget, copyGeometryItem, geometryItemRemovalUses, geometryPath,
     insertCurveNode, previewPoint, removeCurveNode, removeCurveSegment, removeGeometryItem } from "../../core/edit/geoControls.ts";
-import { addInput, addField, copyGeo, copyGeometry, copyHeldGeometry, defaultFunction, deleteGeo, enableGeo, holdPoint, isLastInitializer, nextId, nextName, nodeIds, rangeUsers, removeUnusedGeometry,
+import { addInput, addField, copyGeo, copyGeometry, copyHeldGeometry, defaultFunction, deleteGeo, enableGeo, holdPoint, isLastInitializer, nextId, nextName, nextSectionId, nodeIds, rangeUsers, removeUnusedGeometry,
     parameterRemovalUses, pointMenuReference, removalUses, removeDeclaration, setGeometryIndependent, setPointReference, type RemovalUse } from "../../core/edit/geoNodes.ts";
+import { canCopySelection, copySelectionGroup } from "../../core/edit/selectionCopy.ts";
+import { planSelectionRemoval } from "../../core/edit/selectionRemoval.ts";
+import { isFunctionMember, selectedMemberIndices } from "../../core/edit/memberEdits.ts";
+import { selectionName, selectionText } from "./selectionText.ts";
 import { movePointGeometry } from "../../core/edit/controls.ts";
 import { canRemoveNode, cleanHandles, editWholeCurve, isEndpoint, retractHandle, segmentRemovalIndex, setNodeMode, setSegment } from "../../core/edit/paths.ts";
 import { drawingReady, drawingTools, finishCurveDraft, finishDraft, geoAt, startCurveDrawing, startDrawing, stripDraftSource, updatePreview } from "./geoTools.ts";
@@ -47,11 +51,6 @@ import { errorText, type Design, type Expression, type Gesture, type Issue, type
 
 const unavailableParameters = i18n.t("dialogs.unavailableParameters");
 const deletionTitle = (name: string): string => i18n.t("dialogs.cannotDelete", { name });
-function nextSectionId(d: Design): string {
-    const ids = new Set(d.sections.map(section => section.id));
-    return [..."ABCDEFGHIJKLMNOPQRSTUVWXYZ"].find(id => !ids.has(id)) ?? nextId(ids, "S");
-}
-
 type RemovalItem = { text: string; locate: () => void };
 type SectionReading = { section: string; s: number; source: "plot" | "map" };
 export type DescriptionTarget = { group: "design" } | { group: "geoNodes" | "sections"; id: string };
@@ -90,6 +89,8 @@ export class Editor {
         const path = this.selectedPaths.at(-1);
         return path && selectionType(this.project.design, path);
     });
+    canCopySelected = $derived(canCopySelection(this.selectionType));
+    canRemoveSelected = $derived(this.selectedPaths.length > 0 && this.selectedPaths.every(path => this.canRemove(path[0])));
     pausedHoverPath?: SelectionPath;
     selectionChanged?: () => void;
     private layersSelected = $derived(selectionLayers(this.selectionPath));
@@ -1072,7 +1073,7 @@ export class Editor {
             });
         }
         if (draft.tool === "section") return this.edit(d => {
-            const id = nextSectionId(d);
+            const id = nextSectionId(d.sections.map(section => section.id));
             const label = nextName(d.sections.map(section => section.label), index => i18n.t("defaultNames.section", { index }));
             d.sections.push({ id, label, points: [holdPoint(d, draft.nodes[0].p, newGeometryName), holdPoint(d, draft.nodes[1].p, newGeometryName)] });
             return { kind: "section", id };
@@ -1178,7 +1179,13 @@ export class Editor {
             label?.select();
         });
     }
+    openSelectionMenu(path: SelectionPath, event: MouseEvent, map = false): boolean {
+        if (this.selectedPaths.length < 2 || !this.isSelected(path)) return false;
+        this.menu = { ...contextMenuPoint(event), map };
+        return true;
+    }
     openMenu(h: Selection, event: MouseEvent): void {
+        if (this.openSelectionMenu([h], event)) return;
         this.select(h);
         this.menu = contextMenuPoint(event);
     }
@@ -1551,17 +1558,83 @@ export class Editor {
     copySection(id: string): Promise<void> | undefined {
         return this.edit(d => {
             const copy = structuredClone(d.sections.find(s => s.id === id)!);
-            copy.id = nextSectionId(d);
+            copy.id = nextSectionId(d.sections.map(section => section.id));
             copy.label = copyName(copy.label);
             copyHeldGeometry(d, copy.points, at => at.kind === "section" && at.id === id, newGeometryName);
             d.sections.push(copy);
             return { kind: "section", id: copy.id };
         }, () => this.revealSections?.());
     }
+    copySelected(): void | Promise<void> {
+        if (!this.canCopySelected) return;
+        const paths = this.selectedPaths, { root, leaf } = selectionLayers(paths[0]);
+        if (!root || !leaf) return;
+        if (paths.length === 1) {
+            if (leaf.kind === "geoNode") return this.duplicate(root.id);
+            if (leaf.kind === "mark") return this.copyMark(root.id);
+            if (leaf.kind === "section") return this.copySection(root.id);
+            if (leaf.kind === "geometry") return this.duplicateGeometry(leaf.id);
+            if (leaf.kind === "holder" && isFunctionMember(leaf.group)) return this.changeMember(root.id, leaf.group, leaf.index, true);
+            return;
+        }
+        let copies: SelectionPath[] = [];
+        return this.edit(draft => {
+            copies = copySelectionGroup(draft, curveGraph(draft), paths, copyName, newGeometryName);
+        }, () => {
+            if (leaf.kind === "holder" && isFunctionMember(leaf.group)) {
+                const group = leaf.group, indices = selectedMemberIndices(copies);
+                for (const [id, items] of indices) for (const index of [...items].sort((a, b) => a - b)) {
+                    const keys = this.memberGroup(id, group);
+                    keys.length = Math.max(keys.length, index);
+                    keys.splice(index, 0, ++this.nextMemberKey);
+                    this.toggleSubitem(id, group, index, true);
+                }
+            }
+            if (copies.length === 1) this.selectPath(copies[0]);
+            else this.restoreSelection(copies);
+            if (leaf.kind === "section") this.revealSections?.();
+        });
+    }
+    private removeSelectionGroup(): void | Promise<void> {
+        const paths = this.selectedPaths, d = this.project.design, graph = this.curves;
+        const words = selectionText(this.selectionType!, paths.length), plan = planSelectionRemoval(d, graph, paths);
+        const itemAt = (path: SelectionPath, detail = ""): RemovalItem => {
+            const name = selectionName(d, graph, path);
+            return { text: detail ? name + " " + detail : name, locate: () => this.selectPath(path) };
+        };
+        const apply = plan.perform;
+        if (!apply) {
+            const references = plan.uses.map(use => this.removalItem(use));
+            const items = references.length && plan.restrictions.length ? references.map(item => ({
+                ...item, text: i18n.t("selection.reference", { name: item.text })
+            })) : references;
+            items.unshift(...plan.restrictions.map(({ path, detail }) => itemAt(path, i18n.render(detail))));
+            return this.blockRemoval(words.blocked, items, references.length && !plan.restrictions.length ? i18n.t("dialogs.references") : "");
+        }
+        const perform = (): Promise<void> | undefined => this.edit(apply, () => {
+            const { leaf } = selectionLayers(paths[0]);
+            if (leaf?.kind === "geoNode") for (const [root] of paths) this.clearSubitems(root.id, true);
+            if (leaf?.kind === "holder" && (leaf.group === "outlines" || isFunctionMember(leaf.group))) {
+                const group = leaf.group;
+                for (const [id, items] of selectedMemberIndices(paths))
+                    for (const index of [...items].sort((a, b) => b - a)) this.discardSubitem(id, group, index);
+            }
+            this.restoreSelection(selectionParents(paths));
+        });
+        if (!plan.outlines?.length && !plan.ranges?.length) return perform();
+        const items = [
+            ...plan.outlines?.map(path => itemAt(path)) ?? [],
+            ...plan.ranges?.map(node => this.geoReference(node.id, node.label, i18n.t("inspector.stripRange"), "region")) ?? []
+        ];
+        this.removal = { title: words.confirm, detail: plan.ranges?.length ? i18n.t("dialogs.missingStripNodes") : "",
+            items, action: words.remove, perform };
+    }
     canRemove(h: Selection): boolean {
         return h.kind !== "input" && h.kind !== "field" || !isBuiltin(h.kind, h.id);
     }
     removeSelected(): void | Promise<void> {
+        if (!this.canRemoveSelected) return;
+        if (this.selectedPaths.length > 1) return this.removeSelectionGroup();
         const { root, leaf, holder } = this.layersSelected;
         if (!root || !leaf) return;
         if (leaf.kind === "vertex" || leaf.kind === "segment") {

@@ -27,15 +27,15 @@
         ><Icon name="pen" /></button>{/if}
         {#if copy}<button
             class="icon-button"
-            data-tip={i18n.t("common.copy", { name: category })}
-            aria-label={i18n.t("common.copy", { name: category })}
+            data-tip={copyLabel ?? i18n.t("common.copy", { name: category })}
+            aria-label={copyLabel ?? i18n.t("common.copy", { name: category })}
             onclick={copy}
         ><Icon name="copy" /></button>{/if}
         {#if remove}<button
             class="icon-button danger"
             data-action="delete"
-            data-tip={i18n.t("common.delete", { name: category })}
-            aria-label={i18n.t("common.delete", { name: category })}
+            data-tip={removeLabel ?? i18n.t("common.delete", { name: category })}
+            aria-label={removeLabel ?? i18n.t("common.delete", { name: category })}
             onclick={remove}
         ><Icon name="delete" /></button>{/if}
     {/snippet}
@@ -78,6 +78,8 @@
         builtin?: boolean;
         name: string;
         category: string;
+        copyLabel?: string;
+        removeLabel?: string;
         label?: string;
         rename?: (name: string) => void;
         remove?: () => void;
@@ -93,6 +95,8 @@
         icon,
         name,
         category,
+        copyLabel,
+        removeLabel,
         label = i18n.t("common.name"),
         rename,
         remove,

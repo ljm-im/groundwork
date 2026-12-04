@@ -6,6 +6,8 @@ import { type Curve, type ResolvedDesign, type PlacedGeoNode } from "../../core/
 import { type Issue } from "../../core/design/results.ts";
 import { controlOwner, curveMember, geometryPath, type GeoControl } from "../../core/edit/geoControls.ts";
 import { canRemoveNode, canSetManual, isEndpoint, segmentRemovalIndex } from "../../core/edit/paths.ts";
+import { type SelectionType } from "../../core/edit/selection.ts";
+import { selectionText } from "./selectionText.ts";
 import { type Selection } from "../../core/edit/types.ts";
 import { type MenuItem } from "../types.ts";
 import { geoAt } from "./geoTools.ts";
@@ -90,6 +92,13 @@ function geoGroups(node: PlacedGeoNode, control?: GeoControl, handle?: HandleSid
             right.push(memberGroup(id, "peaks", control.path - f.ridges.length));
     }
     return [left, right];
+}
+
+export function selectionMenuColumns(type: SelectionType, count: number, copy: boolean, remove: boolean): Group[][] {
+    const words = selectionText(type, count), items: Action[] = [];
+    if (copy) items.push({ id: "copy", name: words.copy, icon: "copy", run: editor => editor.copySelected() });
+    if (remove) items.push({ id: "delete", name: words.remove, icon: "delete", danger: true, run: editor => editor.removeSelected() });
+    return [[{ title: words.title, items }]];
 }
 
 export function issueMenuColumns(issue: Issue): Group[][] {

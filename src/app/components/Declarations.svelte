@@ -19,7 +19,7 @@
                 attributes={{ "data-select-input": id }}
                 selected={editor.rowSelected("input", id)}
                 select={event => editor.selectRow("input", id, event.shiftKey)}
-                onmenu={builtin ? undefined : event => editor.openMenu({ kind: "input", id }, event)}
+                onmenu={!builtin || editor.selectionPaths.length > 1 ? event => editor.openMenu({ kind: "input", id }, event) : undefined}
             >
                 {#snippet actions()}
                     <div data-input={id}><NumberInput
@@ -53,7 +53,7 @@
                 attributes={{ "data-select-field": id }}
                 selected={editor.rowSelected("field", id)}
                 select={event => editor.selectRow("field", id, event.shiftKey)}
-                onmenu={builtin ? undefined : event => editor.openMenu({ kind: "field", id }, event)}
+                onmenu={!builtin || editor.selectionPaths.length > 1 ? event => editor.openMenu({ kind: "field", id }, event) : undefined}
             />
         {:else}<EmptyState search />{/each}
     </Part>

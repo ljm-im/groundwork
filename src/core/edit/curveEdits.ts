@@ -1,7 +1,7 @@
 import { MessageError, message, sequence } from "../message.ts";
 import { readAt, writeAt, type Address } from "../design/address.ts";
 import { curveGraph, geometrySlot, geometryUsers, isHolderRef, nodeQuantities, nodeQuantityPath, refKey, translateCurve, type CurveSlot, type PointSlot } from "../design/curveReferences.ts";
-import { quotedLocation } from "../design/problems.ts";
+import { quotedLocation, type Location } from "../design/problems.ts";
 import { references } from "../design/expression.ts";
 import { defaultNodeSlope, slopeEndpointValues } from "../design/functionTable.ts";
 import { expressionLookup, parameters, slotName, type Slot } from "../design/parameters.ts";
@@ -11,7 +11,13 @@ import { copyGeometry, type GeometryName } from "./geoNodes.ts";
 import { type Selection } from "./types.ts";
 
 type Graph = ReturnType<typeof curveGraph>;
-type ProfileEdit = { insertAfter?: number; mergeAt?: number; extendFrom?: number; redraw?: (p: Point) => number };
+type ProfileEdit = {
+    insertAfter?: number;
+    mergeAt?: number;
+    extendFrom?: number;
+    redraw?: (p: Point) => number;
+    ignoreUses?: (at: Location) => boolean;
+};
 
 function valueKey(slot: CurveSlot, id: string, q: NodeQuantity): string {
     return slot.holder!.key + "." + nodeQuantityPath(id, q).join(".");
@@ -22,7 +28,7 @@ function removedNodes(before: Curve, after: Curve): string[] {
     return before.nodes.flatMap(n => surviving.has(n.id) ? [] : [n.id]);
 }
 
-function nodeRemovalUsers(d: Design, graph: Graph, placements: CurveSlot[], ids: string[], path?: Address): Slot[] {
+function nodeRemovalUsers(d: Design, graph: Graph, placements: CurveSlot[], ids: readonly string[], path?: Address): Slot[] {
     if (!ids.length || !placements.length) return [];
     const dropped = new Set(placements.flatMap(slot => slot.holder ? ids.flatMap(id =>
         nodeQuantities(slot.holder!.kind).map(q => valueKey(slot, id, q))) : []));
@@ -45,8 +51,12 @@ export function curveNodePointUsers(d: Design, id: string, ids?: readonly string
 }
 
 export function curveNodeUsers(d: Design, slot: CurveSlot, index: number, graph = curveGraph(d)): { parameters: Slot[]; points: PointSlot[]; } {
-    const { id, curve } = graph.source(slot), ids = [curve.nodes[index].id];
-    return { parameters: nodeRemovalUsers(d, graph, graph.curvePlacements(id).map(graph.ofHolder), ids), points: curveNodePointUsers(d, id, ids) };
+    const { id, curve } = graph.source(slot);
+    return curveNodesUsers(d, id, [curve.nodes[index].id], graph);
+}
+
+export function curveNodesUsers(d: Design, id: string, nodes: readonly string[], graph = curveGraph(d)): { parameters: Slot[]; points: PointSlot[] } {
+    return { parameters: nodeRemovalUsers(d, graph, graph.curvePlacements(id).map(graph.ofHolder), nodes), points: curveNodePointUsers(d, id, nodes) };
 }
 
 export function seedProfile(curve: ProfileCurve, quantities: readonly NodeQuantity[], tolerance: number, ease: boolean, height: (p: Point) => number,
@@ -149,10 +159,11 @@ export function editCurveSource<T>(d: Design, key: string, change: (curve: Curve
 
     const placements = graph.curvePlacements(source.id).map(graph.ofHolder);
     const owners = placements.filter(p => p.holder && !isHolderRef(p.holder.value) && nodeQuantities(p.holder.kind).length);
-    const points = curveNodePointUsers(d, source.id, edit.redraw ? undefined : removedNodes(source.curve, next));
+    const points = curveNodePointUsers(d, source.id, edit.redraw ? undefined : removedNodes(source.curve, next))
+        .filter(slot => !edit.ignoreUses?.(slot.location));
     if (points.length) throw new MessageError(message("errors.referenced", { uses: sequence(points.map(slot => quotedLocation(slot.name, slot.label)), "\n") }));
     if (edit.redraw && owners.length) for (const [i, node] of next.nodes.entries()) node.id = source.curve.nodes[i]?.id ?? node.id;
-    requireUnusedNodes(nodeRemovalUsers(d, graph, placements, removedNodes(source.curve, next)));
+    requireUnusedNodes(nodeRemovalUsers(d, graph, placements, removedNodes(source.curve, next)).filter(slot => !edit.ignoreUses?.(slot.location)));
 
     if (owners.length) {
         const read = quantityReader(d, graph), tolerance = d.grid.step / 8;

@@ -242,8 +242,8 @@ export function removePathNode(path: Curve, index: number): void {
     cleanHandles(path);
 }
 
-export function segmentRemovalIndex(path: Curve, index: number): number | undefined {
-    if (!canRemoveNode(path) || !path.nodes[index]) return;
+export function segmentRemovalIndex(path: Curve, index: number, checkMinimum = true): number | undefined {
+    if (checkMinimum && !canRemoveNode(path) || !path.nodes[index]) return;
     const next = neighbor(path, index, 1);
     if (path.closed || next === path.nodes.length - 1) return next;
     if (index === 0) return 0;

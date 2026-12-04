@@ -70,11 +70,9 @@ export function attachController(editor: session.Editor, canvas: HTMLCanvasEleme
     function pick(screen: Point, alternate: boolean, shift: boolean, hover = false): ReturnType<typeof nextMapHit> | { issues: Issue[] } {
         const view = editor.mapView!, type = editor.selectionType;
         if (type && (shift || editor.selectionPaths.length > 1)) {
-            for (const target of map.hitsOfType(view, screen, type)) {
-                if (shift && alternate && editor.isSelected(target.path)) continue;
-                if (shift || editor.isSelected(target.path)) return { ...target, fullPath: target.path };
-                break;
-            }
+            const mode = shift ? alternate ? "add" : "toggle" : "selected";
+            const target = map.selectionHit(view, screen, type, mode);
+            if (target) return { ...target, fullPath: target.path };
             if (shift) return;
         }
         const hits = map.objectHits(view, screen), active = editor.selectionPaths.at(-1) ?? null;
@@ -125,7 +123,11 @@ export function attachController(editor: session.Editor, canvas: HTMLCanvasEleme
         ev.preventDefault();
         if (!editor.project || !editor.mapCurrent || editor.busy || editor.geoDraft) return;
         editor.menu = null;
-        const view = editor.mapView!, screen = localPoint(ev);
+        const view = editor.mapView!, screen = localPoint(ev), type = editor.selectionType;
+        if (editor.selectionPaths.length > 1 && type) {
+            const target = map.selectionHit(view, screen, type, "selected");
+            if (target && editor.openSelectionMenu(target.path, ev, true)) return;
+        }
         const hit = map.objectHits(view, screen, "menu").next().value;
         if (hit && (hit.path[0].kind === "mark" || selectionLayers(hit.path).part || !map.issueHits(view, screen).length))
             editor.openMapMenu(hit.path, ev, localCurveControl(hit));
@@ -193,13 +195,13 @@ export function attachController(editor: session.Editor, canvas: HTMLCanvasEleme
     function beginSelectionDrag(down: PointerEvent, screen: Point): void {
         editor.pausedHoverPath = undefined;
         editor.clearSectionReading("map");
+        editor.hoverSelection();
         if (!editor.mapCurrent) return;
         const view = editor.mapView!, p = map.world(...screen), pointer = down.pointerId;
         const group = editor.selectionPaths.length > 1, type = editor.selectionType;
         const control = group ? map.curvePartHit(view, p) : undefined;
-        const matching = group && type ? map.hitsOfType(view, screen, type).next().value : undefined;
         const selectedVertex = control?.control?.role === "vertex" && editor.isSelected(control.path);
-        const pressed = selectedVertex ? control : matching && editor.isSelected(matching.path) ? matching : undefined;
+        const pressed = selectedVertex ? control : group && type ? map.selectionHit(view, screen, type, "selected") : undefined;
         let endpoint: MapHit | undefined;
         if (pressed?.path[0].kind === "section" && type === "section") for (const hit of map.objectHits(view, screen, "drag")) {
             if (hit.handle?.kind === "section" && hit.handle.id === pressed.path[0].id) {

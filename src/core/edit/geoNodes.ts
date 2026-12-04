@@ -21,6 +21,11 @@ export function nextId(used: Iterable<string>, prefix: string): string {
     return nextName(used, index => prefix + index);
 }
 
+export function nextSectionId(used: Iterable<string>): string {
+    const ids = new Set(used);
+    return [..."ABCDEFGHIJKLMNOPQRSTUVWXYZ"].find(id => !ids.has(id)) ?? nextId(ids, "S");
+}
+
 export function nodeIds(d: Design) {
     const used = new Set(Object.values(d.geometry).flatMap(item => "curve" in item ? item.curve.nodes.map(v => v.id) : []));
     let i = 1;
@@ -65,9 +70,12 @@ export function createStrip(d: Design, source: StripSource, name: IndexedName): 
 export function setStripSource(n: GeoNode, source: StripSource): void {
     if (n.construction.type === "strip") n.construction = { ...stripConstruction(source), widths: n.construction.widths };
 }
+export function mapEditReferences(formula: string, mapKey: (key: string) => string): string {
+    return formula.replace(/\{([^{}]+)\}/g, (_text, key: string) => "{" + mapKey(key) + "}");
+}
+
 export function retargetCopiedReferences(formula: string, from: string, to: string, remap: (key: string, next: string) => string): string {
-    return formula.replace(/\{([^{}]+)\}/g, (text, key: string) =>
-        key === from || key.startsWith(from + ".") ? "{" + remap(key, to + key.slice(from.length)) + "}" : text);
+    return mapEditReferences(formula, key => key === from || key.startsWith(from + ".") ? remap(key, to + key.slice(from.length)) : key);
 }
 
 export function copyGeo(d: Design, original: GeoNode, name: (label: string) => string, geometryName: GeometryName): GeoNode {
@@ -119,8 +127,12 @@ export function outlineUsers(d: Design, owner: string, index: number): StripNode
     return stripUsers(d, owner).filter(({ construction: c }) => c.along === owner && c.outline === index);
 }
 export function isLastInitializer(d: Design, id: string): boolean {
+    return removesLastInitializer(d, new Set([id]));
+}
+
+export function removesLastInitializer(d: Design, ids: ReadonlySet<string>): boolean {
     const initializers = d.geoNodes.filter(n => functionTable[n.function.type].initial);
-    return initializers.length === 1 && initializers[0].id === id;
+    return !!initializers.length && initializers.every(n => ids.has(n.id));
 }
 
 export const requiredInitializer = "errors.requiredInitializer" as const;
@@ -205,19 +217,23 @@ export function copyGeometry(d: Design, id: string, name: GeometryName, independ
     return addGeometry(d, "point" in item ? { point: structuredClone(item.point) } : { curve: structuredClone(item.curve) }, name, independent);
 }
 
-export function copyHeldGeometry(d: Design, holders: (PointHolder | CurveHolder)[], inside: (location: Location) => boolean, name: GeometryName): void {
+export function copyHeldGeometry(d: Design, holders: (PointHolder | CurveHolder)[], inside: (location: Location) => boolean, name: GeometryName,
+    group?: ReturnType<typeof curveGraph>): void {
     const users = geometryUsers(d), copies = new Map<string, string>();
     for (const holder of holders) {
-        if ("node" in holder) continue;
+        if ("node" in holder && !group) continue;
         const id = "point" in holder ? holder.point : holder.curve;
-        if (geometryAt(d, id)?.independent || !users.get(id)?.every(user => inside(user.location))) continue;
+        if (geometryAt(d, id)?.independent || !users.get(id)?.every(user => inside(user.location)) ||
+            group?.curvePlacements(id).some(placement => !inside(placement.location))) continue;
         const copy = copies.get(id) ?? copyGeometry(d, id, name);
         copies.set(id, copy);
+    }
+    for (const holder of holders) {
+        const copy = copies.get("point" in holder ? holder.point : holder.curve);
+        if (copy === undefined) continue;
         if ("point" in holder) holder.point = copy;
         else holder.curve = copy;
     }
-    for (const holder of holders) if ("node" in holder && copies.has(holder.curve))
-        holder.curve = copies.get(holder.curve)!;
 }
 
 export function setGeometryIndependent(d: Design, id: string, independent: boolean): void {

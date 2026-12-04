@@ -710,7 +710,8 @@ export function checkMapHints(url: string): Promise<void> {
             }
             await hoverBar();
             assert.deepEqual(await texts(popup), all);
-            await moveOverMap();
+            await pointer("mouseMoved", [2, 2], 0, "none");
+            await wait(s => !document.querySelector(s)?.matches(":popover-open"), popup);
         }
         assert(truncated);
     });

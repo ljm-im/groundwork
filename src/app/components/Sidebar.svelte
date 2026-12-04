@@ -68,7 +68,9 @@
     <div id="properties" hidden={layout.propertiesClosed}>
         {#if editor.project}
             {#key inspected}
-                {#if editor.geometryPage}
+                {#if editor.selectionPaths.length > 1 && editor.selectionType}
+                    <SelectionProperties {editor} type={editor.selectionType} />
+                {:else if editor.geometryPage}
                     {@const { id, item } = editor.geometryPage}
                     <GeometryProperties {editor} {id} {item} path={editor.curvePath ?? -1} />
                 {:else if editor.selection?.kind === "geoNode"}<GeoProperties {editor} />
@@ -183,6 +185,7 @@
     import GeometryProperties from "./GeometryProperties.svelte";
     import Declarations from "./Declarations.svelte";
     import Marks from "./Marks.svelte";
+    import SelectionProperties from "./SelectionProperties.svelte";
     import SectionProperties from "./SectionProperties.svelte";
 
     type Props = {

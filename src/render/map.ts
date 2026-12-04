@@ -605,6 +605,15 @@ export class ProjectMap {
             }
         }
     }
+    selectionHit(view: MapView, screen: Point, type: SelectionType, mode: "toggle" | "add" | "selected"): MapHit | undefined {
+        let first: MapHit | undefined;
+        for (const hit of this.hitsOfType(view, screen, type)) {
+            const selected = view.selectionPaths.some(path => sameSelection(path, hit.path));
+            if (mode === "add" ? !selected : selected) return hit;
+            first ??= hit;
+        }
+        return mode === "toggle" ? first : undefined;
+    }
     *hitsOfType(view: MapView, screen: Point, type: SelectionType): Generator<MapHit> {
         const { authored, curves, project: { terrain, design }, selectionPaths } = view, scale = this.scale;
         const point = this.world(...screen), tolerance = design.grid.step / 8;
@@ -1196,7 +1205,7 @@ export class ProjectMap {
                         this.markBoxes.push(hit);
                         obstacles.push(hit.box);
                     }
-                    else texts.push({ ...entry, priority: dragging ? 0 : selected ? 1 : 2, box: hit.box, mark: hit });
+                    else texts.push({ ...entry, priority: dragging ? 0 : active ? 1 : 2, box: hit.box, mark: hit });
                 }
                 if (selectedMark || hoveredMark) drawHandle(ctx, colors, x, y, selectedMark ? "selected" : "hovered");
             }

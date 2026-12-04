@@ -248,6 +248,7 @@ async function checkStripOutlines(url: string): Promise<void> {
         await click("[data-outline='0'] button[aria-label=删除轮廓]");
         assert.equal(await text("#remove-dialog h2"), "删除这条轮廓？");
         await click("#remove-dialog button[value=remove]");
+        await wait(index => window.curveMapProbe.editor!.history.index === index + 1, beforeRemoval.index);
         await saved();
         assert.deepEqual((await readStrip()).construction, { type: "strip", along: "A", outline: 0, within: "C", widths });
     }, design);
