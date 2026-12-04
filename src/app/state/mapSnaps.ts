@@ -1,7 +1,9 @@
-import { geometryAt, geometryIndex, translateCurve, type CurveSlot } from "../../core/design/curveReferences.ts";
+import { geometryAt, geometryIndex, geometrySlot, translateCurve, type CurveSlot } from "../../core/design/curveReferences.ts";
 import { flattenPath, neighbor } from "../../core/design/path.ts";
 import { type Curve, type Point } from "../../core/design/v5.ts";
 import { displayCurveTolerance, geometryPath, parameterPoints, pathEntries, type GeoControl } from "../../core/edit/geoControls.ts";
+import { holderForTarget, pointSlotForSelection } from "../../core/edit/selection.ts";
+import { selectionPointMoves, type SelectionMove } from "../../core/edit/selectionMove.ts";
 import { type Handle, type Selection } from "../../core/edit/types.ts";
 import { directionRay, indexSnapTargets, projectToRay, snapPixels, squareCorner, type SnapLine, type SnapPoint, type SnapResult } from "../../core/edit/snapping.ts";
 import { distance } from "../../core/math/geometry.ts";
@@ -28,9 +30,9 @@ type MapSnapTargets = {
     curveGroup: (kind: string, id: string, path: number) => string;
 };
 
-export function mapSnapTargets(editor: Editor): MapSnapTargets {
+export function mapSnapTargets(editor: Editor, move?: SelectionMove): MapSnapTargets {
     const { map, mapView, curves } = editor, view = mapView!;
-    const { design, terrain } = view.project, selection = view.selectionPaths.at(-1)?.[0];
+    const { design, terrain } = view.project, selected = view.selectionPaths.map(([root]) => root);
     const margin = 4 * snapPixels;
     const [left, bottom] = map.world(-margin, map.height + margin);
     const [right, top] = map.world(map.width + margin, -margin);
@@ -51,8 +53,13 @@ export function mapSnapTargets(editor: Editor): MapSnapTargets {
         const [x, y] = point;
         if (x >= left && x <= right && y >= bottom && y <= top) points.push({ point, group, index });
     }
-    function addCurve(curve: Curve, group: string): void {
-        for (const [i, node] of curve.nodes.entries()) pointInView(node.p, group, i);
+    function addCurve(curve: Curve, kind: string, id: string, path: number): void {
+        const slot = slots.get(placement(kind, id, path)), source = slot && curves.source(slot);
+        const group = source?.slot.key ?? placement(kind, id, path);
+        const nodes = source && move?.shapes.get(source.id);
+        if (nodes === null || slot?.holder && move?.curveHolders.has(curves.holder(slot.holder).key)) return;
+        for (const [i, node] of curve.nodes.entries()) if (!nodes?.has(node.id)) pointInView(node.p, group, i);
+        if (nodes?.size) return;
         for (const { a, b } of flattenPath(curve, tolerance)) {
             if (Math.min(a[0], b[0]) <= right && Math.max(a[0], b[0]) >= left &&
                 Math.min(a[1], b[1]) <= top && Math.max(a[1], b[1]) >= bottom) lines.push({ a, b, group });
@@ -60,33 +67,44 @@ export function mapSnapTargets(editor: Editor): MapSnapTargets {
     }
 
     for (const node of design.geoNodes) {
-        const active = selection?.kind === "geoNode" && selection.id === node.id;
+        const active = selected.some(root => root.kind === "geoNode" && root.id === node.id);
         const boundaries = active || empty || !node.disabled && (view.layers.geoNodes || node.outline || node.fill);
         const parameters = showsParameterGeometry(view, node);
         for (const [path, curve] of pathEntries(node)) {
-            if (path >= 0 ? boundaries : parameters) addCurve(curve, curveGroup("geoNode", node.id, path));
+            if (path >= 0 ? boundaries : parameters) addCurve(curve, "geoNode", node.id, path);
         }
-        if (parameters) for (const [i, point] of parameterPoints(node)) pointInView(point, parameterSnapGroup(node.id), i);
+        if (parameters) for (const [i, point] of parameterPoints(node)) {
+            if (move) {
+                const holder = holderForTarget(node, { kind: "parameter", index: i });
+                const slot = holder && pointSlotForSelection(view.authored, { root: { kind: "geoNode", id: node.id }, holder });
+                if (slot && selectionPointMoves(move, slot.value)) continue;
+            }
+            pointInView(point, parameterSnapGroup(node.id), i);
+        }
     }
-    if (selection?.kind === "geometry") {
-        const item = geometryAt(design, selection.id);
-        if (item && "curve" in item) addCurve(item.curve, curveGroup("geometry", selection.id, -1));
+    const standalone = new Set(selected.filter(root => root.kind === "geometry").map(root => root.id));
+    for (const id of standalone) {
+        const item = geometryAt(design, id);
+        if (item && "curve" in item) addCurve(item.curve, "geometry", id, -1);
     }
     for (const section of design.sections) {
-        if (view.layers.sections || selection?.kind === "section" && selection.id === section.id)
-            section.points.forEach((point, i) => pointInView(point, sectionSnapGroup(section.id), i));
+        if (!view.layers.sections && !selected.some(root => root.kind === "section" && root.id === section.id)) continue;
+        const authored = move && view.authored.sections.find(item => item.id === section.id);
+        section.points.forEach((point, i) => {
+            if (!move || !authored || !selectionPointMoves(move, authored.points[i])) pointInView(point, sectionSnapGroup(section.id), i);
+        });
     }
 
     return { snap: indexSnapTargets(points, lines, map.scale), curveGroup };
 }
 
-export function controlSnap(editor: Editor, selection: Selection, control: GeoControl, offset?: Point): DragSnap | undefined {
+export function controlSnap(editor: Editor, selection: Selection, control: GeoControl, offset?: Point, move?: SelectionMove): DragSnap | undefined {
     const { role, point, index, path } = control, { kind, id } = selection;
     if (role === "body" || role === "outline" || role === "curve" || role === "arc") return;
 
-    const { snap, curveGroup } = mapSnapTargets(editor);
+    const { snap, curveGroup } = mapSnapTargets(editor, move);
     if (role === "parameter" || role === "pointHolder") {
-        const exclude = { group: parameterSnapGroup(id), indices: [path] };
+        const exclude = kind === "geoNode" ? { group: parameterSnapGroup(id), indices: [path] } : undefined;
         return (pointer, ev) => {
             const modified = modifiedSnapPoint(pointer, ev, point);
             return modified ? { point: modified } : snap(pointer, editor.map.scale, { exclude });
@@ -97,6 +115,12 @@ export function controlSnap(editor: Editor, selection: Selection, control: GeoCo
     const original = geometryPath(owner, path)!;
     const curve = offset ? translateCurve(original, offset) : original;
     const group = curveGroup(kind, id, path);
+    const slot = move && geometrySlot(editor.project.design, id, path, kind === "geometry");
+    const moving = slot && move?.shapes.get(editor.curves.source(slot).id);
+    function alignmentPoint(i: number | undefined): Point[] {
+        const node = i === undefined ? undefined : curve.nodes[i];
+        return node && moving !== null && !moving?.has(node.id) ? [node.p] : [];
+    }
     if (role === "segment") {
         const next = neighbor(curve, index, 1)!;
         const before = neighbor(curve, index, -1), after = neighbor(curve, next, 1);
@@ -109,7 +133,7 @@ export function controlSnap(editor: Editor, selection: Selection, control: GeoCo
             let best: SnapResult = { point: pointer }, gap = Infinity;
             for (const { p, adjacent } of endpoints) {
                 const target: Point = [p[0] + dx, p[1] + dy];
-                const alignmentPoints = adjacent === undefined ? [] : [curve.nodes[adjacent].p];
+                const alignmentPoints = alignmentPoint(adjacent);
                 const result = snap(target, editor.map.scale, { alignmentPoints, exclude });
                 const correction = distance(target, result.point);
                 if (!result.snapped || correction >= gap) continue;
@@ -123,16 +147,16 @@ export function controlSnap(editor: Editor, selection: Selection, control: GeoCo
     const origin = curve.nodes[index].p;
     const adjacent = [neighbor(curve, index, -1), neighbor(curve, index, 1)].filter(i => i !== undefined);
     const exclude = { group, indices: [index, ...adjacent] };
-    const alignmentPoints = role === "vertex" ? adjacent.map(i => curve.nodes[i].p) : [origin];
+    const alignmentPoints = role === "vertex" ? adjacent.flatMap(alignmentPoint) : [origin];
     return (pointer, ev) => {
         const modified = modifiedSnapPoint(pointer, ev, origin);
         return modified ? { point: modified } : snap(pointer, editor.map.scale, { alignmentPoints, exclude });
     };
 }
 
-export function sectionSnap(editor: Editor, handle: Handle): DragSnap | undefined {
+export function sectionSnap(editor: Editor, handle: Handle, move?: SelectionMove): DragSnap | undefined {
     if (handle.kind !== "section") return;
-    const { snap } = mapSnapTargets(editor), exclude = { group: sectionSnapGroup(handle.id), indices: [0, 1] };
+    const { snap } = mapSnapTargets(editor, move), exclude = { group: sectionSnapGroup(handle.id), indices: [0, 1] };
     return (pointer, ev) => {
         const modified = modifiedSnapPoint(pointer, ev, handle.point);
         return modified ? { point: modified } : snap(pointer, editor.map.scale, { exclude });

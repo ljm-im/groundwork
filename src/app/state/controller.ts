@@ -5,9 +5,11 @@ import { distance } from "../../core/math/geometry.ts";
 import { moveHandle, moveSection, sectionHandlePoint } from "../../core/edit/controls.ts";
 import { commitControl, controlPreview } from "../../core/edit/geoControls.ts";
 import { localPoint as geometryLocalPoint } from "../../core/edit/curveEdits.ts";
-import { selectionLayers } from "../../core/edit/selection.ts";
+import { curveGraph, geometryAt, offsetPoint } from "../../core/design/curveReferences.ts";
+import { commitSelectionMove, previewSelectionMove, selectionMove } from "../../core/edit/selectionMove.ts";
+import { partControl, selectionLayers, selectionPlacement } from "../../core/edit/selection.ts";
 import { doubleClickTools, draftPointer, undoStripStep, updatePreview } from "./geoTools.ts";
-import { controlSnap, sectionSnap, type SnapModifiers } from "./mapSnaps.ts";
+import { controlSnap, modifiedSnapPoint, sectionSnap, type SnapModifiers } from "./mapSnaps.ts";
 import { type GeoDraft } from "../../core/edit/types.ts";
 import { dragMapHit, hitsCurveControl, mapControlDrag, mapHoverHit, nextMapHit, type MapHit } from "../../render/map.ts";
 import { errorText, type Point, type Issue } from "../types.ts";
@@ -167,12 +169,46 @@ export function attachController(editor: session.Editor, canvas: HTMLCanvasEleme
         else editor.selectMapPath(hit?.path ?? null, hit?.fullPath);
         if (hoverPoint) hoverFrame ||= requestAnimationFrame(updateHover);
     }
+    function beginGroupDrag(hit: MapHit, screen: Point, p: Point, pointer: number): void {
+        const { design, resolved } = editor.project, { curves } = editor;
+        const { root, holder, part, geometry } = selectionLayers(hit.path);
+        const move = selectionMove(design, curves, editor.selectionPaths);
+        const slot = root && part && !geometry ? selectionPlacement(design, curves, root, holder) : undefined;
+        const linked = slot && geometryAt(design, slot.id);
+        let action = mapControlDrag(hit, editor.mapView!, p);
+        if (slot?.point && linked && "curve" in linked && part) {
+            const control = partControl(linked.curve, part, -1);
+            if (control) action = { selection: { kind: "geometry", id: slot.id }, offset: slot.offset,
+                control: { ...control, point: offsetPoint(control.point, slot.offset ?? [0, 0]) } };
+        }
+        const handle = hit.handle;
+        const onScreen = handle?.kind === "mark" && move.screenMarks.has(handle.id);
+        const anchor = onScreen ? handle.point : action?.control.point ?? handle?.point ?? p;
+        const snap = action ? controlSnap(editor, action.selection, action.control, action.offset, move) :
+            handle && sectionSnap(editor, handle, move);
+        editor.gesture = { move, groupPreview: previewSelectionMove(design, resolved, curves, move), anchor,
+            origin: onScreen ? screen : p, onScreen, screen, pointer,
+            snap: snap ?? ((at, ev) => ({ point: modifiedSnapPoint(at, ev, anchor) ?? at })) };
+    }
     function beginSelectionDrag(down: PointerEvent, screen: Point): void {
         editor.pausedHoverPath = undefined;
         editor.clearSectionReading("map");
         if (!editor.mapCurrent) return;
         const view = editor.mapView!, p = map.world(...screen), pointer = down.pointerId;
-        const hit = dragMapHit(map.objectHits(view, screen, "drag"), editor.selectionPaths.at(-1) ?? null);
+        const group = editor.selectionPaths.length > 1, type = editor.selectionType;
+        const control = group ? map.curvePartHit(view, p) : undefined;
+        const matching = group && type ? map.hitsOfType(view, screen, type).next().value : undefined;
+        const selectedVertex = control?.control?.role === "vertex" && editor.isSelected(control.path);
+        const pressed = selectedVertex ? control : matching && editor.isSelected(matching.path) ? matching : undefined;
+        let endpoint: MapHit | undefined;
+        if (pressed?.path[0].kind === "section" && type === "section") for (const hit of map.objectHits(view, screen, "drag")) {
+            if (hit.handle?.kind === "section" && hit.handle.id === pressed.path[0].id) {
+                endpoint = hit;
+                break;
+            }
+        }
+        const auxiliary = control && !selectedVertex ? control : endpoint;
+        const hit = auxiliary ?? pressed ?? dragMapHit(map.objectHits(view, screen, "drag"), editor.selectionPath);
         const h = hit?.handle, sectionEnd = h?.kind === "section";
         const label = !sectionEnd && !selectionLayers(hit?.path).part && !map.markHits(...screen).next().value && map.hitLabel(...screen);
         if (label) {
@@ -181,11 +217,14 @@ export function attachController(editor: session.Editor, canvas: HTMLCanvasEleme
             return;
         }
         if (!hit) return;
+        if (pressed && !auxiliary) {
+            beginGroupDrag(pressed, screen, p, pointer);
+            return;
+        }
         const { root, leaf, part } = selectionLayers(hit.path);
         if (!root || !leaf) return;
         if (sectionEnd) {
-            const selected = editor.selection;
-            if (selected?.kind !== "section" || selected.id !== root.id) editor.selectPath([root]);
+            if (!editor.rowSelected("section", root.id)) editor.selectPath([root]);
         }
         else if (!part || !hitsCurveControl(hit)) editor.selectPath(hit.path);
         const { design, resolved } = editor.project;
@@ -207,7 +246,7 @@ export function attachController(editor: session.Editor, canvas: HTMLCanvasEleme
             if (!action) return;
             const { selection, control, offset } = action, independent = down.altKey;
             const preview = controlPreview(design, resolved, editor.curves, selection, control, independent, offset);
-            if (preview) editor.gesture = { preview, selection, control, independent, offset, origin: p,
+            if (preview) editor.gesture = { preview, selection, control, controlPath: hit.pointCurve?.placement ?? hit.path, independent, offset, origin: p,
                 snap: controlSnap(editor, selection, control, offset), screen, pointer };
         }
     }
@@ -347,13 +386,24 @@ export function attachController(editor: session.Editor, canvas: HTMLCanvasEleme
             editor.dragLabel = map.labelOffset(editor.mapProject, label, [p[0] + offset[0], p[1] + offset[1]]);
             return;
         }
+        if ("move" in editor.gesture) {
+            const { anchor, origin, onScreen, groupPreview, snap } = editor.gesture;
+            const target = offsetPoint(anchor, geometryLocalPoint(origin, onScreen ? screen : p));
+            const result = snap(target, ev), offset = geometryLocalPoint(anchor, result.point);
+            const delta: Point = onScreen ? [offset[0] / map.scale, -offset[1] / map.scale] : offset;
+            const pixels: Point = onScreen ? offset : [offset[0] * map.scale, -offset[1] * map.scale];
+            editor.snapGuides = result.guides;
+            editor.dragPreview = groupPreview(delta, pixels);
+            editor.gesture.delta = [delta, pixels];
+            return;
+        }
         if ("preview" in editor.gesture) {
-            const { control, origin, preview, snap } = editor.gesture;
+            const { control, controlPath, origin, preview, snap } = editor.gesture;
             const target: Point = [control.point[0] + (p[0] - origin[0]), control.point[1] + (p[1] - origin[1])];
             const result = snap?.(target, ev);
             const at = result?.point ?? target;
             editor.snapGuides = result?.guides;
-            editor.dragPreview = { ...preview(at), control };
+            editor.dragPreview = { ...preview(at), control, controlPath };
             editor.gesture.target = at;
             return;
         }
@@ -431,6 +481,13 @@ export function attachController(editor: session.Editor, canvas: HTMLCanvasEleme
             if ("label" in g) {
                 const drag = editor.dragLabel;
                 if (drag) await editor.moveLabel(g.label, drag.offset);
+            }
+            else if ("move" in g) {
+                const delta = g.delta;
+                if (delta?.some(point => point.some(Boolean))) {
+                    editor.dragCommitting = true;
+                    await editor.edit(d => commitSelectionMove(d, curveGraph(d), g.move, ...delta));
+                }
             }
             else if ("preview" in g) {
                 if (g.target) {

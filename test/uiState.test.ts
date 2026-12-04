@@ -967,7 +967,7 @@ test("Map drags follow the current layer, preserving offsets and shared coordina
     assert.deepEqual(shape.next.geoNodes, d.geoNodes);
     const movedShape = shape.next.geometry[outline.curve];
     assert("curve" in movedShape);
-    assert.deepEqual(shape.preview.geometry, movedShape);
+    assert.deepEqual(shape.preview.geometries.get(outline.curve), movedShape);
     assert.deepEqual(movedShape.curve.nodes.map(node => node.p),
         shared.curve.nodes.map(node => [node.p[0] + delta[0], node.p[1] + delta[1]]));
     assert(shape.preview.nodes.has("A"));

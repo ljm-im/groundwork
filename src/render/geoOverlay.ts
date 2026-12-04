@@ -219,13 +219,14 @@ function shapeAt(view: MapView, path: SelectionPath, preview: boolean): ({ index
         const placement = selectionPlacement(view.authored, view.curves, root, holder);
         const item = placement && geometryAt(view.authored, placement.id);
         if (placement && item && "curve" in item) {
-            const curve = preview && view.dragCurve?.id === placement.id ? view.dragCurve.curve : item.curve;
+            const edited = preview && view.dragGeometries?.get(placement.id);
+            const curve = edited && "curve" in edited ? edited.curve : item.curve;
             return { index: -1, curve: translateCurve(curve, placement.offset ?? [0, 0]),
                 pointPlacement: { id: placement.id, nodeId: part.nodeId, offset: placement.offset } };
         }
     }
     if (root?.kind === "geometry") {
-        const item = preview && view.dragGeometry || geometryAt(view.project.design, root.id);
+        const item = preview && view.dragGeometries?.get(root.id) || geometryAt(view.project.design, root.id);
         if (item) return "curve" in item ? { index: -1, curve: item.curve } : { index: -1, point: item.point };
     }
     if (root?.kind !== "geoNode" || !holder) return;
@@ -278,7 +279,7 @@ function drawSelection(map: ProjectMap, view: MapView, path: SelectionPath, colo
         return;
     }
     const { curve, index } = shape, parameter = root?.kind === "geoNode" && index < 0;
-    if (selected && (view.dragGeometry || view.dragNode) && !view.dragCommitting) {
+    if (selected && (view.dragGeometries?.size || view.dragNodes?.size) && !view.dragCommitting) {
         const origin = shapeAt(view, path, false);
         if (origin && "curve" in origin && origin.curve !== curve)
             strokeEdges(map, flattenPath(origin.curve, tolerance), colors.dragOrigin, overlay.parameterWidth, leaf.kind === "holder" && parameter);
@@ -317,7 +318,8 @@ function drawSelectedControls(map: ProjectMap, view: MapView, colors: MapColors)
         for (const c of controls) {
             const node = curve.nodes[c.index], tangent = c.role === "in" || c.role === "out";
             const selected = parts.some(part => c.role === part?.kind && node.id === part.nodeId) ||
-                dragging?.path === index && dragging.role === c.role && dragging.index === c.index;
+                dragging?.path === index && dragging.role === c.role && dragging.index === c.index &&
+                (!view.dragControlPath || sameSelection(geometrySelectionPath(view.dragControlPath), path));
             const hovered = c.role === (view.hoverHandle ?? hoverPart?.kind) && node.id === hoverPart?.nodeId;
             drawHandle(map.ctx, colors, ...map.screen(c.point), selected && !(hovered && view.hoverSelected) ? "selected" : hovered ? "hovered" : "normal", tangent);
         }
@@ -362,8 +364,9 @@ export function drawGeoOverlay(map: ProjectMap, view: MapView, colors: MapColors
             const id = geometry?.id ?? (root?.kind === "section" ? placement?.id : undefined);
             if (id !== undefined && !placement?.offset?.some(Boolean)) selectedGeometry.add(id);
         }
-        if (view.layers.geometry) for (const [id, item] of Object.entries(d.geometry)) {
-            if (!item.independent || selectedGeometry.has(id)) continue;
+        if (view.layers.geometry) for (const [id, original] of Object.entries(d.geometry)) {
+            if (!original.independent || selectedGeometry.has(id)) continue;
+            const item = view.dragGeometries?.get(id) ?? original;
             if ("point" in item) dot(item.point);
             else strokeEdges(map, flattenPath(item.curve, tolerance), colors.parameterGeometry, overlay.parameterWidth);
         }

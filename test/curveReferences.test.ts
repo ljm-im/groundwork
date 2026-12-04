@@ -368,7 +368,7 @@ test("Dragging a geometry curve moves every placement without changing the holde
     commitControl(d, selected, control, at, false);
     const after = resolveDesign(d);
     assert.deepEqual(d.geoNodes, holders);
-    assert.deepEqual(preview.geometry, d.geometry[first.curve]);
+    assert.deepEqual(preview.geometries.get(first.curve), d.geometry[first.curve]);
     for (const id of ["T", "A", "B", "C"]) {
         const expected = shifted(positions(before, id), delta);
         assert.deepEqual(positions(after, id), expected);

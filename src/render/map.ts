@@ -1,4 +1,4 @@
-import { type PlacedGeoNode, type Curve, type Design, type GeometryObject, type Mark, type TextMark, type Point, type Section } from "../core/design/v5.ts";
+import { type PlacedGeoNode, type Curve, type Design, type Mark, type TextMark, type Point, type Section } from "../core/design/v5.ts";
 import { geometryAt, samePointSource, type curveGraph } from "../core/design/curveReferences.ts";
 import { displaySteps, markParameters } from "../core/design/functionTable.ts";
 import { fieldPrecision, fieldSettings, heightId } from "../core/design/defaults.ts";
@@ -177,7 +177,7 @@ export function mapControlDrag(hit: MapHit, view: MapView, world: Point): { sele
             selection = { kind: "geometry", id: geometry.id };
             control = { role: "curve", path: -1, index: 0, point: world };
         }
-        else if (item) control = hit.control ?? { role: "parameter", path: 0, index: 0, point: item.point };
+        else if (item) control = hit.control ?? { role: "parameter", path: 0, index: 0, point: hit.handle?.point ?? item.point };
     }
     if (control) return { selection, control, ...(hit.pointCurve?.offset && { offset: hit.pointCurve.offset }) };
 }
@@ -199,10 +199,10 @@ export type MapView = Readonly<{
     hoveredCurveChoice?: string;
     draft?: Readonly<GeoDraft>;
     dragNode?: PlacedGeoNode;
-    dragGeometry?: GeometryObject;
+    dragGeometries?: ControlPreview["geometries"];
     dragNodes?: ControlPreview["nodes"];
-    dragCurve?: ControlPreview["curve"];
     dragControl?: GeoControl;
+    dragControlPath?: SelectionPath;
     dragCommitting?: boolean;
     dragSection?: Readonly<{ id: string; index?: number }>;
     sectionRanges?: ReadonlyMap<string, SectionRange>;
@@ -506,7 +506,7 @@ export class ProjectMap {
             yield { path: placementSelection(authored, curves, root), handle };
         }
         for (const section of design.sections.toReversed()) {
-            if (!view.layers.sections && (active.root?.kind !== "section" || active.root.id !== section.id)) continue;
+            if (!view.layers.sections && !selectionPaths.some(([root]) => root.kind === "section" && root.id === section.id)) continue;
             const root = { kind: "section", id: section.id } as const;
             const index = distance(section.points[0], p) <= distance(section.points[1], p) ? 0 : 1;
             const endpoints = pickingPoint ? [index, 1 - index] : [index];
@@ -841,9 +841,9 @@ export class ProjectMap {
             ctx.restore();
         }
         if (view.layers.grid) this.drawGrid(ctx, view, scale, base);
-        const { dragNode, dragNodes, selectionPaths } = view, hovered = view.hoverPath?.[0];
-        const draggedRegionId = dragNode && selectionPaths.length === 1 && selectionPaths[0].length === 1 &&
-            hasOutlinePreview(dragNodes?.get(dragNode.id)?.paths) ? dragNode.id : undefined;
+        const { dragNodes, selectionPaths } = view, hovered = view.hoverPath?.[0];
+        const draggedRegions = new Set(selectionPaths.flatMap(path =>
+            path.length === 1 && path[0].kind === "geoNode" && hasOutlinePreview(dragNodes?.get(path[0].id)?.paths) ? [path[0].id] : []));
         const movedOutlines = dragNodes && new Map<string, Path2D>();
         for (const n of d.geoNodes) {
             if (n.disabled && !empty) continue;
@@ -859,7 +859,7 @@ export class ProjectMap {
                 }
                 else drawRegionArea(ctx, regionOutline(region, g.step), n.fill);
             }
-            if (n.id !== draggedRegionId && (moved || showsGeoBoundary(n, view.layers, empty))) {
+            if (!draggedRegions.has(n.id) && (moved || showsGeoBoundary(n, view.layers, empty))) {
                 ctx.strokeStyle = moved ? colors.accentHover : base.boundary;
                 ctx.lineWidth = overlay.boundaryWidth / scale;
                 ctx.stroke(moved ?? regionOutline(region, g.step).path);
@@ -883,7 +883,7 @@ export class ProjectMap {
             if (!r || !state) continue;
             const outline = regionOutline(r, g.step);
             strokeHighlight(ctx, colors, state, overlay.selectedWidth / scale, () => {
-                if (id === draggedRegionId && !view.dragCommitting) {
+                if (draggedRegions.has(id) && !view.dragCommitting) {
                     ctx.strokeStyle = colors.dragOrigin;
                     ctx.stroke(outline.path);
                     ctx.strokeStyle = colors.accent;
@@ -1078,7 +1078,7 @@ export class ProjectMap {
                 const dragging = drag?.kind === target.kind && drag.id === n.id;
                 const offset = dragging ? drag.offset : n.labelOffset;
                 const point = offset && constrainGeoLabel(region, addOffset(origin, offset), this.scale);
-                add(target, n.label, point || origin, dragging || view.dragNode?.id === n.id);
+                add(target, n.label, point || origin, dragging || !!view.dragNodes?.has(n.id));
             }
         }
         if (view.layers.sections) for (const section of d.sections.toReversed()) if (section.showLabel !== false) {

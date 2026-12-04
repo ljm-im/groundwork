@@ -199,9 +199,8 @@ export class Editor {
         const owner = this.geometryOwner(this.curveEditSelection(this.selection)), curve = owner && geometryPath(owner, path);
         if (curve) return partControl(curve, part, path);
     });
-    dragPreview = $state.raw<ControlPreview & { control?: GeoControl }>();
+    dragPreview = $state.raw<ControlPreview & { control?: GeoControl; controlPath?: SelectionPath }>();
     dragNode = $derived(this.selection?.kind === "geoNode" ? this.dragPreview?.nodes.get(this.selection.id)?.node : undefined);
-    dragGeometry = $derived(this.dragPreview?.geometry);
     snapGuides = $state.raw<readonly SnapGuide[]>();
     dragCommitting = $state(false);
     dragMark = $state.raw<{ id: string; point: Point }>();
@@ -260,7 +259,7 @@ export class Editor {
     });
     mapDesign = $derived.by(() => {
         const design = this.mapProject?.design, drag = this.dragSection, preview = this.dragPreview;
-        const moved = preview && (preview.point || preview.curve) ? preview : undefined;
+        const moved = preview && (preview.geometries.size || preview.heldPoints?.size || preview.screenMarks?.size) ? preview : undefined;
         if (!design || !drag && !moved) return design;
         const authored = this.project.design;
         const sections = design.sections.map((section, i) => {
@@ -272,7 +271,7 @@ export class Editor {
         });
         if (!moved) return { ...design, sections };
         const marks = design.marks.map((mark, i) => {
-            const point = mark.follow === "map" && previewPoint(authored.marks[i].point, moved);
+            const point = mark.follow === "map" ? previewPoint(authored.marks[i].point, moved) : moved.screenMarks?.get(mark.id);
             return point ? { ...mark, point } : mark;
         });
         return { ...design, sections, marks };
@@ -286,8 +285,9 @@ export class Editor {
             project: { ...this.mapProject, design: this.mapDesign! }, authored: this.project.design, curves: this.curves,
             selectionPaths: this.selectedPaths, hoverPath: this.hoverPath, hoverHandle: this.hoverHandle, hoverSelected: this.hoverSelected,
             draft: draft && { ...draft, nodes: [...draft.nodes], strip: draft.strip && { ...draft.strip, anchors: [...draft.strip.anchors] } },
-            dragNode: this.dragNode, dragGeometry: this.dragGeometry, dragNodes: this.dragPreview?.nodes, dragCurve: this.dragPreview?.curve,
+            dragNode: this.dragNode, dragGeometries: this.dragPreview?.geometries, dragNodes: this.dragPreview?.nodes,
             dragControl: this.dragCommitting ? undefined : this.dragPreview?.control,
+            dragControlPath: this.dragPreview?.controlPath,
             snapGuides: this.snapGuides, dragCommitting: this.dragCommitting, dragMark: this.dragMark, dragLabel: this.dragLabel,
             dragSection: this.dragSection, sectionRanges: this.sectionRanges, sectionReading: this.mapSectionReading,
             displayField: this.displayField,

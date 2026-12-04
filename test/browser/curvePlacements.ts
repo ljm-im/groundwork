@@ -197,7 +197,7 @@ export function checkCurvePlacements(url: string): Promise<void> {
         await paint();
         const originalShared = literalCurve(final, "S"), savedText = await disk(), mapScale = (await frame()).scale;
         await drag(mixPoint(originalShared.nodes[0].p, originalShared.nodes[1].p, .5), 0, async () => {
-            assert(await evaluate(() => !!window.curveMapProbe.editor!.dragPreview?.geometry));
+            assert(await evaluate(() => !!window.curveMapProbe.editor!.dragPreview?.geometries.size));
             assert.equal(await disk(), savedText);
         });
         const shiftedShared = await authored();

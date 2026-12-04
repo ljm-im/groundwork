@@ -184,17 +184,36 @@ function draggedPoint(d: Design, selection: Selection, control: GeoControl, inde
     if (selection.kind === "geoNode" && index >= 0) return parameterHolder(d.geoNodes[index], control.path);
 }
 
+type PreviewNode = { node: PlacedGeoNode; paths: Set<number> };
 export type ControlPreview = {
     nodes: ReadonlyMap<string, { node: PlacedGeoNode; paths: ReadonlySet<number> }>;
-    geometry?: GeometryObject;
-    point?: { id: string; point: Point };
-    curve?: { id: string; curve: Curve };
+    geometries: ReadonlyMap<string, GeometryObject>;
+    heldPoints?: ReadonlyMap<PointHolder, Point>;
+    screenMarks?: ReadonlyMap<string, Point>;
 };
 
-export function previewPoint(holder: PointHolder, preview: Pick<ControlPreview, "point" | "curve">): Point | undefined {
-    const point = "point" in holder ? preview.point?.id === holder.point ? preview.point.point : undefined :
-        preview.curve?.id === holder.curve ? preview.curve.curve.nodes.find(node => node.id === holder.node)?.p : undefined;
+export function previewPoint(holder: PointHolder, preview: Pick<ControlPreview, "geometries" | "heldPoints">): Point | undefined {
+    const held = preview.heldPoints?.get(holder);
+    if (held) return held;
+    const item = preview.geometries.get(pointGeometryId(holder));
+    const point = item && ("point" in item ? item.point : "node" in holder ?
+        item.curve.nodes.find(node => node.id === holder.node)?.p : undefined);
     return point && offsetPoint(point, holder.offset ?? [0, 0]);
+}
+
+export function previewNodes(resolved: ResolvedDesign): {
+    nodes: Map<string, PreviewNode>;
+    update: (index: number, path: Address, value: unknown, curve?: number) => void;
+} {
+    const nodes = new Map<string, PreviewNode>();
+    function update(index: number, path: Address, value: unknown, curve?: number): void {
+        const original = resolved.geoNodes[index];
+        const entry = nodes.get(original.id) ?? { node: original, paths: new Set<number>() };
+        entry.node = copyAt(entry.node, path, value);
+        if (curve !== undefined) entry.paths.add(curve);
+        nodes.set(original.id, entry);
+    }
+    return { nodes, update };
 }
 
 export function controlPreview(d: Design, resolved: ResolvedDesign, graph: ReturnType<typeof curveGraph>,
@@ -219,34 +238,27 @@ export function controlPreview(d: Design, resolved: ResolvedDesign, graph: Retur
         return { slot, holder, offset: graph.offset(slot), curve: placing ? graph.shape(slot) : undefined };
     });
     return at => {
-        const nodes = new Map<string, { node: PlacedGeoNode; paths: Set<number> }>();
-        function update(owner: string, index: number, path: Address, value: unknown, curve?: number): void {
-            const entry = nodes.get(owner) ?? { node: resolved.geoNodes[index], paths: new Set<number>() };
-            entry.node = copyAt(entry.node, path, value);
-            if (curve !== undefined) entry.paths.add(curve);
-            nodes.set(owner, entry);
-        }
+        const { nodes, update } = previewNodes(resolved);
         const delta = dragDelta(control, at), local = point && !placingPoint ? localPoint(point.offset ?? [0, 0], at) : undefined;
         for (const item of ownPoints)
-            update(id, index, item.location.path, offsetPoint(placedPoint(d, item.value), delta));
+            update(index, item.location.path, offsetPoint(placedPoint(d, item.value), delta));
         const edited = source && structuredClone(source.curve);
         if (edited && curveSlot) moveCurveControl(edited, control, localPoint(offset ?? graph.offset(curveSlot), at), independent, delta);
         if (edited && local && point && "node" in point) edited.nodes.find(node => node.id === point.node)!.p = local;
-        const preview = {
-            point: local && point && "point" in point ? { id: point.point, point: local } : undefined,
-            curve: edited ? { id: source!.id, curve: edited } : undefined
-        };
+        const geometries = new Map<string, GeometryObject>();
+        const item = shapeId && geometryAt(d, shapeId);
+        if (item && edited && "curve" in item) geometries.set(shapeId!, { ...item, curve: edited });
+        if (item && local && "point" in item) geometries.set(shapeId!, { ...item, point: local });
+        const preview = { nodes, geometries };
         for (const item of pointUsers) {
             const at = item.location, position = previewPoint(item.value, preview);
-            if (at.kind === "geo" && position) update(at.id, at.index!, at.path, position);
+            if (at.kind === "geo" && position) update(at.index!, at.path, position);
         }
         for (const { slot, holder, offset, curve } of placements) {
             const placed = translateCurve(curve ?? edited!, placing ? addOffset(offset, delta) : offset);
-            update(holder.location.id, holder.location.index, resolvedCurvePath(slot).slice(2), placed, holder.index);
+            update(holder.location.index, resolvedCurvePath(slot).slice(2), placed, holder.index);
         }
-        const item = standalone && geometryAt(d, id);
-        const geometry = item && (edited ? { ...item, curve: edited } : local ? { ...item, point: local } : undefined);
-        return { nodes, ...preview, ...(geometry && { geometry }) };
+        return preview;
     };
 }
 
