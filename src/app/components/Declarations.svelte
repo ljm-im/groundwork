@@ -18,7 +18,7 @@
                 actionsWidth="55%"
                 attributes={{ "data-select-input": id }}
                 selected={editor.rowSelected("input", id)}
-                select={event => editor.selectRow("input", id, event.shiftKey)}
+                select={event => editor.selectRow("input", id, event, visibleRows)}
                 onmenu={!builtin || editor.selectionPaths.length > 1 ? event => editor.openMenu({ kind: "input", id }, event) : undefined}
             >
                 {#snippet actions()}
@@ -52,7 +52,7 @@
                 {builtin}
                 attributes={{ "data-select-field": id }}
                 selected={editor.rowSelected("field", id)}
-                select={event => editor.selectRow("field", id, event.shiftKey)}
+                select={event => editor.selectRow("field", id, event, visibleRows)}
                 onmenu={!builtin || editor.selectionPaths.length > 1 ? event => editor.openMenu({ kind: "field", id }, event) : undefined}
             />
         {:else}<EmptyState search />{/each}
@@ -74,7 +74,7 @@
                 name={item.label}
                 attributes={{ "data-select-geometry": id }}
                 selected={editor.rowSelected("geometry", id)}
-                select={event => editor.selectRow("geometry", id, event.shiftKey)}
+                select={event => editor.selectRow("geometry", id, event, visibleRows)}
                 onmenu={event => editor.openMenu(target, event)}
                 onmouseenter={() => editor.hoverSelection(target)}
                 onmouseleave={() => editor.hoverSelection()}
@@ -186,6 +186,11 @@
     let fields = $derived(fieldIds(d.fields).filter(id => matches(declarationName(d, "field", id)!)));
     let eligibleGeometry = $derived(Object.entries(d.geometry).filter(([, item]) => item.independent));
     let geometries = $derived(eligibleGeometry.filter(([, item]) => matches(item.label)));
+    let visibleRows = $derived([
+        ...inputs.map(id => ({ kind: "input" as const, id })),
+        ...fields.map(id => ({ kind: "field" as const, id })),
+        ...geometries.map(([id]) => ({ kind: "geometry" as const, id }))
+    ]);
     const geometryTools = [{ id: "geometryPoint", name: i18n.t("common.point"), icon: "point" }, { id: "geometryCurve", name: i18n.t("common.curve"), icon: "curve" },
         { id: "geometryClosed", name: i18n.t("common.closedCurve"), icon: "closedPath" }] as const;
     type GeometryTool = typeof geometryTools[number]["id"];

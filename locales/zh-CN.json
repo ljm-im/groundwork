@@ -443,6 +443,8 @@
         "sectionEndpoint": "剖面线端点",
         "count": "{{count}} 个{{type}}",
         "copy": "复制 {{count}} 个{{type}}",
+        "enable": "启用 {{count}} 个{{type}}",
+        "disable": "禁用 {{count}} 个{{type}}",
         "delete": "删除 {{count}} 个{{type}}",
         "confirmDelete": "删除 {{count}} 个{{type}}？",
         "cannotDelete": "无法删除 {{count}} 个{{type}}",

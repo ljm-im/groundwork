@@ -54,7 +54,7 @@
             icon={item.icon}
             attributes={item.kind === "mark" ? { "data-mark": item.id } : { "data-section": item.id }}
             selected={editor.rowSelected(item.kind, item.id)}
-            select={event => editor.selectRow(item.kind, item.id, event.shiftKey)}
+            select={event => editor.selectRow(item.kind, item.id, event, filtered)}
             onmenu={event => editor.openMenu({ kind: item.kind, id: item.id }, event)}
             onmouseenter={() => editor.hoverSelection({ kind: item.kind, id: item.id })}
             onmouseleave={() => editor.hoverSelection()}

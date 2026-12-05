@@ -4,6 +4,9 @@
             icon={words.icon}
             name={words.title}
             category={words.title}
+            disabled={editor.selectedGeoDisabled}
+            toggleLabel={editor.selectedGeoDisabled ? words.enable : words.disable}
+            toggle={type === "geoNode" ? () => editor.toggleSelectedGeo() : undefined}
             copyLabel={words.copy}
             removeLabel={words.remove}
             copy={editor.canCopySelected ? () => editor.copySelected() : undefined}

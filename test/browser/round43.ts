@@ -621,8 +621,8 @@ export function checkBranchHoverPause(url: string): Promise<void> {
 export function checkMapHints(url: string): Promise<void> {
     return withCurveMap(url, "round43-map-hints", async ({ cdp, evaluate, moveOverMap, paint, pointer, screenshot, wait }) => {
         const bar = "#mode-hint", popup = "[data-mode-hint-details]";
-        const primaries = ["逐层选中", "加选或取消选中", "拖动框选", "退回一层"];
-        const all = [...primaries, "切换重叠的对象", "打开菜单", "拖动平移", "缩放"];
+        const primaries = ["逐层选中", "加选或取消选中", "拖动框选"];
+        const all = [...primaries, "退回一层", "切换重叠的对象", "打开菜单", "拖动平移", "缩放"];
         const texts = (selector: string): Promise<string[]> => evaluate(s => [...document.querySelectorAll(s + " .hint-text")].map(el => el.textContent), selector);
         const hoverBar = async (): Promise<void> => {
             const at = await evaluate(s => {

@@ -258,8 +258,10 @@ test("Every map tool supplies ordered primary hints and a shared navigation foot
         assert.deepEqual(items.slice(-2).map(item => item.text), ["拖动平移", "缩放"], key);
     }
     const selected = drawingHint("select").filter(item => item.primary);
-    assert.deepEqual(selected.map(item => item.text), ["逐层选中", "加选或取消选中", "退回一层"]);
-    assert.deepEqual(selected.map(item => item.glyphs), [[{ mouse: "left" }], [{ key: "Shift" }, "plus", { mouse: "left" }], [{ key: "Esc" }]]);
+    assert.deepEqual(selected.map(item => item.text), ["逐层选中", "加选或取消选中", "拖动框选"]);
+    const shiftClick = [{ key: "Shift" }, "plus", { mouse: "left" }];
+    assert.deepEqual(selected.map(item => item.glyphs), [[{ mouse: "left" }], shiftClick, shiftClick]);
+    assert.deepEqual(drawingHint("select")[3], { text: "退回一层", glyphs: [{ key: "Esc" }], primary: false });
     assert(drawingHint("continueCurve").some(item => item.text === "删除上一个节点" &&
         item.glyphs.some(glyph => typeof glyph === "object" && "key" in glyph && glyph.key === "Backspace")));
     assert.deepEqual(numberPreviewHint(.4)[0]?.text, "拖动中按 0.4 m 间距预览");

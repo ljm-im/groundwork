@@ -48,7 +48,7 @@ export async function checkSelectionGroups(url: string): Promise<void> {
         await tap(overlap, 9);
         assert.deepEqual(await ids(), ["B", "A"]);
         assert.equal(await text(title), "2 个地件");
-        assert.deepEqual(await evaluate(s => [...document.querySelectorAll(s)].map(item => item.textContent!.trim()), items), ["A", "B"]);
+        assert.deepEqual(await evaluate(s => [...document.querySelectorAll(s)].map(item => item.textContent!.trim()), items), ["B", "A"]);
         assert.equal(await evaluate(() => document.querySelectorAll("#properties [data-property-tab]").length), 0);
         await screenshot("round51-selection-inspector");
         await tap(a, 8);
@@ -58,15 +58,15 @@ export async function checkSelectionGroups(url: string): Promise<void> {
         await tap(a);
         assert.deepEqual(await paths(), [[{ kind: "geoNode", id: "A" }]]);
 
-        await pressRow(row("B"), 8);
+        await pressRow(row("B"), 2);
         assert.deepEqual(await ids(), ["A", "B"]);
         for (const id of ["A", "B"]) assert.equal(await evaluate(s => document.querySelector(s)?.getAttribute("aria-pressed"), row(id)), "true");
         await pressRow(row("B"), 0, "right");
-        assert.deepEqual(await menuNames(), ["复制 2 个地件", "删除 2 个地件"]);
+        assert.deepEqual(await menuNames(), ["复制 2 个地件", "禁用 2 个地件", "删除 2 个地件"]);
         await key("Escape");
         await tap(a, 0, "right");
         assert.equal(await evaluate(s => document.querySelector(s)?.getAttribute("aria-label"), group), "2 个地件");
-        assert.deepEqual(await menuNames(), ["复制 2 个地件", "删除 2 个地件"]);
+        assert.deepEqual(await menuNames(), ["复制 2 个地件", "禁用 2 个地件", "删除 2 个地件"]);
         await screenshot("round51-selection-context-menu");
         await key("Escape");
         await evaluate(() => {

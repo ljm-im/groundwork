@@ -41,6 +41,7 @@ import { DesignError, quotedLocation, type Location } from "../../core/design/pr
 import { drawingStatus, stripDescription } from "./mapText.ts";
 import { numberPreviewFactor } from "./numbers.ts";
 import { contextMenuPoint } from "./popup.ts";
+import { primaryModifier } from "./platform.ts";
 import { penNodeGroup, readPenNodes, savePenNodes, type PenNodeMode } from "./penNodes.ts";
 import { objectIssues } from "../../core/checks/issues.ts";
 import { holderPropertyTab, propertyTabs, tabForSelection, type PropertyTab, type SubitemGroup } from "./inspector.ts";
@@ -91,6 +92,8 @@ export class Editor {
     });
     canCopySelected = $derived(canCopySelection(this.selectionType));
     canRemoveSelected = $derived(this.selectedPaths.length > 0 && this.selectedPaths.every(path => this.canRemove(path[0])));
+    selectedGeoDisabled = $derived(this.selectionType === "geoNode" &&
+        this.selectedPaths.every(([root]) => !!geoAt(this.project.design, root.id)?.disabled));
     pausedHoverPath?: SelectionPath;
     selectionChanged?: () => void;
     private layersSelected = $derived(selectionLayers(this.selectionPath));
@@ -489,9 +492,24 @@ export class Editor {
     rowSelected(kind: Selection["kind"], id: string): boolean {
         return this.selectedPaths.some(([root]) => root.kind === kind && root.id === id);
     }
-    selectRow(kind: Selection["kind"], id: string, shift: boolean): void {
-        if (shift && this.selectedPaths.length) this.toggleSelection([{ kind, id }]);
+    selectRow(kind: Selection["kind"], id: string, event: Pick<MouseEvent, "ctrlKey" | "metaKey" | "shiftKey">,
+        visibleRows: readonly Selection[]): void {
+        if (!this.selectedPaths.length) return this.focus(kind, id);
+        const path: SelectionPath = [{ kind, id }];
+        if (event.shiftKey) this.selectRowRange(path, visibleRows);
+        else if (primaryModifier(event)) this.toggleSelection(path);
         else this.focus(kind, id);
+    }
+    private selectRowRange(target: SelectionPath, rows: readonly Selection[]): void {
+        const anchor = this.selectedPaths.at(-1), { design } = this.project, type = this.selectionType;
+        if (anchor?.length !== 1 || selectionType(design, target) !== type) return;
+        const from = rows.findIndex(row => sameSelection([row], anchor));
+        const to = rows.findIndex(row => sameSelection([row], target));
+        if (from < 0 || to < 0 || from === to) return;
+        const range = from < to ? rows.slice(from + 1, to) : rows.slice(to + 1, from).reverse();
+        const added = range.map((row): SelectionPath => [{ kind: row.kind, id: row.id }])
+            .filter(path => selectionType(design, path) === type && !this.isSelected(path));
+        this.changeSelectionGroup([...this.selectedPaths.filter(path => !sameSelection(path, target)), ...added, target]);
     }
     toggleSelection(path: SelectionPath, record = false): void {
         const { design } = this.project;
@@ -1188,6 +1206,13 @@ export class Editor {
     }
     toggle(id: string): void {
         this.editNode(id, n => enableGeo(n, !!n.disabled));
+    }
+    toggleSelectedGeo(): Promise<void> | undefined {
+        if (this.selectionType !== "geoNode" || this.selectedPaths.length < 2) return;
+        const enable = this.selectedGeoDisabled, ids = new Set(this.selectedPaths.map(([root]) => root.id));
+        return this.edit(d => {
+            for (const node of d.geoNodes) if (ids.has(node.id)) enableGeo(node, enable);
+        });
     }
     addDeclaration(kind: "input" | "field"): Promise<void> | undefined {
         return this.edit(d => ({ kind, id: kind === "input" ? addInput(d, newInputName) : addField(d, newFieldName) }), () => this.focusNewDeclaration());

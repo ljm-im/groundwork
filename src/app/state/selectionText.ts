@@ -33,12 +33,13 @@ const types = {
 } as const satisfies Record<SelectionType, readonly [TranslationKey, IconName]>;
 
 export function selectionText(type: SelectionType, count: number): {
-    icon: IconName; title: string; copy: string; remove: string; confirm: string; blocked: string;
+    icon: IconName; title: string; copy: string; remove: string; confirm: string; blocked: string; enable: string; disable: string;
 } {
     const [label, icon] = types[type], values = { count, type: i18n.t(label) };
     return {
         icon, title: i18n.t("selection.count", values), copy: i18n.t("selection.copy", values), remove: i18n.t("selection.delete", values),
-        confirm: i18n.t("selection.confirmDelete", values), blocked: i18n.t("selection.cannotDelete", values)
+        confirm: i18n.t("selection.confirmDelete", values), blocked: i18n.t("selection.cannotDelete", values),
+        enable: i18n.t("selection.enable", values), disable: i18n.t("selection.disable", values)
     };
 }
 

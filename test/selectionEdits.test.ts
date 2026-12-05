@@ -12,8 +12,9 @@ import { addGeometry } from "../src/core/edit/geoNodes.ts";
 import { copySelectionGroup } from "../src/core/edit/selectionCopy.ts";
 import { planSelectionRemoval } from "../src/core/edit/selectionRemoval.ts";
 import { holderLayer, placementSelection, type SelectionPath } from "../src/core/edit/selection.ts";
+import { type Selection } from "../src/core/edit/types.ts";
 import { testTerrainClient } from "./computeFixture.ts";
-import { addLayer, fixtureCurve, literalCurve, openCurve, polygon, rect, syntheticDesign } from "./scenarios.ts";
+import { addLayer, fixtureCurve, fixtureMark, literalCurve, openCurve, polygon, rect, syntheticDesign } from "./scenarios.ts";
 
 const terrain = (id: string): SelectionPath => [{ kind: "geoNode", id }];
 const strip = (d: Design, id: string, along: string, outline?: number): GeoNode =>
@@ -24,6 +25,81 @@ test("Selection properties list landforms in top-to-bottom stack order", () => {
     d.geoNodes.push(addLayer(d, "A", box, flat), addLayer(d, "B", box, flat));
     assert.deepEqual(selectionRows(d, curveGraph(d), [terrain("A"), terrain("B")], "geoNode").map(row => row.path),
         [terrain("B"), terrain("A")]);
+});
+
+test("List range selection uses visible rows, skips other types and moves the clicked row to the end", async t => {
+    const { Editor } = await import("../src/app/state/session.svelte.ts");
+    const d = syntheticDesign(), editor = new Editor(testTerrainClient());
+    t.mock.method(editor, "reconcileProject", () => {});
+    const point = (x: number): Selection => ({ kind: "geometry", id: addGeometry(d, { point: [x, 0] }, newGeometryName, true) });
+    const a = point(1), curve: Selection = { kind: "geometry", id: addGeometry(d, rect(0, 0, 2, 2).outlines[0], newGeometryName, true) };
+    const b = point(2), hidden = point(3), c = point(4), end = point(5), outside = point(6);
+    const mark = fixtureMark(d, { id: "mark", label: "Point", kind: "text", follow: "map", point: [0, 0] });
+    d.marks.push(mark);
+    await editor.replace(d, true);
+    const rows = [a, curve, b, c, end, outside], shift = { ctrlKey: false, metaKey: false, shiftKey: true };
+    const click = (row: Selection): void => editor.selectRow(row.kind, row.id, shift, rows);
+    const roots = (): Selection[] => editor.selectionPaths.map(([root]) => root);
+    editor.select(outside);
+    editor.toggleSelection([b]);
+    editor.toggleSelection([a]);
+    click(end);
+    assert.deepEqual(roots(), [outside, b, a, c, end]);
+    click(a);
+    assert.deepEqual(roots(), [outside, b, c, end, a]);
+    click(curve);
+    assert.deepEqual(roots(), [outside, b, c, end, a]);
+
+    editor.select(end);
+    click(a);
+    assert.deepEqual(roots(), [end, c, b, a]);
+    editor.select(hidden);
+    click(end);
+    assert.deepEqual(roots(), [hidden]);
+
+    const deeper = placementSelection(d, curveGraph(d), { kind: "mark", id: mark.id });
+    assert.equal(deeper.length, 2);
+    editor.selectPath(deeper);
+    click(end);
+    assert.deepEqual(editor.selectionPaths, [deeper]);
+    editor.dispose();
+});
+
+test("Group disable and enable each take one edit and keep the selected landforms", async t => {
+    const { Editor } = await import("../src/app/state/session.svelte.ts");
+    const d = syntheticDesign(), editor = new Editor(testTerrainClient());
+    t.mock.method(editor.files, "remember", () => {});
+    t.mock.method(editor, "reconcileProject", () => {});
+    const area = rect(-15, -10, 15, 10), flat = { type: "flat", amount: 1 } as const;
+    d.geoNodes.push(addLayer(d, "A", area, flat), { ...addLayer(d, "B", area, flat), disabled: true });
+    await editor.replace(d, true);
+    editor.history = new History(d);
+    const selection = [terrain("A"), terrain("B")];
+    const disabled = (): string[] => editor.project.design.geoNodes.filter(n => n.disabled).map(n => n.id);
+    editor.selectPath(selection[0]);
+    editor.toggleSelection(selection[1]);
+    assert.equal(editor.selectedGeoDisabled, false);
+    assert.deepEqual(disabled(), ["B"]);
+
+    await editor.toggleSelectedGeo();
+    assert.equal(editor.history.index, 1);
+    assert.equal(editor.selectedGeoDisabled, true);
+    assert.deepEqual(disabled(), ["A", "B"]);
+    assert.deepEqual(editor.selectionPaths, selection);
+    await editor.toggleSelectedGeo();
+    assert.equal(editor.history.index, 2);
+    assert.deepEqual(disabled(), []);
+    assert.deepEqual(editor.selectionPaths, selection);
+
+    await editor.navigate(false);
+    assert.equal(editor.history.index, 1);
+    assert.deepEqual(disabled(), ["A", "B"]);
+    assert.deepEqual(editor.selectionPaths, selection);
+    await editor.navigate(false);
+    assert.equal(editor.history.index, 0);
+    assert.deepEqual(disabled(), ["B"]);
+    assert.deepEqual(editor.selectionPaths, selection);
+    editor.dispose();
 });
 
 test("Deleting a landform together with its strip is atomic and restores the selection on undo", async t => {

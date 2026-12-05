@@ -34,7 +34,7 @@
                 outside={!!anchor && stack.indexOf(n) < hiddenCount}
                 referenced={editor.hoverRefs.includes(n.id)}
                 selected={editor.rowSelected("geoNode", n.id)}
-                select={event => editor.selectRow("geoNode", n.id, event.shiftKey)}
+                select={event => editor.selectRow("geoNode", n.id, event, visibleRows)}
                 onmenu={event => editor.openMenu({ kind: "geoNode", id: n.id }, event)}
                 ondragstart={e => start(e, n.id)}
                 ondragend={clear}
@@ -134,6 +134,7 @@
             r.detail.name, r.detail.amount, r.detail.along, r.detail.field));
         return matches.length ? order.filter(row => !row.node || matches.includes(row)) : [];
     });
+    let visibleRows = $derived(rows.flatMap(row => row.node ? [{ kind: "geoNode" as const, id: row.node.id }] : []));
     let mark = $state("");
     let dragged: string | null | undefined;
     let insertion: { index: number; viewport: string | null; at: number } | undefined;

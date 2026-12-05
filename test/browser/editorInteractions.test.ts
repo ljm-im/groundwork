@@ -21,6 +21,7 @@ import { installPickers } from "./filePickers.ts";
 import { checkAbout, checkAppearance, checkCompactSave, checkFileMenu } from "./appearance.ts";
 import { checkStripSelection } from "./stripSelection.ts";
 import { checkBoxSelection } from "./boxSelection.ts";
+import { checkListSelection } from "./listSelection.ts";
 import { checkSelectionGroups } from "./selectionGroups.ts";
 import { checkMapSelection } from "./mapSelection.ts";
 import { checkMapIssues } from "./mapIssues.ts";
@@ -57,6 +58,7 @@ test("Editor interactions in Chromium", async t => {
         await t.test("Map selection and dragging in Chromium", () => checkMapSelection(url));
         await t.test("Selection groups in Chromium", () => checkSelectionGroups(url));
         await t.test("Box selection in Chromium", () => checkBoxSelection(url));
+        await t.test("List ranges and group disable in Chromium", () => checkListSelection(url));
         await t.test("Map and inspector issues in Chromium", () => checkMapIssues(url));
         await t.test("Curve editing in Chromium", () => checkCurveEditing(url));
         await t.test("Segment editing in Chromium", () => checkSegmentEditing(url));
@@ -716,7 +718,7 @@ async function checkEditor(url: string): Promise<void> {
         assert.equal(await disk(), beforeCancel);
         await panel("terrain");
         await click("[data-geo-node=G]");
-        await tap(await buttonCenter("[data-geo-node=T]"), 1, "left", 8);
+        await tap(await buttonCenter("[data-geo-node=T]"), 1, "left", 2);
         assert.deepEqual(await evaluate(() => [...document.querySelectorAll<HTMLElement>("[data-geo-node][aria-pressed=true]")]
             .map(item => item.dataset.geoNode)), ["T", "G"]);
         await click("[data-geo-node=T]");

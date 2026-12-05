@@ -87,6 +87,7 @@
         redraw?: () => void;
         redrawLabel?: string;
         redrawing?: boolean;
+        toggleLabel?: string;
         toggle?: () => void;
         disabled?: boolean;
     };
@@ -104,11 +105,12 @@
         redraw,
         redrawLabel = i18n.t("common.redraw", { name: category }),
         redrawing = false,
+        toggleLabel,
         toggle,
         builtin = false,
         disabled = false
     }: Props = $props();
-    let toggleTitle = $derived(i18n.t(disabled ? "common.enable" : "common.disable", { name: category }));
+    let toggleTitle = $derived(toggleLabel ?? i18n.t(disabled ? "common.enable" : "common.disable", { name: category }));
     let input = $state<HTMLInputElement>(null!);
     function commit(): void {
         const text = input.value.trim();

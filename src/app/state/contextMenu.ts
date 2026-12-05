@@ -94,9 +94,11 @@ function geoGroups(node: PlacedGeoNode, control?: GeoControl, handle?: HandleSid
     return [left, right];
 }
 
-export function selectionMenuColumns(type: SelectionType, count: number, copy: boolean, remove: boolean): Group[][] {
+export function selectionMenuColumns(type: SelectionType, count: number, copy: boolean, remove: boolean, disabled: boolean): Group[][] {
     const words = selectionText(type, count), items: Action[] = [];
     if (copy) items.push({ id: "copy", name: words.copy, icon: "copy", run: editor => editor.copySelected() });
+    if (type === "geoNode") items.push({ id: "exclude", name: disabled ? words.enable : words.disable, icon: "exclude",
+        selected: disabled, run: editor => editor.toggleSelectedGeo() });
     if (remove) items.push({ id: "delete", name: words.remove, icon: "delete", danger: true, run: editor => editor.removeSelected() });
     return [[{ title: words.title, items }]];
 }
