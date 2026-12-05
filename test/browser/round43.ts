@@ -621,7 +621,7 @@ export function checkBranchHoverPause(url: string): Promise<void> {
 export function checkMapHints(url: string): Promise<void> {
     return withCurveMap(url, "round43-map-hints", async ({ cdp, evaluate, moveOverMap, paint, pointer, screenshot, wait }) => {
         const bar = "#mode-hint", popup = "[data-mode-hint-details]";
-        const primaries = ["逐层选中", "加选或取消选中", "退回一层"];
+        const primaries = ["逐层选中", "加选或取消选中", "拖动框选", "退回一层"];
         const all = [...primaries, "切换重叠的对象", "打开菜单", "拖动平移", "缩放"];
         const texts = (selector: string): Promise<string[]> => evaluate(s => [...document.querySelectorAll(s + " .hint-text")].map(el => el.textContent), selector);
         const hoverBar = async (): Promise<void> => {
@@ -640,7 +640,7 @@ export function checkMapHints(url: string): Promise<void> {
                 height: Math.ceil(Math.max(...boxes.map(b => b.bottom))) + 8 - y };
         }, selectors);
 
-        await wait(s => document.querySelectorAll(s + " > .hint-entry").length === 3, bar);
+        await wait(({ bar, count }) => document.querySelectorAll(bar + " > .hint-entry").length === count, { bar, count: primaries.length });
         assert.deepEqual(await texts(bar), primaries);
         const accessibility = await evaluate(({ bar, popup }) => {
             const hint = document.querySelector<HTMLElement>(bar)!, details = document.querySelector(popup)!;
@@ -664,7 +664,7 @@ export function checkMapHints(url: string): Promise<void> {
                 })
             };
         }, popup);
-        assert.deepEqual(symbols.keys, [["Shift", 18], ["Esc", 18], ["Alt", 18], ["Space", 18]]);
+        assert.deepEqual(symbols.keys, [["Shift", 18], ["Shift", 18], ["Esc", 18], ["Alt", 18], ["Space", 18]]);
         assert.deepEqual([...new Map(symbols.mice.map(([name, ...appearance]) => [name, appearance]))], [
             ["左键", ["0 0 18 18", "14px"]], ["右键", ["0 0 18 18", "14px"]],
             ["中键", ["0 0 18 18", "14px"]], ["滚轮", ["0 0 18 18", "14px"]]

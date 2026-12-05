@@ -44,7 +44,7 @@ import { contextMenuPoint } from "./popup.ts";
 import { penNodeGroup, readPenNodes, savePenNodes, type PenNodeMode } from "./penNodes.ts";
 import { objectIssues } from "../../core/checks/issues.ts";
 import { holderPropertyTab, propertyTabs, tabForSelection, type PropertyTab, type SubitemGroup } from "./inspector.ts";
-import { hasSamples, ProjectMap, showsGeoBoundary, showsGeoRegion, type CurveChoice, type CurvePlacement, type LabelPreview, type LabelTarget, type MapView } from "../../render/map.ts";
+import { hasSamples, ProjectMap, showsGeoBoundary, showsGeoRegion, type CurveChoice, type CurvePlacement, type LabelPreview, type LabelTarget, type MapView, type SelectionBox } from "../../render/map.ts";
 import { showsParameterGeometry } from "../../render/geoOverlay.ts";
 import { DesignFiles, type FileAction, type SaveState } from "./files.ts";
 import { errorText, type Design, type Expression, type Gesture, type Issue, type Layer, type Mark, type Point, type Selection, type Tab, type Tool } from "../types.ts";
@@ -201,6 +201,7 @@ export class Editor {
         if (curve) return partControl(curve, part, path);
     });
     dragPreview = $state.raw<ControlPreview & { control?: GeoControl; controlPath?: SelectionPath }>();
+    selectionBox = $state.raw<SelectionBox>();
     dragNode = $derived(this.selection?.kind === "geoNode" ? this.dragPreview?.nodes.get(this.selection.id)?.node : undefined);
     snapGuides = $state.raw<readonly SnapGuide[]>();
     dragCommitting = $state(false);
@@ -285,6 +286,7 @@ export class Editor {
         return {
             project: { ...this.mapProject, design: this.mapDesign! }, authored: this.project.design, curves: this.curves,
             selectionPaths: this.selectedPaths, hoverPath: this.hoverPath, hoverHandle: this.hoverHandle, hoverSelected: this.hoverSelected,
+            selectionBox: this.selectionBox,
             draft: draft && { ...draft, nodes: [...draft.nodes], strip: draft.strip && { ...draft.strip, anchors: [...draft.strip.anchors] } },
             dragNode: this.dragNode, dragGeometries: this.dragPreview?.geometries, dragNodes: this.dragPreview?.nodes,
             dragControl: this.dragCommitting ? undefined : this.dragPreview?.control,
@@ -473,12 +475,13 @@ export class Editor {
         this.setSelectionPath(path, source === "map-click");
         this.selectedIssues = [];
         this.issueStart = undefined;
-        if (open && root) {
-            if (root.kind === "geoNode") this.tab = "terrain";
-            if (root.kind === "mark" || root.kind === "section") this.tab = "marks";
-            if (["input", "field", "geometry"].includes(root.kind)) this.tab = "inputs";
-        }
+        if (open && root) this.openSelectionTab(root);
         if (path && path.length > 1) this.revealGeometry();
+    }
+    private openSelectionTab({ kind }: Selection): void {
+        if (kind === "geoNode") this.tab = "terrain";
+        else if (kind === "mark" || kind === "section") this.tab = "marks";
+        else this.tab = "inputs";
     }
     isSelected(path: SelectionPath): boolean {
         return this.selectedPaths.some(current => sameSelection(current, path));
@@ -490,15 +493,29 @@ export class Editor {
         if (shift && this.selectedPaths.length) this.toggleSelection([{ kind, id }]);
         else this.focus(kind, id);
     }
-    toggleSelection(path: SelectionPath): void {
+    toggleSelection(path: SelectionPath, record = false): void {
         const { design } = this.project;
         if (!this.selectionType || selectionType(design, path) !== this.selectionType || validSelection(design, this.curves, path) !== path) return;
+        this.changeSelectionGroup(this.isSelected(path) ? this.selectedPaths.filter(current => !sameSelection(current, path)) :
+            [...this.selectedPaths, path], record);
+    }
+    addBoxSelection(paths: readonly SelectionPath[]): void {
+        if (!paths.length) return;
+        const open = !this.selectedPaths.length;
+        this.changeSelectionGroup([...this.selectedPaths, ...paths], true);
+        if (open && this.lastSelection) this.openSelectionTab(this.lastSelection);
+    }
+    private changeSelectionGroup(paths: readonly SelectionPath[], record = false): void {
+        const before = this.selectedPaths;
         if (this.tool !== "select") this.cancelDrawing();
         this.menu = null;
         this.selectedIssues = [];
         this.issueStart = undefined;
-        this.restoreSelection(this.isSelected(path) ? this.selectedPaths.filter(current => !sameSelection(current, path)) :
-            [...this.selectedPaths, path]);
+        this.restoreSelection(paths);
+        if (record && (before.length !== this.selectedPaths.length || before.some((path, i) => !sameSelection(path, this.selectedPaths[i])))) {
+            this.history.recordSelection(before, this.selectedPaths);
+            this.syncHistory();
+        }
     }
     selectMapPath(path: SelectionPath | null, fullPath?: SelectionPath): void {
         this.selectPath(path, true, "map-click");
@@ -991,6 +1008,12 @@ export class Editor {
         if (!target) return;
         const step = this.history.editStep(forward), selected = forward ? step?.after : step?.before;
         const state = selected ?? this.selectedPaths;
+        if (step?.selectionOnly) {
+            this.history.advance(forward);
+            this.restoreSelection(state);
+            this.syncHistory();
+            return;
+        }
         if (step?.metadata) {
             this.project = this.project.withPrompt(step.metadata, readAt(JSON.parse(target), step.metadata) as string | undefined);
             this.history.advance(forward);

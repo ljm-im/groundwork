@@ -7,6 +7,7 @@ import { type SelectionPath } from "./selection.ts";
 type EditStep = {
     metadata?: Address;
     group?: symbol;
+    selectionOnly?: true;
     before?: readonly SelectionPath[];
     after?: readonly SelectionPath[];
 };
@@ -56,6 +57,13 @@ export class History {
             }
             return true;
         }
+        this.append(state, edit);
+        return true;
+    }
+    recordSelection(before: readonly SelectionPath[], after: readonly SelectionPath[]): void {
+        this.append(this.states[this.index], { before, after, selectionOnly: true });
+    }
+    private append(state: string, edit: EditStep): void {
         this.states.splice(this.index + 1);
         this.edits.splice(this.index, this.edits.length, edit);
         this.states.push(state);
@@ -64,7 +72,6 @@ export class History {
             this.edits.shift();
         }
         this.index = this.states.length - 1;
-        return true;
     }
     target(forward: boolean): string | null {
         if (forward ? !this.canRedo : !this.canUndo) return null;

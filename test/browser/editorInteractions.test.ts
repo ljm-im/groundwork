@@ -20,6 +20,7 @@ import { createBrowserServer, startChromium } from "./chromium.ts";
 import { installPickers } from "./filePickers.ts";
 import { checkAbout, checkAppearance, checkCompactSave, checkFileMenu } from "./appearance.ts";
 import { checkStripSelection } from "./stripSelection.ts";
+import { checkBoxSelection } from "./boxSelection.ts";
 import { checkSelectionGroups } from "./selectionGroups.ts";
 import { checkMapSelection } from "./mapSelection.ts";
 import { checkMapIssues } from "./mapIssues.ts";
@@ -55,6 +56,7 @@ test("Editor interactions in Chromium", async t => {
         await t.test("Strip selection in Chromium", () => checkStripSelection(url));
         await t.test("Map selection and dragging in Chromium", () => checkMapSelection(url));
         await t.test("Selection groups in Chromium", () => checkSelectionGroups(url));
+        await t.test("Box selection in Chromium", () => checkBoxSelection(url));
         await t.test("Map and inspector issues in Chromium", () => checkMapIssues(url));
         await t.test("Curve editing in Chromium", () => checkCurveEditing(url));
         await t.test("Segment editing in Chromium", () => checkSegmentEditing(url));

@@ -7,9 +7,10 @@ import { History } from "../src/core/edit/history.ts";
 import { addGeometry, defaultFunction } from "../src/core/edit/geoNodes.ts";
 import { holderLayer, placementSelection, selectionType, type SelectionPath, type SelectionType } from "../src/core/edit/selection.ts";
 import { Project } from "../src/core/project.ts";
+import { bounds, type Box } from "../src/core/math/geometry.ts";
 import { newGeometryName } from "../src/app/state/defaultNames.ts";
 import { testProjectModel, testTerrainClient } from "./computeFixture.ts";
-import { addLayer, fixtureMark, fixtureSection, openCurve, rect, syntheticDesign } from "./scenarios.ts";
+import { addLayer, fixtureCurve, fixtureMark, fixtureSection, openCurve, rect, syntheticDesign } from "./scenarios.ts";
 
 test("Selection type follows the leaf across object hierarchies", () => {
     const d = syntheticDesign();
@@ -114,5 +115,62 @@ test("Type-specific map hits reach visible nodes and segments without exposing t
     assert.equal(map.hitsOfType(editor.mapView!, map.screen([0, 8]), "point").next().done, true);
     editor.layers.geoNodes = false;
     assert.equal(map.hitsOfType(editor.mapView!, map.screen([0, 8]), "vertex").next().done, true);
+    editor.dispose();
+});
+
+test("Rectangle hits require all outlines and keep only the top copy of coincident geometry", async () => {
+    const { Editor } = await import("../src/app/state/session.svelte.ts");
+    const { ProjectMap } = await import("../src/render/map.ts");
+    const d = syntheticDesign("ground"), editor = new Editor(testTerrainClient());
+    const first = fixtureCurve(d, rect(-18, -10, -12, 0).outlines[0]), other = rect(6, 4, 10, 8);
+    assert("curve" in first);
+    const flat = { type: "flat", amount: 1 } as const;
+    d.geoNodes.push(
+        addLayer(d, "A", rect(-8, -8, -2, -2), flat),
+        addLayer(d, "B", { type: "outline", outlines: [first, ...other.outlines] }, flat),
+        addLayer(d, "C", { type: "outline", outlines: [{ ref: "{geo:B.construction.outlines.0}" }] }, flat),
+        addLayer(d, "D", { type: "outline", outlines: [{ curve: first.curve, offset: [3, 0] }] }, flat),
+        addLayer(d, "empty", { type: "strip", along: "missing", widths: [1, 2] }, { type: "blend" })
+    );
+    const project = new Project(d), map: InstanceType<typeof ProjectMap> = Object.assign(Object.create(ProjectMap.prototype),
+        { width: 1000, height: 800, markBoxes: [], labelBoxes: [] });
+    map.fit(project.terrain, false);
+    Object.assign(editor, { project: testProjectModel(project), map });
+    editor.layers.geoNodes = true;
+    const view = editor.mapView!;
+    const rectAt = (a: Point, b: Point): Box => bounds([map.screen(a), map.screen(b)]);
+    const ids = (paths: SelectionPath[]): string[] => paths.map(([root]) => root.id);
+    assert.deepEqual(ids(map.hitsInRect(view, rectAt([-20, -12], [12, 10]), "geoNode")), ["D", "C", "B", "A"]);
+    assert.deepEqual(ids(map.hitsInRect(view, rectAt([-20, -12], [-1, 2]), "geoNode")), ["D", "C", "A"]);
+    assert.deepEqual(map.hitsInRect(view, rectAt([-19, -11], [-14, -9]), "vertex"), ["D", "C"].map(id => [
+        ...placementSelection(d, editor.curves, { kind: "geoNode", id }, holderLayer("outlines")), { kind: "vertex", nodeId: "0" }
+    ]));
+    const covered = [...placementSelection(d, editor.curves, { kind: "geoNode", id: "B" }, holderLayer("outlines")),
+        { kind: "vertex", nodeId: "0" }] as const;
+    assert.deepEqual(map.hitsInRect({ ...view, selectionPaths: [covered] }, rectAt([-19, -11], [-17, -9]), "vertex", true), []);
+    assert.deepEqual(map.hitsInRect({ ...view, layers: { ...view.layers, geoNodes: false } }, rectAt([-19, -11], [-17, -9]), "vertex"), []);
+    editor.dispose();
+});
+
+test("Rectangle hits use the painted curve and segment bounds instead of tangent handles", async () => {
+    const { Editor } = await import("../src/app/state/session.svelte.ts");
+    const { ProjectMap } = await import("../src/render/map.ts");
+    const d = syntheticDesign("ground"), editor = new Editor(testTerrainClient());
+    const curve = openCurve([{ p: [0, 0] }, { p: [10, 0] }, { p: [20, 0] }]);
+    Object.assign(curve.nodes[0], { mode: "manual", out: [0, 20] });
+    Object.assign(curve.nodes[1], { mode: "manual", in: [0, 20] });
+    const id = addGeometry(d, { curve }, newGeometryName, true), root = { kind: "geometry", id } as const;
+    const project = new Project(d), map: InstanceType<typeof ProjectMap> = Object.assign(Object.create(ProjectMap.prototype),
+        { width: 1000, height: 800, markBoxes: [], labelBoxes: [] });
+    map.fit(project.terrain, false);
+    Object.assign(editor, { project: testProjectModel(project), map });
+    editor.layers.geometry = true;
+    const view = editor.mapView!;
+    const rectAt = (a: Point, b: Point): Box => bounds([map.screen(a), map.screen(b)]);
+    assert.deepEqual(map.hitsInRect(view, rectAt([-1, -1], [21, 16]), "curve"), [[root]]);
+    assert.deepEqual(map.hitsInRect(view, rectAt([-1, -1], [21, 12]), "curve"), []);
+    assert.deepEqual(map.hitsInRect(view, rectAt([-1, -1], [11, 16]), "segment"), [[root, { kind: "segment", nodeId: "node-0" }]]);
+    assert.deepEqual(map.hitsInRect(view, rectAt([-1, -1], [11, 1]), "vertex"),
+        [[root, { kind: "vertex", nodeId: "node-1" }], [root, { kind: "vertex", nodeId: "node-0" }]]);
     editor.dispose();
 });

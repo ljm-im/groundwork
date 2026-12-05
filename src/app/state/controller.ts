@@ -1,13 +1,13 @@
 import { composingKey } from "./numbers.ts";
 import { commitFocusedInput, isEditableText } from "./pendingInput.ts";
 import { historyShortcut } from "./platform.ts";
-import { distance } from "../../core/math/geometry.ts";
+import { bounds, clamp, distance } from "../../core/math/geometry.ts";
 import { moveHandle, moveSection, sectionHandlePoint } from "../../core/edit/controls.ts";
 import { commitControl, controlPreview } from "../../core/edit/geoControls.ts";
 import { localPoint as geometryLocalPoint } from "../../core/edit/curveEdits.ts";
 import { curveGraph, geometryAt, offsetPoint } from "../../core/design/curveReferences.ts";
 import { commitSelectionMove, previewSelectionMove, selectionMove } from "../../core/edit/selectionMove.ts";
-import { partControl, selectionLayers, selectionPlacement } from "../../core/edit/selection.ts";
+import { partControl, selectionLayers, selectionPlacement, type SelectionType } from "../../core/edit/selection.ts";
 import { doubleClickTools, draftPointer, undoStripStep, updatePreview } from "./geoTools.ts";
 import { controlSnap, modifiedSnapPoint, sectionSnap, type SnapModifiers } from "./mapSnaps.ts";
 import { type GeoDraft } from "../../core/edit/types.ts";
@@ -165,7 +165,7 @@ export function attachController(editor: session.Editor, canvas: HTMLCanvasEleme
         const toggle = shift && editor.selectionPaths.length > 0;
         const hit = pick(screen, alternate, shift);
         if (toggle) {
-            if (hit && "path" in hit) editor.toggleSelection(hit.path);
+            if (hit && "path" in hit) editor.toggleSelection(hit.path, true);
         }
         else if (hit && "issues" in hit) editor.pickMarkers(hit.issues);
         else editor.selectMapPath(hit?.path ?? null, hit?.fullPath);
@@ -192,16 +192,13 @@ export function attachController(editor: session.Editor, canvas: HTMLCanvasEleme
             origin: onScreen ? screen : p, onScreen, screen, pointer,
             snap: snap ?? ((at, ev) => ({ point: modifiedSnapPoint(at, ev, anchor) ?? at })) };
     }
-    function beginSelectionDrag(down: PointerEvent, screen: Point): void {
-        editor.pausedHoverPath = undefined;
-        editor.clearSectionReading("map");
-        editor.hoverSelection();
-        if (!editor.mapCurrent) return;
-        const view = editor.mapView!, p = map.world(...screen), pointer = down.pointerId;
+    type SelectionDrag = ({ boxType: SelectionType } | { hit: MapHit | undefined; moveGroup: boolean });
+    function selectionDragTarget(screen: Point, shift: boolean): SelectionDrag {
+        const view = editor.mapView!, p = map.world(...screen);
         const group = editor.selectionPaths.length > 1, type = editor.selectionType;
-        const control = group ? map.curvePartHit(view, p) : undefined;
-        const selectedVertex = control?.control?.role === "vertex" && editor.isSelected(control.path);
-        const pressed = selectedVertex ? control : group && type ? map.selectionHit(view, screen, type, "selected") : undefined;
+        const control = group || shift ? map.curvePartHit(view, p) : undefined;
+        const selectedVertex = group && control?.control?.role === "vertex" && editor.isSelected(control.path);
+        const pressed = selectedVertex ? control : (group || shift) && type ? map.selectionHit(view, screen, type, "selected") : undefined;
         let endpoint: MapHit | undefined;
         if (pressed?.path[0].kind === "section" && type === "section") for (const hit of map.objectHits(view, screen, "drag")) {
             if (hit.handle?.kind === "section" && hit.handle.id === pressed.path[0].id) {
@@ -211,16 +208,34 @@ export function attachController(editor: session.Editor, canvas: HTMLCanvasEleme
         }
         const auxiliary = control && !selectedVertex ? control : endpoint;
         const hit = auxiliary ?? pressed ?? dragMapHit(map.objectHits(view, screen, "drag"), editor.selectionPath);
+        if (shift && !auxiliary && !pressed && hit?.handle?.kind !== "section") return { boxType: type ?? "geoNode" };
+        return { hit, moveGroup: group && !!pressed && !auxiliary };
+    }
+    function beginSelectionDrag(current: Press): void {
+        editor.pausedHoverPath = undefined;
+        editor.clearSectionReading("map");
+        editor.hoverSelection();
+        if (!editor.mapCurrent) return;
+        const { down, selectFrom: screen, selectionDrag } = current;
+        if (!screen) return;
+        const pointer = down.pointerId, drag = selectionDrag ?? selectionDragTarget(screen, false);
+        if ("boxType" in drag) {
+            editor.gesture = { boxType: drag.boxType, screen, pointer };
+            return;
+        }
+        const { hit, moveGroup } = drag;
+        const view = editor.mapView!, p = map.world(...screen);
         const h = hit?.handle, sectionEnd = h?.kind === "section";
-        const label = !sectionEnd && !selectionLayers(hit?.path).part && !map.markHits(...screen).next().value && map.hitLabel(...screen);
+        const label = !selectionDrag && !sectionEnd && !selectionLayers(hit?.path).part &&
+            !map.markHits(...screen).next().value && map.hitLabel(...screen);
         if (label) {
             const { kind, id, point } = label;
             editor.gesture = { label: { kind, id }, offset: [point[0] - p[0], point[1] - p[1]], screen, pointer };
             return;
         }
         if (!hit) return;
-        if (pressed && !auxiliary) {
-            beginGroupDrag(pressed, screen, p, pointer);
+        if (moveGroup) {
+            beginGroupDrag(hit, screen, p, pointer);
             return;
         }
         const { root, leaf, part } = selectionLayers(hit.path);
@@ -254,7 +269,7 @@ export function attachController(editor: session.Editor, canvas: HTMLCanvasEleme
     }
 
     type DrawingClick = { draft: GeoDraft; nodeCount: number };
-    type Press = { down: PointerEvent; drawing?: DrawingClick; selectFrom?: Point; dragged?: boolean; spacePan?: boolean;
+    type Press = { down: PointerEvent; drawing?: DrawingClick; selectFrom?: Point; selectionDrag?: SelectionDrag; dragged?: boolean; spacePan?: boolean;
         state: "active" | "pending" | "double"; up?: PointerEvent };
     let firstClick: DrawingClick | undefined, spaceClick = false;
     let press: Press | undefined;
@@ -270,9 +285,10 @@ export function attachController(editor: session.Editor, canvas: HTMLCanvasEleme
         }
         const draft = editor.geoDraft;
         const drawing = !editor.busy && ev.button === 0 && draft && doubleClickTools.includes(draft.tool) ? { draft, nodeCount: draft.nodes.length } : undefined;
+        const selectFrom = ev.button === 0 && editor.tool === "select" ? localPoint(ev) : undefined;
+        const selectionDrag = selectFrom && ev.shiftKey && editor.mapCurrent && !editor.busy ? selectionDragTarget(selectFrom, true) : undefined;
         // The first click may already have closed the path and switched tools.
-        press = { down: ev, drawing, state: ev.button === 0 && firstClick ? "pending" : "active",
-            selectFrom: ev.button === 0 && editor.tool === "select" ? localPoint(ev) : undefined };
+        press = { down: ev, drawing, state: ev.button === 0 && firstClick ? "pending" : "active", selectFrom, selectionDrag };
         if (press.state === "active") beginPointer(ev);
     }, { signal });
     canvas.addEventListener("mousedown", ev => {
@@ -360,7 +376,7 @@ export function attachController(editor: session.Editor, canvas: HTMLCanvasEleme
             press.dragged = true;
             if (editor.tool === "select" && !editor.busy) {
                 editor.hoverSelection();
-                beginSelectionDrag(press.down, press.selectFrom);
+                beginSelectionDrag(press);
             }
         }
         if (!editor.gesture) {
@@ -383,6 +399,11 @@ export function attachController(editor: session.Editor, canvas: HTMLCanvasEleme
         }
         if (!editor.gesture.changed && distance(screen, editor.gesture.screen) < 2) return;
         editor.gesture.changed = true;
+        if ("boxType" in editor.gesture) {
+            const box = bounds([editor.gesture.screen, [clamp(screen[0], 0, map.width), clamp(screen[1], 0, map.height)]]);
+            editor.selectionBox = { box, paths: map.hitsInRect(editor.mapView!, box, editor.gesture.boxType, true) };
+            return;
+        }
         if ("label" in editor.gesture) {
             const { label, offset } = editor.gesture;
             editor.dragLabel = map.labelOffset(editor.mapProject, label, [p[0] + offset[0], p[1] + offset[1]]);
@@ -480,7 +501,8 @@ export function attachController(editor: session.Editor, canvas: HTMLCanvasEleme
         }
         try {
             if (ev.type !== "pointerup") return;
-            if ("label" in g) {
+            if ("boxType" in g) editor.addBoxSelection(editor.selectionBox?.paths ?? []);
+            else if ("label" in g) {
                 const drag = editor.dragLabel;
                 if (drag) await editor.moveLabel(g.label, drag.offset);
             }
@@ -521,6 +543,7 @@ export function attachController(editor: session.Editor, canvas: HTMLCanvasEleme
     function clearDrag(): void {
         editor.dragMark = editor.dragLabel = editor.dragSection = undefined;
         editor.dragPreview = undefined;
+        editor.selectionBox = undefined;
         editor.dragCommitting = false;
         if (pointerInside && hoverPoint) hoverFrame ||= requestAnimationFrame(updateHover);
     }
@@ -536,7 +559,7 @@ export function attachController(editor: session.Editor, canvas: HTMLCanvasEleme
                 selectClick(current.selectFrom, ev.altKey, ev.shiftKey);
             }
             else if (!editor.busy) {
-                if (!current.dragged) beginSelectionDrag(current.down, current.selectFrom);
+                if (!current.dragged) beginSelectionDrag(current);
                 moveGesture(ev, screen, map.world(...screen));
             }
         }

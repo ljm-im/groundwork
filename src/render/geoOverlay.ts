@@ -384,6 +384,7 @@ export function drawGeoOverlay(map: ProjectMap, view: MapView, colors: MapColors
         if (hover && hoverParent && !hoverIsActive && hovered.part?.kind === "segment" && !view.hoverHandle)
             drawSelection(map, view, hover, colors, "hovered", tolerance);
         drawSelectedControls(map, view, colors);
+        for (const path of view.selectionBox?.paths ?? []) drawSelection(map, view, path, colors, "hovered", tolerance);
         for (const { curve } of hoveredCurvePlacements(view)) drawCurveHighlight(map, curve, colors, "hovered", tolerance, { kind: "geometry" });
         for (const point of view.referencePoints ?? []) dot(point, "hovered");
         const pointDraft = view.draft?.point;

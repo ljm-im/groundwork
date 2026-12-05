@@ -2,7 +2,7 @@ import { DesignError, problemPath } from "../core/design/problems.ts";
 import { MessageError } from "../core/message.ts";
 import { type IconName } from "./icons.ts";
 import * as i18n from "./i18n.svelte.ts";
-import { type SelectionPath } from "../core/edit/selection.ts";
+import { type SelectionPath, type SelectionType } from "../core/edit/selection.ts";
 import { type SelectionMove } from "../core/edit/selectionMove.ts";
 import { type ControlPreview, type GeoControl } from "../core/edit/geoControls.ts";
 import { type Point, type Section } from "../core/design/v5.ts";
@@ -41,6 +41,7 @@ type GestureStart = {
 export type Gesture = GestureStart & (
   { preview: (at: Point) => ControlPreview; selection: Selection; control: GeoControl; controlPath: SelectionPath; independent: boolean; offset?: Point; origin: Point; snap?: DragSnap; target?: Point } |
   { move: SelectionMove; groupPreview: (delta: Point, pixels: Point) => ControlPreview; anchor: Point; origin: Point; onScreen: boolean; snap: DragSnap; delta?: [Point, Point] } |
+  { boxType: SelectionType } |
   { label: LabelTarget; offset: Point } |
   { section: Section<"resolved"> } |
   { pan: "middle" | "space" | "stationary"; center: number[]; click?: () => void } |
