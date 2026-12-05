@@ -2,11 +2,13 @@ import "../configs/register-svelte.ts";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { copyName, newGeometryName } from "../src/app/state/defaultNames.ts";
+import { selectionName, selectionRows } from "../src/app/state/selectionText.ts";
 import { curveGraph, geoHolderSlots } from "../src/core/design/curveReferences.ts";
 import { serializeDesign } from "../src/core/design/model.ts";
 import { resolveDesign } from "../src/core/design/parameters.ts";
 import { type Design, type GeoNode } from "../src/core/design/v5.ts";
 import { History } from "../src/core/edit/history.ts";
+import { addGeometry } from "../src/core/edit/geoNodes.ts";
 import { copySelectionGroup } from "../src/core/edit/selectionCopy.ts";
 import { planSelectionRemoval } from "../src/core/edit/selectionRemoval.ts";
 import { holderLayer, placementSelection, type SelectionPath } from "../src/core/edit/selection.ts";
@@ -16,6 +18,13 @@ import { addLayer, fixtureCurve, literalCurve, openCurve, polygon, rect, synthet
 const terrain = (id: string): SelectionPath => [{ kind: "geoNode", id }];
 const strip = (d: Design, id: string, along: string, outline?: number): GeoNode =>
     addLayer(d, id, { type: "strip", along, outline, widths: [2, 2] }, { type: "blend" });
+
+test("Selection properties list landforms in top-to-bottom stack order", () => {
+    const d = syntheticDesign(), box = rect(-10, -10, 10, 10), flat = { type: "flat", amount: 1 } as const;
+    d.geoNodes.push(addLayer(d, "A", box, flat), addLayer(d, "B", box, flat));
+    assert.deepEqual(selectionRows(d, curveGraph(d), [terrain("A"), terrain("B")], "geoNode").map(row => row.path),
+        [terrain("B"), terrain("A")]);
+});
 
 test("Deleting a landform together with its strip is atomic and restores the selection on undo", async t => {
     const { Editor } = await import("../src/app/state/session.svelte.ts");
@@ -69,10 +78,21 @@ test("Deleting nodes lists all surviving references and never removes part of th
 
 test("Batch node deletion checks the final size and preserves the IDs of unselected nodes", () => {
     const d = syntheticDesign(), root = terrain("T")[0], outline = placementSelection(d, curveGraph(d), root, holderLayer("outlines"));
+    d.geoNodes.find(n => n.id === root.id)!.label = "西台";
     const square: SelectionPath[] = ["0", "2"].map(nodeId => [...outline, { kind: "vertex", nodeId }]);
     const blocked = planSelectionRemoval(d, curveGraph(d), square);
     assert.equal(blocked.perform, undefined);
     assert.deepEqual(blocked.restrictions.map(item => item.detail.key), ["errors.closedNodes"]);
+    assert.deepEqual(blocked.restrictions[0].path, [root, holderLayer("outlines")]);
+    assert.equal(selectionName(d, curveGraph(d), blocked.restrictions[0].path), "“西台”.轮廓 1");
+
+    const independent = addGeometry(d, { curve: openCurve([{ p: [0, 0] }, { p: [1, 0] }]) }, newGeometryName, true);
+    d.geometry[independent].label = "曲线 1";
+    const independentRoot = { kind: "geometry", id: independent } as const;
+    const standalone = planSelectionRemoval(d, curveGraph(d), [[independentRoot, { kind: "vertex", nodeId: "node-0" }]]);
+    assert.equal(standalone.restrictions[0].detail.key, "errors.openNodes");
+    assert.deepEqual(standalone.restrictions[0].path, [independentRoot]);
+    assert.equal(selectionName(d, curveGraph(d), standalone.restrictions[0].path), "曲线 1");
 
     const n = addLayer(d, "A", { type: "outline", outlines: [{ curve: polygon([
         [-18, -6], [-14, -11], [-7, -11], [-3, -6], [-3, 2], [-9, 7], [-16, 3]

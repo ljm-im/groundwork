@@ -12,7 +12,7 @@ import { geometryItemRemovalUses } from "./geoControls.ts";
 import { rangeUsers, removalUses, removesLastInitializer, type RemovalUse } from "./geoNodes.ts";
 import { editSelectedMembers, isFunctionMember, selectedMemberIndices } from "./memberEdits.ts";
 import { cleanHandles, removePathSegment, segmentRemovalIndex } from "./paths.ts";
-import { selectionLayers, selectionPlacement, type HolderLayer, type SelectionPath } from "./selection.ts";
+import { selectionLayers, selectionPlacement, selectionPrefix, type HolderLayer, type SelectionPath } from "./selection.ts";
 
 type Graph = ReturnType<typeof curveGraph>;
 type Restriction = { path: SelectionPath; detail: Message };
@@ -116,7 +116,7 @@ function freezeRemovedValues(draft: Design, isRemoved: (at: Location) => boolean
     for (const { path, value } of values) writeAt(draft, path, value);
 }
 
-type CurveDeletion = { curve: Curve; starts: Set<string>; nodes: Set<string> };
+type CurveDeletion = { curve: Curve; location: SelectionPath; starts: Set<string>; nodes: Set<string> };
 
 function removeParts(d: Design, graph: Graph, paths: readonly SelectionPath[], segments: boolean): SelectionRemoval {
     const edits = new Map<string, CurveDeletion>(), restrictions: Restriction[] = [], uses: RemovalUse[] = [];
@@ -125,7 +125,9 @@ function removeParts(d: Design, graph: Graph, paths: readonly SelectionPath[], s
         const id = geometry?.id ?? selectionPlacement(d, graph, root!, holder)?.id;
         const item = id && geometryAt(d, id);
         if (!id || !item || !("curve" in item) || !part) continue;
-        const curve = item.curve, edit = edits.get(id) ?? { curve, starts: new Set<string>(), nodes: new Set<string>() };
+        const curve = item.curve, edit = edits.get(id) ?? {
+            curve, location: selectionPrefix(path, holder ? 2 : 1), starts: new Set<string>(), nodes: new Set<string>()
+        };
         if (edit.starts.has(part.nodeId)) continue;
         edit.starts.add(part.nodeId);
         edits.set(id, edit);
@@ -137,10 +139,10 @@ function removeParts(d: Design, graph: Graph, paths: readonly SelectionPath[], s
 
     const affected = new Map<string, GeoNode>();
     const removedValues = new Map<string, { prefix: Location["path"]; nodes: ReadonlySet<string> }[]>();
-    for (const [id, { curve, nodes }] of edits) {
+    for (const [id, { curve, location, nodes }] of edits) {
         const remaining = curve.nodes.length - nodes.size;
         if (remaining < (curve.closed ? 3 : 2))
-            restrictions.push({ path: [{ kind: "geometry", id }], detail: message(curve.closed ? "errors.closedNodes" : "errors.openNodes") });
+            restrictions.push({ path: location, detail: message(curve.closed ? "errors.closedNodes" : "errors.openNodes") });
         for (const holder of graph.curvePlacements(id)) {
             const locations = removedValues.get(holder.location.id) ?? [];
             locations.push({ prefix: holder.location.path, nodes });

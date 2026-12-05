@@ -102,14 +102,14 @@
     import { displayValue } from "../../core/design/display.ts";
     import { reorderGeo } from "../../core/edit/geoNodes.ts";
     import { type Expression, type GeoNode } from "../../core/design/v5.ts";
-    import { matchesSearch } from "../state/inspector.ts";
+    import { matchesSearch, terrainStack } from "../state/inspector.ts";
     import { designProblemText } from "../state/designMessages.ts";
     import { stripDescription } from "../state/mapText.ts";
     import Icon from "./Icon.svelte";
     import ListRow from "./ListRow.svelte";
     import EmptyState from "./EmptyState.svelte";
     let { editor }: { editor: session.Editor } = $props();
-    let d = $derived(editor.project.design), stack = $derived(d.geoNodes.toReversed());
+    let d = $derived(editor.project.design), stack = $derived(terrainStack(d));
     let slots = $derived(editor.numberEdits.slots);
     let anchor = $derived(stack.find(n => n.id === editor.viewport)), hiddenCount = $derived(anchor ? stack.indexOf(anchor) + 1 : 0);
     let problems = $derived.by(() => {

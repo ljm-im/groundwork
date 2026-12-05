@@ -1,13 +1,14 @@
 import * as i18n from "../i18n.svelte.ts";
 import { type IconName } from "../icons.ts";
 import { curveParameterName, geometryAt, type curveGraph } from "../../core/design/curveReferences.ts";
+import { fieldIds, inputIds } from "../../core/design/defaults.ts";
 import { quotedLocation } from "../../core/design/problems.ts";
 import { type Design } from "../../core/design/v5.ts";
 import { selectionLayers, selectionPlacement, type SelectionPath, type SelectionType } from "../../core/edit/selection.ts";
 import { indexedName, message, qualifiedName, type MessagePart } from "../../core/message.ts";
 import { type TranslationKey } from "../../i18n/i18n.ts";
 import { declarationName } from "./declarations.ts";
-import { geometryIcon } from "./inspector.ts";
+import { geometryIcon, terrainStack } from "./inspector.ts";
 
 const types = {
     geoNode: ["common.terrainElement", "terrain"],
@@ -85,7 +86,7 @@ export function selectionName(d: Design, graph: Graph, path: SelectionPath): str
 
 export function selectionRows(d: Design, graph: Graph, paths: readonly SelectionPath[], type: SelectionType): { path: SelectionPath; name: string; icon: IconName }[] {
     const orders = {
-        geoNode: d.geoNodes.map(n => n.id), input: Object.keys(d.inputs), field: Object.keys(d.fields),
+        geoNode: terrainStack(d).map(n => n.id), input: inputIds(d.inputs), field: fieldIds(d.fields),
         geometry: Object.keys(d.geometry), mark: d.marks.map(mark => mark.id), section: d.sections.map(section => section.id)
     };
     const kinds = Object.keys(orders);

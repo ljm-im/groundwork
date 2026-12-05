@@ -1,6 +1,6 @@
 import * as i18n from "../i18n.svelte.ts";
 import { type FunctionMember } from "../../core/design/curveReferences.ts";
-import { type GeometryObject } from "../../core/design/v5.ts";
+import { type Design, type GeometryObject, type GeoNode } from "../../core/design/v5.ts";
 import { type HolderGroup } from "../../core/edit/selection.ts";
 import { type Selection } from "../../core/edit/types.ts";
 
@@ -38,6 +38,10 @@ export function tabForSelection(selection: Selection | null, current: PropertyTa
 }
 
 export const geometryIcon = (item: GeometryObject): "curve" | "point" | "closedPath" => "point" in item ? "point" : item.curve.closed ? "closedPath" : "curve";
+
+export function terrainStack(d: Design): GeoNode[] {
+    return d.geoNodes.toReversed();
+}
 
 export const nodeModes = [["corner", i18n.t("geometry.corner"), "nodeCorner"], ["auto", i18n.t("geometry.auto"), "nodeAuto"], ["manual", i18n.t("geometry.manual"), "nodeManual"]] as const;
 export const segmentTypes = [["line", i18n.t("geometry.straight"), "segmentLine"], ["curve", i18n.t("common.curve"), "segmentCurve"], ["arc", i18n.t("geometry.arc"), "segmentArc"]] as const;
