@@ -5,7 +5,7 @@ import { parseDesign } from "../../src/core/design/model.ts";
 import { exportProject } from "../../src/core/export.ts";
 import { Project } from "../../src/core/project.ts";
 import { decodePng, decodePreview, readNpy, readProject, readZip } from "../exportFiles.ts";
-import { addLayer, fixtureMark, rect, syntheticDesign } from "../scenarios.ts";
+import { addLayer, fixtureCurve, fixtureMark, openCurve, rect, syntheticDesign } from "../scenarios.ts";
 import { createBrowserServer } from "./chromium.ts";
 import { withCurveMap } from "./curveMapFixture.ts";
 
@@ -15,6 +15,9 @@ export async function checkWorkerExport(url: string, commit: string, shared: boo
     design.prompt = "打开文件时的项目描述。";
     design.geoNodes[0].function = { type: "ground", value: 4.12532 };
     design.marks.push(fixtureMark(design, { id: "A", kind: "text", label: "A", point: [2.1234, 3.5678], follow: "map" }));
+    const centerline = fixtureCurve(design, { curve: openCurve([{ p: [-10, 7] }, { p: [0, 8] }, { p: [10, 7] }], "auto") });
+    assert("curve" in centerline);
+    design.elements.push({ id: "road-1", label: "道路 1", object: { type: "road", centerline, width: "{input:A}" } });
     await withCurveMap(url, scene, async ({ cdp, click, evaluate, idle, saved, wait, text, disk, fileAction }) => {
         const read = async (name = filename): Promise<Uint8Array<ArrayBuffer>> => Uint8Array.from(await evaluate(async name => {
             const root = await navigator.storage.getDirectory(), handle = await root.getFileHandle(name);
@@ -89,7 +92,10 @@ export async function checkWorkerExport(url: string, commit: string, shared: boo
 
         const bytes = await read(), actual = readZip(bytes), expected = readZip(await exportProject(project, commit, exportLocale));
         assert.deepEqual([...actual.keys()], [...expected.keys()]);
-        assert.equal(readProject(actual).prompt, authored);
+        const manifest = readProject(actual);
+        assert.equal(manifest.prompt, authored);
+        assert.equal(manifest.objects[0].id, "road-1");
+        assert(manifest.objects[0].centerline.every(([, , z]) => z !== null));
         for (const [path, data] of expected) {
             const file = actual.get(path)!;
             if (path === "preview.png") assert.deepEqual(decodePreview(file), decodePreview(data));

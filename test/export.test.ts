@@ -4,6 +4,8 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { createHash } from "node:crypto";
 import { parseDesign, serializeDesign } from "../src/core/design/model.ts";
+import { triangulatedGround } from "../src/core/terrain/ground.ts";
+import { roadProfile } from "../src/core/terrain/roadProfile.ts";
 import { type Issue } from "../src/core/design/results.ts";
 import { type Point } from "../src/core/design/v5.ts";
 import { createGrid } from "../src/core/math/geometry.ts";
@@ -11,7 +13,7 @@ import { Project } from "../src/core/project.ts";
 import { writeReliefPixels } from "../src/core/terrain/relief.ts";
 import { surfaceRules, terrainSurface } from "../src/core/terrain/surface.ts";
 import { exportProject, type GroundworkExport } from "../src/core/export.ts";
-import { fixtureMark, addLayer, polygon, rect, syntheticDesign, fixtureCurve } from "./scenarios.ts";
+import { fixtureMark, addLayer, polygon, rect, syntheticDesign, fixtureCurve, openCurve } from "./scenarios.ts";
 import { decodePreview, readNpy, readProject, readZip } from "./exportFiles.ts";
 
 const commit = "a".repeat(40), text = new TextDecoder();
@@ -62,7 +64,8 @@ test("Export includes a deterministic ZIP32, fixed instructions and the exact au
     assert.equal(text.decode(source), expected);
     assert.deepEqual(info.source, { design: "source/design.json", sha256: digest(source), commit });
     assert.equal(info.format, "groundwork-export");
-    assert.equal(info.version, 7);
+    assert.equal(info.version, 8);
+    assert.deepEqual(info.objects, []);
     assert.equal(info.instructions, "说明见同一压缩包里的 README.md。");
     assert.equal(info.prompt, prompt);
     assert.match(text.decode(files.get("project.json")), /^\{\n  "format"/);
@@ -82,6 +85,31 @@ test("Export includes a deterministic ZIP32, fixed instructions and the exact au
     }
     assert.deepEqual(reopened.issues, project.issues);
     assert.equal(serializeDesign(project.design), expected);
+});
+
+test("Road export uses the computed stations and retains undefined heights and their issue", async () => {
+    const design = syntheticDesign("ground");
+    design.geoNodes[0].function = { type: "ground", value: 3.56789 };
+    const centerline = fixtureCurve(design, { curve: openCurve([{ p: [.25049, .75049] }, { p: [48.30049, .75049] }], "corner") });
+    assert("curve" in centerline);
+    design.elements.push({ id: "road-1", label: "路", prompt: "碎石面", object: { type: "road", centerline, width: 2.34567 } },
+        { id: "road-2", label: "同一条曲线", object: { type: "road", centerline: { ...centerline, offset: [0, 2] }, width: 3 } });
+    const project = new Project(parseDesign(design));
+    const info = readProject(readZip(await exportProject(project, commit, exportLocale)));
+    const profile = roadProfile(project.resolved.elements[0].object.centerline, project.terrain.grid.step, triangulatedGround(project.terrain));
+    const { id, ...result } = project.objects[0];
+    assert.equal(id, "road-1");
+    assert.deepEqual(result, profile);
+    assert.deepEqual(info.objects[0], {
+        id, label: "路", type: "object.road", prompt: "碎石面", width: 2.346, length: 48.05,
+        centerline: profile.points.map(([x, y, z]) => [millimeters(x), millimeters(y), z === undefined ? null : millimeters(z)])
+    });
+    assert.deepEqual(info.objects[0].centerline[0], [.25, .75, 3.568]);
+    assert.deepEqual(info.objects[0].centerline.at(-1), [48.3, .75, null]);
+    assert.equal(Object.hasOwn(info.objects[1], "prompt"), false);
+    const warning = info.issues.find(issue => issue.element === id)!;
+    assert.equal(warning.kind, "road-undefined-height");
+    assert.deepEqual(warning.position, info.objects[0].centerline.find(point => point[2] === null));
 });
 
 test("NumPy grids carry the original Float32 bits and terrain surface types", async () => {

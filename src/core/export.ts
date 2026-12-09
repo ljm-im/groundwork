@@ -19,6 +19,13 @@ type Element = {
 type ExportMark = Element & {
     position: XYZ;
 };
+type ExportRoad = Element & {
+    type: "object.road";
+    prompt?: string;
+    width: number;
+    length: number;
+    centerline: [number, number, number | null][];
+};
 type ExportIssue = Element & Omit<Issue, "point" | "label" | "location" | "message"> & {
     message: string;
     position: [number, number, number | null];
@@ -37,13 +44,14 @@ type ExportTerrain = {
 
 export type GroundworkExport = {
     format: "groundwork-export";
-    version: 7;
+    version: 8;
     instructions: string;
     source: { design: string; sha256: string; commit: string };
     prompt: string;
     terrain: ExportTerrain;
     preview: { file: string; width: number; height: number; cellsPerPixel: number };
     marks: ExportMark[];
+    objects: ExportRoad[];
     issues: ExportIssue[];
 };
 
@@ -82,7 +90,7 @@ async function sha256(bytes: Uint8Array<ArrayBuffer>): Promise<string> {
     return Array.from(hash, byte => byte.toString(16).padStart(2, "0")).join("");
 }
 
-type ExportProject = Pick<Project, "design" | "resolved" | "terrain" | "issues">;
+type ExportProject = Pick<Project, "design" | "resolved" | "terrain" | "issues" | "objects">;
 export type ExportLocale = {
     render: (message: Message) => string;
     readme: string;
@@ -103,7 +111,7 @@ export function exportProjectImage(terrain: Terrain, design: Design, image: Imag
     }, options);
 }
 
-export async function exportProject({ design, resolved, terrain, issues }: ExportProject, commit: string, { render, readme }: ExportLocale): Promise<Uint8Array<ArrayBuffer>> {
+export async function exportProject({ design, resolved, terrain, issues, objects: profiles }: ExportProject, commit: string, { render, readme }: ExportLocale): Promise<Uint8Array<ArrayBuffer>> {
     const { grid } = terrain, { width, height, step } = grid;
     const terrainInfo: ExportTerrain = {
         origin: [grid.x(0), grid.y(0)], step, width, height, rowOrder: "north-to-south", triangulation: "northwest-southeast",
@@ -124,6 +132,11 @@ export async function exportProject({ design, resolved, terrain, issues }: Expor
         const at = position(mark.point, ground);
         return at ? [{ id: mark.id, label: mark.label, type: "mark.text", position: at }] : [];
     });
+    const objects = profiles.map(({ id, length, points }, index): ExportRoad => {
+        const { label, object } = resolved.elements[index], { prompt } = design.elements[index];
+        return { id, label, type: "object.road", prompt: prompt || undefined, width: precision(object.width), length: precision(length),
+            centerline: points.map(([x, y, z]) => [precision(x), precision(y), z === undefined ? null : precision(z)]) };
+    });
     const cellsPerPixel = Math.max(1, Math.ceil(Math.max(width, height) / 2048));
     const preview = {
         file: "preview.png", width: Math.ceil(width / cellsPerPixel), height: Math.ceil(height / cellsPerPixel), cellsPerPixel
@@ -133,11 +146,11 @@ export async function exportProject({ design, resolved, terrain, issues }: Expor
     writeReliefPixels(terrain, "light", pixels, cellsPerPixel);
     const [hash, previewImage] = await Promise.all([sha256(source), png(preview.width, preview.height, pixels)]);
     const metadata: GroundworkExport = {
-        format: "groundwork-export", version: 7, instructions: render(message("export.instructions")),
+        format: "groundwork-export", version: 8, instructions: render(message("export.instructions")),
         source: { design: "source/design.json", sha256: hash, commit }, prompt: design.prompt ?? "",
-        terrain: terrainInfo, preview, marks,
-        issues: issues.map(({ point, kind, severity, message, geoNode, label }, i) => ({
-            kind, severity, message: render(message), geoNode, id: "issue-" + (i + 1),
+        terrain: terrainInfo, preview, marks, objects,
+        issues: issues.map(({ point, kind, severity, message, geoNode, element, label }, i) => ({
+            kind, severity, message: render(message), geoNode, element, id: "issue-" + (i + 1),
             label: render(label ?? message), type: "issue." + kind, position: position(point, ground) ?? [...xy(point), null]
         }))
     };

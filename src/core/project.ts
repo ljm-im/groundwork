@@ -1,3 +1,4 @@
+import { heightId } from "./design/defaults.ts";
 import { copyAt, type Address } from "./design/address.ts";
 import { geometryReferenceCount, geometryUsers } from "./design/curveReferences.ts";
 import { resolveDesign } from "./design/parameters.ts";
@@ -65,6 +66,12 @@ export class Project {
             return { id, ...profile };
         });
         this.issues = [...this.structural, ...terrainIssues(this.resolved, this.terrain).filter(i => !broken.has(i.geoNode)), ...roads, ...unused];
+    }
+
+    terrainWithSamples(): Terrain {
+        const { terrain } = this;
+        if (terrain.fields[heightId].values.length === terrain.grid.size) return terrain;
+        return this.cache.fork().generateResolved(this.evaluated(this.resolved), this.pool);
     }
 
     withPrompt(path: Address, value: string | undefined): Project {
