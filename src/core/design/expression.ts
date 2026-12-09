@@ -15,7 +15,7 @@ export function tokens(source: string): Token[] {
         const match = tokenPattern.exec(source);
         if (!match) throw new MessageError(message("errors.unrecognizedCharacter", { position: String(start + 1) }));
         const text = match[0], end = start + text.length;
-        if (text.startsWith("{") && !/^\{(?:input|field|geo|mark):[^{}]+\}$/.test(text))
+        if (text.startsWith("{") && !/^\{(?:input|field|geo|mark|element):[^{}]+\}$/.test(text))
             throw new MessageError(message("errors.unknownVariable", { position: String(start + 1), text }));
         if (text.trim()) result.push({ text, start, end });
         start = end;

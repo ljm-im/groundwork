@@ -82,6 +82,16 @@ export type HolderRef = {
 };
 export type CurveHolder<Extra = object> = { offset?: Point; curve: string } & Extra;
 export type Held<Extra = object> = CurveHolder<Extra> | HolderRef;
+export type RoadObject<N, State extends GeometryState> = {
+    type: "road";
+    centerline: State extends "resolved" ? Curve : CurveHolder;
+    width: N;
+};
+export type DesignObject<N, State extends GeometryState> = RoadObject<N, State>;
+export type Element<N = Expression, State extends GeometryState = "authored"> = MapLabel & {
+    prompt?: string;
+    object: DesignObject<N, State>;
+};
 type Geometry<C, State> = State extends "resolved" ? C : Held;
 export type Strip<N = Expression> = {
     type: "strip";
@@ -159,6 +169,7 @@ export type DesignData<N, State extends GeometryState = "authored"> = {
     fields: Record<string, FieldDeclaration>;
     geometry: Record<string, GeometryObject>;
     geoNodes: GeoNode<N, State>[];
+    elements: Element<N, State>[];
     sections: Section<State>[];
     marks: Mark<N, State>[];
 };

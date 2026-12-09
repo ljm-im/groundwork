@@ -1,7 +1,7 @@
 import { indexedName, MessageError, message, sequence, type MessagePart, type Message } from "../message.ts";
 import { readAt, writeAt, type Address } from "./address.ts";
 import { declarationLabel, fieldSettings } from "./defaults.ts";
-import { expandKeys, functionParameters, functionTable, markParameters, matchesKey, parameterDefault, stripWidths, type NumericParameter } from "./functionTable.ts";
+import { expandKeys, functionParameters, functionTable, markParameters, matchesKey, numericValid, objectParameters, parameterDefault, stripWidths, type NumericParameter } from "./functionTable.ts";
 import { curveGraph, curveParameterName, nodeQuantityPath, placedPoint, pointHolderSlots, resolvedCurvePath, type HolderSlot } from "./curveReferences.ts";
 import { interpolates, lineProfile, profileMix } from "./polyline.ts";
 import { evaluate, fieldValue, references, type Value } from "./expression.ts";
@@ -9,7 +9,7 @@ import { check, DesignError, quotedLocation, type DesignProblem, type Location }
 import { type Design, type Expression, type GeoNode, type NodeQuantity, type ResolvedDesign } from "./v5.ts";
 
 export { readAt, writeAt, type Address } from "./address.ts";
-export type Owner = "input" | "geo" | "mark";
+export type Owner = "input" | "geo" | "mark" | "element";
 type Interpolation = { from: string; to: string; t: number };
 export type Slot = { key: string; owner: Owner; id: string; name: MessagePart; label: MessagePart; field: boolean; type: NumericParameter["type"];
     path: Address; resolvedPath: Address; aliases?: Address[]; location: Location; value: Expression; output?: Interpolation | true; spec?: NumericParameter };
@@ -105,6 +105,11 @@ export function parameters(d: Design, geoIndex?: number, curves = curveGraph(d),
         if (m.kind !== "scale" || !includeInactive && m.follow === "screen") return;
         const p = markParameters.scale;
         add({ kind: "mark", id: m.id, index, path: p.key }, m.label, ["marks", index], p.key, message(p.label), p.type, p.default, undefined, p);
+    });
+    if (geoIndex === undefined) d.elements.forEach((element, index) => {
+        const p = objectParameters[element.object.type].width;
+        add({ kind: "element", id: element.id, index, path: ["object", ...p.key] }, element.label,
+            ["elements", index], p.key, message(p.label), p.type, p.default, undefined, p);
     });
     return slots;
 }
@@ -245,7 +250,7 @@ export function resolveDesign(source: Design, slots?: Map<string, Slot>, curves 
         if (!holder.active) continue;
         const slot = curves.ofHolder(holder), curve = curves.materialize(slot);
         const { ease } = curves.holder(holder).value;
-        replace(holder.path, slot.closed ? curve : { curve, ...(ease && { ease }) });
+        replace(holder.path, resolvedCurvePath(slot) === holder.path ? curve : { curve, ...(ease && { ease }) });
     }
     for (const [i, { function: f }] of source.geoNodes.entries()) if (f.type === "slope") {
         if (f.kind === "radial") replace(["geoNodes", i, "function", "lines"], []);
@@ -264,7 +269,9 @@ export function resolveDesign(source: Design, slots?: Map<string, Slot>, curves 
         replace(["marks", i, "length"], markParameters.scale.default);
     for (const slot of all.values()) if (slot.output) for (const path of resolvedPaths(slot))
         if (readAt(design, path) !== undefined) replace(path, undefined);
-    for (const [slot, result] of resolveParameterValues(all.values(), get)) for (const path of resolvedPaths(slot))
-        if (result !== readAt(design, path)) replace(path, result);
+    for (const [slot, result] of resolveParameterValues(all.values(), get)) {
+        if (slot.owner === "element" && slot.spec) check(numericValid(slot.spec, result), "errors.invalid", slot.location);
+        for (const path of resolvedPaths(slot)) if (result !== readAt(design, path)) replace(path, result);
+    }
     return design as unknown as ResolvedDesign;
 }

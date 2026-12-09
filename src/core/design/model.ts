@@ -4,7 +4,7 @@ import { defaultFieldPrecision, defaultInputRange, heightId, reserved, seedId } 
 import { distance } from "../math/geometry.ts";
 import { point, record, validateCurves, validateGeo, validateGeometry, validatePointHolder, validateProfileEndpoints } from "./validateGeo.ts";
 import { check, type Location } from "./problems.ts";
-import { fillFunctionParameters, gridStep, markParameters, numericValid } from "./functionTable.ts";
+import { fillFunctionParameters, gridStep, markParameters, numericValid, objectParameters } from "./functionTable.ts";
 import { curveGraph, geometryUsers } from "./curveReferences.ts";
 import { literalPattern, tokens } from "./expression.ts";
 import { parameters, resolveDesign, writeAt } from "./parameters.ts";
@@ -17,10 +17,14 @@ export function parseDesign(text: unknown, allowBrokenReferences = false): Desig
     if (d.grid && d.grid.step === undefined) d.grid.step = gridStep.default as number;
     check(numericValid(gridStep, d.grid?.step), "errors.invalid", { kind: "project", path: gridStep.key });
 
-    for (const [key, kind, label] of [["geoNodes", "geo", "common.terrainElement"], ["sections", "section", "common.section"], ["marks", "mark", "common.mark"]] as const) {
+    const terrainIds = new Set<string>();
+    for (const [key, kind, label] of [
+        ["geoNodes", "geo", "common.terrainElement"], ["elements", "element", "objects.title"],
+        ["sections", "section", "common.section"], ["marks", "mark", "common.mark"]
+    ] as const) {
         const list = d[key];
         check(Array.isArray(list), message("errors.missingList", { name: message(label) }));
-        const seen = new Set<string>();
+        const seen = kind === "geo" || kind === "element" ? terrainIds : new Set<string>();
         list.forEach((item, index) => {
             const at: Location = { kind, id: item?.id, index, path: [] };
             check(item && typeof item.id === "string" && item.id && !seen.has(item.id), "errors.missingOrDuplicate", { ...at, path: ["id"] });
@@ -31,6 +35,20 @@ export function parseDesign(text: unknown, allowBrokenReferences = false): Desig
                     Number.isFinite(item.labelOffset[0]) && Number.isFinite(item.labelOffset[1]), "errors.pair", { ...at, path: ["labelOffset"] });
             seen.add(item.id);
         });
+    }
+    for (const [index, element] of d.elements.entries()) {
+        const at = (path: string[]): Location => ({ kind: "element", id: element.id, index, path });
+        const object = element.object;
+        check(record(object) && object.type === "road", "errors.invalid", at(["object", "type"]));
+        const line = object.centerline, path = ["object", "centerline"];
+        check(record(line), "errors.centerlineOpen", at(path));
+        check(!Object.hasOwn(line, "ref"), "errors.centerlineReference", at(path));
+        check(typeof line.curve === "string" && line.curve && Object.keys(line).every(key => key === "curve" || key === "offset"),
+            "errors.centerlineOpen", at(path));
+        if (Object.hasOwn(line, "offset")) check(point(line.offset), "errors.pair", at([...path, "offset"]));
+        if (object.width === undefined) object.width = objectParameters.road.width.default;
+        check(!Object.hasOwn(element, "prompt") || typeof element.prompt === "string", "errors.promptType", at(["prompt"]));
+        if (element.prompt === "") delete element.prompt;
     }
     for (const [index, mark] of d.marks.entries()) {
         const at = (path: string[]): Location => ({ kind: "mark", id: mark.id, index, path });
@@ -117,7 +135,13 @@ export function serializeDesign(d: Design | null): string {
     const marks = new Map<object, Design["marks"][number]["kind"]>(d?.marks.map(mark => [mark, mark.kind]));
     const ranges = new Map<object, number[]>(Object.entries(d?.inputs ?? {}).map(([id, input]) => [input, defaultInputRange(id)]));
     const lines = new Set<object>(d?.geoNodes.flatMap(node => node.function.type === "slope" ? node.function.lines : []));
-    return JSON.stringify(d, function (this: object, key: string, value: unknown) {
+    const root = d && Object.fromEntries(Object.entries(d).flatMap(([key, value]) =>
+        key === "geoNodes" ? [[key, value], ["elements", d.elements]] : key === "elements" ? [] : [[key, value]]));
+    return JSON.stringify(root, function (this: object, key: string, value: unknown) {
+        if (this === root && key === "elements") return d!.elements.map(({ id, label, showLabel, labelOffset, prompt, object }) => ({
+            id, label, showLabel: showLabel === false ? false : undefined, labelOffset: labelOffset?.some(Boolean) ? labelOffset : undefined,
+            prompt: prompt || undefined, object: { type: object.type, centerline: object.centerline, width: object.width }
+        }));
         if (key === "prompt" && value === "" || key === "disabled" && value === false ||
             key === "showLabel" && value === !terrain.has(this)) return undefined;
         if (key === "offset" && holders.has(this) && point(value) && !value.some(Boolean)) return undefined;

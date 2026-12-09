@@ -3,7 +3,7 @@ import { declarationName } from "./declarations.ts";
 import { geoParameterName, type Address } from "../../core/design/parameters.ts";
 import { curveParameterName } from "../../core/design/curveReferences.ts";
 import { DesignError, quotedLocation, type DesignProblem } from "../../core/design/problems.ts";
-import { gridStep, markParameters } from "../../core/design/functionTable.ts";
+import { gridStep, markParameters, objectParameters } from "../../core/design/functionTable.ts";
 import { type Design } from "../../core/design/v5.ts";
 import { errorText } from "../types.ts";
 
@@ -47,6 +47,13 @@ export function designProblemText({ location, message: detail }: DesignProblem, 
         if (mark?.kind === "scale" && key === markParameters.scale.key[0]) property = i18n.t(markParameters.scale.label);
         else if (key === "showValue") property = i18n.t("common.fieldValue");
         else if (key === "follow") property = i18n.t("marks.follow");
+    }
+    else if (kind === "element") {
+        label = d.elements.find(element => element.id === id)?.label;
+        if (key === "object") {
+            if (path[1] === "centerline") property = i18n.t("objects.centerline");
+            if (path[1] === "width") property = i18n.t(objectParameters.road.width.label);
+        }
     }
     else if (kind === "geometry") label = d.geometry[id]?.label;
     else if (kind === "section") label = d.sections.find(s => s.id === id)?.label;

@@ -1,5 +1,5 @@
 import { type Locale } from "../i18n/locale.ts";
-import { type Issue, type Terrain } from "../core/design/results.ts";
+import { type Terrain } from "../core/design/results.ts";
 import { gridSpec, type GridSpec } from "../core/math/geometry.ts";
 import { shapeData, type Region, type Segment, type ShapeData } from "../core/design/regions.ts";
 import { MessageError, type Message } from "../core/message.ts";
@@ -12,7 +12,7 @@ export type KnownRegions = [revision: number, contour: boolean][];
 type RegionData = Omit<Region, "shape"> & { shape: ShapeData };
 type RegionRevision = { revision: number; data?: RegionData; contour?: Segment[][] };
 type TerrainData = Omit<Terrain, "grid" | "regions"> & { grid: GridSpec; regions: [string, RegionRevision][] };
-export type ViewData = { design: ResolvedDesign; terrain: TerrainData; issues: Issue[] };
+export type ViewData = Omit<ProjectView, "terrain"> & { terrain: TerrainData };
 export type ProjectData = { design: Design; view: ViewData; helpers: number };
 
 export type Request =
@@ -55,7 +55,7 @@ export class TerrainSender {
     private readonly revisions = new WeakMap<Region, number>();
     private serial = 0;
 
-    view({ design, terrain, issues }: ProjectView, known: KnownRegions): ViewData {
+    view({ terrain, ...view }: ProjectView, known: KnownRegions): ViewData {
         const knownRegions = new Map(known);
         const regions = [...terrain.regions].map(([id, region]): [string, RegionRevision] => {
             let revision = this.revisions.get(region);
@@ -67,7 +67,7 @@ export class TerrainSender {
             }
             return [id, { revision, data: { ...layout, shape: data } }];
         });
-        return { design, issues, terrain: { ...terrain, grid: gridSpec(terrain.grid), regions } };
+        return { ...view, terrain: { ...terrain, grid: gridSpec(terrain.grid), regions } };
     }
 }
 

@@ -2,7 +2,7 @@ import { type TranslationKey } from "../../i18n/i18n.ts";
 import { message, type Message, type MessagePart } from "../message.ts";
 import { jsonPath, type Address } from "./address.ts";
 
-const collections = { geo: "geoNodes", input: "inputs", field: "fields", geometry: "geometry", mark: "marks", section: "sections" } as const;
+const collections = { geo: "geoNodes", element: "elements", input: "inputs", field: "fields", geometry: "geometry", mark: "marks", section: "sections" } as const;
 export type Location = { kind: keyof typeof collections; id: string; index?: number; path: Address } | { kind: "project"; path: Address };
 export type DesignProblem = { message: Message; location?: Location };
 

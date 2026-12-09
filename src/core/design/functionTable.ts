@@ -144,6 +144,9 @@ export function isBuiltinFunction(id: string): boolean {
 export const markParameters = {
     scale: number("length", "parameters.length", "m", 1, 10, { constraint: "positive" })
 };
+export const objectParameters = {
+    road: { width: number("width", "objects.width", "m", .1, 3, { constraint: "positive" }) }
+};
 export const gridStep = number("grid.step", "parameters.sampleSpacing", "m", .25, 1, { constraint: "positive" });
 export const displaySteps = { gridUnits: 1, gridPixels: 1, coordinates: .1, coordinateUnit: "m", section: .01, length: .1 };
 

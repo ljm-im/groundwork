@@ -4,6 +4,7 @@ import { serializeDesign } from "./design/model.ts";
 import { type Issue, type Terrain } from "./design/results.ts";
 import { writeReliefPixels } from "./terrain/relief.ts";
 import { surfaceRules, terrainSurface } from "./terrain/surface.ts";
+import { triangulatedGround, type Ground } from "./terrain/ground.ts";
 import { type Project } from "./project.ts";
 import { npy, png, zip } from "./export/formats.ts";
 import { exportFieldImage, type ImageExport } from "./export/images.ts";
@@ -54,32 +55,10 @@ function precision(n: number): number {
 }
 
 const xy = ([x, y]: Point): Point => [precision(x), precision(y)];
-type Ground = (point: Point) => number | undefined;
 
 function position(point: Point, ground: Ground): XYZ | undefined {
     const [x, y] = xy(point), z = ground([x, y]);
     return z === undefined ? undefined : [x, y, precision(z)];
-}
-
-function triangulatedGround({ origin: [west, north], step, width, height }: ExportTerrain, terrain: Terrain): Ground {
-    const { values, defined } = terrain.fields[heightId];
-    const east = west + (width - 1) * step, south = north - (height - 1) * step;
-    return ([x, y]) => {
-        if (width < 2 || height < 2 || x < west || x > east || y < south || y > north) return;
-        const u = Math.min(width - 1, (x - west) / step), v = Math.min(height - 1, (north - y) / step);
-        const c = Math.min(Math.floor(u), width - 2), r = Math.min(Math.floor(v), height - 2);
-        const a = u - c, b = v - r, nw = r * width + c, se = nw + width + 1;
-        if (!defined[nw] || !defined[se]) return;
-        if (a === b) return (1 - a) * values[nw] + a * values[se];
-        if (a > b) {
-            const ne = nw + 1;
-            if (defined[ne]) return (1 - a) * values[nw] + (a - b) * values[ne] + b * values[se];
-        }
-        else {
-            const sw = nw + width;
-            if (defined[sw]) return (1 - b) * values[nw] + (b - a) * values[sw] + a * values[se];
-        }
-    };
 }
 
 function terrainArrays(terrain: Terrain): {
@@ -139,7 +118,7 @@ export async function exportProject({ design, resolved, terrain, issues }: Expor
             }
         }
     };
-    const ground = triangulatedGround(terrainInfo, terrain);
+    const ground = triangulatedGround(terrain);
     const marks = resolved.marks.flatMap((mark): ExportMark[] => {
         if (mark.kind !== "text" || mark.follow !== "map") return [];
         const at = position(mark.point, ground);

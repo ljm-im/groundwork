@@ -259,6 +259,8 @@
         "inactiveHolder": "引用的{{name}}当前不可用",
         "cycle": "引用成环：{{chain}}",
         "expectedClosedCurve": "需要闭合曲线",
+        "centerlineOpen": "中心线要用开放曲线",
+        "centerlineReference": "中心线不能写成“同一个”引用",
         "missingNumericProperty": "找不到数类型属性“{{id}}”",
         "fieldParameter": "{{name}}现在是场，不能填进数类型参数",
         "fieldNotAllowed": "这里不能用场",
@@ -373,6 +375,22 @@
         "resizeRight": "调整右栏宽度",
         "sectionTabs": "剖面类型",
         "section": "剖面"
+    },
+    "objects": {
+        "title": "物件",
+        "newObject": "新建物件",
+        "road": "道路",
+        "roadName": "道路 {{index}}",
+        "find": "查找物件",
+        "empty": "没有物件",
+        "drawRoad": "新建道路",
+        "centerline": "中心线",
+        "pickCenterline": "选取或重画中心线",
+        "width": "路宽",
+        "profile": "纵断面",
+        "startHeight": "起点高度",
+        "endHeight": "终点高度",
+        "maxGrade": "最大纵坡"
     },
     "marks": {
         "scale": "比例尺",
@@ -578,6 +596,7 @@
     },
     "problems": {
         "unusedGeometry": "没有被引用",
+        "roadUndefinedHeight": "中心线经过没有地面的地方",
         "untreatedHeight": "未处理高差共 {{count}} 处，最大 {{height}} m（{{point}}）",
         "shortBatter": "放坡不到底，最大残留陡坎 {{height}} m（{{point}}）"
     },

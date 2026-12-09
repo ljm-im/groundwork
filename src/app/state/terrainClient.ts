@@ -41,7 +41,7 @@ class TerrainReceiver {
         return { known, retained };
     }
 
-    view({ terrain, design, issues }: ViewData, retained: ReadonlyMap<number, Region>): ProjectView {
+    view({ terrain, ...view }: ViewData, retained: ReadonlyMap<number, Region>): ProjectView {
         const below = new Map<string, RegionShape>(), regions = new Map<string, Region>();
         for (const [id, { revision, data, contour }] of terrain.regions) {
             let region = retained.get(revision) ?? this.regions.get(revision)?.deref();
@@ -60,7 +60,7 @@ class TerrainReceiver {
             below.set(id, region.shape);
             regions.set(id, region);
         }
-        return { design, issues, terrain: { ...terrain, grid: createGrid(terrain.grid), regions } };
+        return { ...view, terrain: { ...terrain, grid: createGrid(terrain.grid), regions } };
     }
 }
 
@@ -182,15 +182,17 @@ export class ProjectModel {
     readonly resolved: ResolvedDesign;
     readonly terrain: ProjectView["terrain"];
     readonly issues: ProjectView["issues"];
+    readonly objects: ProjectView["objects"];
     readonly client: TerrainClient;
     readonly id: number;
     readonly helpers: number;
 
-    constructor(design: Design, { design: resolved, terrain, issues }: ProjectView, client: TerrainClient, id: number, helpers = 0) {
+    constructor(design: Design, { design: resolved, terrain, issues, objects }: ProjectView, client: TerrainClient, id: number, helpers = 0) {
         this.design = design;
         this.resolved = resolved;
         this.terrain = terrain;
         this.issues = issues;
+        this.objects = objects;
         this.client = client;
         this.id = id;
         this.helpers = helpers;
@@ -203,7 +205,7 @@ export class ProjectModel {
     }
 
     view(): ProjectView {
-        return { design: this.resolved, terrain: this.terrain, issues: this.issues };
+        return { design: this.resolved, terrain: this.terrain, issues: this.issues, objects: this.objects };
     }
 
     fieldRange(field: string): Promise<[number, number]> {

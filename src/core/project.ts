@@ -4,18 +4,21 @@ import { resolveDesign } from "./design/parameters.ts";
 import { validateGeo } from "./design/validateGeo.ts";
 import { type Design, type ResolvedDesign, type Point } from "./design/v5.ts";
 import { type Terrain, type Issue } from "./design/results.ts";
+import { roadProfile, type RoadProfile } from "./terrain/roadProfile.ts";
+import { triangulatedGround } from "./terrain/ground.ts";
 import { TerrainCache } from "./terrain/cache.ts";
 import { terrainIssues } from "./checks/terrain.ts";
 import { type WorkPool } from "./math/work.ts";
 import { literal, message } from "./message.ts";
 
-export type ProjectView = { design: ResolvedDesign } & Pick<Project, "terrain" | "issues">;
+export type ProjectView = { design: ResolvedDesign } & Pick<Project, "terrain" | "issues" | "objects">;
 
 export class Project {
     declare design: Design;
     declare resolved: ResolvedDesign;
     declare terrain: Terrain;
     declare issues: Issue[];
+    declare objects: (RoadProfile & { id: string })[];
 
     private readonly cache: TerrainCache;
     private readonly pool?: WorkPool;
@@ -50,7 +53,18 @@ export class Project {
             kind: "unused-geometry", severity: "warning", label: literal(item.label), message: message("problems.unusedGeometry"),
             location: { kind: "geometry", id, path: [] }, point: "point" in item ? item.point : item.curve.nodes[0].p
         }]);
-        this.issues = [...this.structural, ...terrainIssues(this.resolved, this.terrain).filter(i => !broken.has(i.geoNode)), ...unused];
+        const ground = triangulatedGround(this.terrain), roads: Issue[] = [];
+        this.objects = this.resolved.elements.map(({ id, label, object }, index) => {
+            const profile = roadProfile(object.centerline, this.terrain.grid.step, ground);
+            const missing = profile.points.find(([, , z]) => z === undefined);
+            if (missing) {
+                const [x, y] = missing;
+                roads.push({ kind: "road-undefined-height", severity: "warning", label: literal(label), element: id, point: [x, y],
+                    message: message("problems.roadUndefinedHeight"), location: { kind: "element", id, index, path: ["object", "centerline"] } });
+            }
+            return { id, ...profile };
+        });
+        this.issues = [...this.structural, ...terrainIssues(this.resolved, this.terrain).filter(i => !broken.has(i.geoNode)), ...roads, ...unused];
     }
 
     withPrompt(path: Address, value: string | undefined): Project {
@@ -61,7 +75,7 @@ export class Project {
     }
 
     view(): ProjectView {
-        return { design: this.resolved, terrain: this.terrain, issues: this.issues };
+        return { design: this.resolved, terrain: this.terrain, issues: this.issues, objects: this.objects };
     }
 
     inputAt(owner: string, field: string, point: Point): number | undefined {
@@ -72,6 +86,6 @@ export class Project {
         const design = { ...this.resolved, geoNodes: this.resolved.geoNodes.slice(0, this.resolved.geoNodes.findIndex(n => n.id === id)) };
         const broken = new Set(this.structural.map(i => i.geoNode));
         const terrain = this.cache.preview({ ...design, geoNodes: design.geoNodes.map(n => broken.has(n.id) ? { ...n, disabled: true } : n) }, this.pool);
-        return { design, terrain, issues: [] };
+        return { design, terrain, issues: [], objects: this.objects };
     }
 }

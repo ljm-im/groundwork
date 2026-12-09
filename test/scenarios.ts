@@ -129,7 +129,7 @@ export function syntheticDesign(layers: "default" | "ground" | "empty" = "defaul
     const d: SampleDesign = {
         version: 5, grid: { step: 1 }, fields: {}, geometry: {},
         inputs: { seed: { value: 31, range: defaultInputRange("seed") }, A: { label: "A", value: 7, range: [1, 14, 1] } },
-        geoNodes: [], sections: [], marks: []
+        geoNodes: [], elements: [], sections: [], marks: []
     };
     if (layers !== "empty") d.geoNodes.push(addLayer(d, "G", rect(-48, -48, 48, 48), { type: "ground", value: 4 }));
     if (layers === "default") d.geoNodes.push(addLayer(d, "T", rect(-21, -14, -7, -2), { type: "flat", amount: "{input:A} - 4" }));

@@ -7,7 +7,7 @@ export function newDesign(names: { curve: string; point: string; ground: string;
     const points: Point[] = [[min, min], [max, min], [max, max], [min, max]];
     const design: Design = { version: 5, grid: { step: gridStep.default as number }, fields: {}, geometry: {},
         inputs: { ...structuredClone(reserved.input), base: { value: 2, label: names.base, range: [0, 20, .5] } },
-        geoNodes: [], sections: [], marks: [] };
+        geoNodes: [], elements: [], sections: [], marks: [] };
     const curve = "curve-1", scale = "point-1";
     design.geometry[curve] = { label: names.curve, curve: { closed: true, nodes: points.map((p, i) => ({ id: String(i), mode: "corner", p })) } };
     design.geometry[scale] = { label: names.point, point };

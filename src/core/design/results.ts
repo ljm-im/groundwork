@@ -36,6 +36,7 @@ export type Issue = {
     message: Message;
     point: Point;
     geoNode?: string;
+    element?: string;
     label?: Message;
     location?: Location;
 };
