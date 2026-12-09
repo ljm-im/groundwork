@@ -93,7 +93,7 @@ export function geoHolderSlots(n: GeoNode, index: number): HolderSlot[] {
 
 export function elementHolderSlot(element: Element, index: number): OwnedSlot {
     const path = ["object", "centerline"];
-    return { kind: "centerline", index: 0, active: true, key: "element:" + element.id + ".centerline",
+    return { kind: "centerline", index: -1, active: true, key: "element:" + element.id + ".centerline",
         name: element.label, label: message(holderLabels.centerline), path: ["elements", index, ...path],
         location: { kind: "element", id: element.id, index, path }, value: element.object.centerline };
 }
@@ -209,7 +209,7 @@ export function geometrySlot(d: Design, id: string, index: number, standalone = 
     const at = d.geoNodes.findIndex(n => n.id === id);
     const element = at < 0 ? d.elements.findIndex(item => item.id === id) : -1;
     const holder = at >= 0 ? geoHolderSlots(d.geoNodes[at], at).find(slot => slot.active && slot.index === index) :
-        element >= 0 && index === 0 ? elementHolderSlot(d.elements[element], element) : undefined;
+        element >= 0 && index === -1 ? elementHolderSlot(d.elements[element], element) : undefined;
     return holder && heldCurveSlot(holder);
 }
 

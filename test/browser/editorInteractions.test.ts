@@ -20,6 +20,7 @@ import { createBrowserServer, startChromium } from "./chromium.ts";
 import { installPickers } from "./filePickers.ts";
 import { checkAbout, checkAppearance, checkCompactSave, checkFileMenu } from "./appearance.ts";
 import { checkStripSelection } from "./stripSelection.ts";
+import { checkRoadEditing } from "./roadEditing.ts";
 import { checkBoxSelection } from "./boxSelection.ts";
 import { checkListSelection } from "./listSelection.ts";
 import { checkSelectionGroups } from "./selectionGroups.ts";
@@ -58,6 +59,7 @@ test("Editor interactions in Chromium", async t => {
         await t.test("Map selection and dragging in Chromium", () => checkMapSelection(url));
         await t.test("Selection groups in Chromium", () => checkSelectionGroups(url));
         await t.test("Box selection in Chromium", () => checkBoxSelection(url));
+        await t.test("Road drawing, inspection, map selection and editing in Chromium", () => checkRoadEditing(url));
         await t.test("List ranges and group disable in Chromium", () => checkListSelection(url));
         await t.test("Map and inspector issues in Chromium", () => checkMapIssues(url));
         await t.test("Curve editing in Chromium", () => checkCurveEditing(url));
@@ -462,7 +464,7 @@ async function checkEditor(url: string): Promise<void> {
             const plane = [...document.querySelectorAll("#panel h3")].find(h => h.textContent === "平面图")!.closest("section")!;
             return [...plane.querySelectorAll("label")].map(label => [(label.control as HTMLInputElement)?.dataset.layer, label.textContent?.trim()]);
         });
-        assert.deepEqual(planeLayers, [["geoNodes", "地件轮廓"], ["labels", "地件名称"], ["sections", "剖面线"], ["marks", "标记"], ["issues", "问题位置"], ["geometry", "几何变量"]]);
+        assert.deepEqual(planeLayers, [["geoNodes", "地件轮廓"], ["labels", "地件名称"], ["objects", "物件"], ["sections", "剖面线"], ["marks", "标记"], ["issues", "问题位置"], ["geometry", "几何变量"]]);
         for (const [layer] of planeLayers) {
             const selector = "input[data-layer=" + layer + "]";
             const checked = (): Promise<boolean> => evaluate(s => document.querySelector<HTMLInputElement>(s)!.checked, selector);

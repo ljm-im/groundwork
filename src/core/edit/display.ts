@@ -1,5 +1,6 @@
 export const layerDefaults = {
     geoNodes: false,
+    objects: true,
     geometry: false,
     sections: true,
     contours: true,

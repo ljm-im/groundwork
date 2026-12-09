@@ -12,6 +12,8 @@ import { geometryIcon, terrainStack } from "./inspector.ts";
 
 const types = {
     geoNode: ["common.terrainElement", "terrain"],
+    road: ["objects.road", "road"],
+    centerline: ["objects.centerline", "curve"],
     input: ["variables.numeric", "inputs"],
     field: ["common.field", "field"],
     point: ["common.point", "point"],
@@ -45,6 +47,7 @@ export function selectionText(type: SelectionType, count: number): {
 
 function rootName(d: Design, { kind, id }: SelectionPath[0]): string {
     if (kind === "geoNode") return d.geoNodes.find(node => node.id === id)?.label ?? id;
+    if (kind === "element") return d.elements.find(element => element.id === id)?.label ?? id;
     if (kind === "mark") return d.marks.find(mark => mark.id === id)?.label ?? id;
     if (kind === "section") return d.sections.find(section => section.id === id)?.label ?? id;
     if (kind === "geometry") return geometryAt(d, id)?.label ?? id;
@@ -87,11 +90,11 @@ export function selectionName(d: Design, graph: Graph, path: SelectionPath): str
 
 export function selectionRows(d: Design, graph: Graph, paths: readonly SelectionPath[], type: SelectionType): { path: SelectionPath; name: string; icon: IconName }[] {
     const orders = {
-        geoNode: terrainStack(d).map(n => n.id), input: inputIds(d.inputs), field: fieldIds(d.fields),
+        geoNode: terrainStack(d).map(n => n.id), element: d.elements.map(element => element.id), input: inputIds(d.inputs), field: fieldIds(d.fields),
         geometry: Object.keys(d.geometry), mark: d.marks.map(mark => mark.id), section: d.sections.map(section => section.id)
     };
     const kinds = Object.keys(orders);
-    const groups = ["outlines", "shore", "harbor", "center", "lines", "ridges", "valleys", "peaks", "endpoints"];
+    const groups = ["outlines", "shore", "harbor", "center", "lines", "ridges", "valleys", "peaks", "endpoints", "centerline"];
     return paths.map(path => {
         const [root] = path, { holder } = selectionLayers(path), description = pathDescription(d, graph, path);
         const item = description.geometryId === undefined ? undefined : geometryAt(d, description.geometryId);

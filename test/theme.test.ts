@@ -82,14 +82,14 @@ test("Relief amplifies only the light deficit of backlit slopes", () => {
 
 test("Map palettes meet contrast thresholds on the background and sunlit low terrain", () => {
     for (const theme of ["light", "dark"] as const) {
-        const { accent, danger, warning, parameterGeometry, derivedGeometry, text, bgPanel } = mapColors[theme];
+        const { accent, danger, warning, parameterGeometry, derivedGeometry, roadEdge, text, bgPanel } = mapColors[theme];
         const { boundary, sectionLine, rasterDim } = baseMap[theme];
         const backgrounds = {
             bgApp: hexRgb(interfaceColors[theme].bgApp),
             lowland: baseMap.elevation[0].slice(1).map(channel => Math.min(255, channel * maxReliefLight) * rasterDim)
         };
         for (const [surface, background] of Object.entries(backgrounds)) {
-            for (const [part, color] of Object.entries({ boundary, accent, sectionLine, danger, warning, parameterGeometry, derivedGeometry })) {
+            for (const [part, color] of Object.entries({ boundary, roadEdge, accent, sectionLine, danger, warning, parameterGeometry, derivedGeometry })) {
                 const ratio = contrast(color, background);
                 assert(ratio >= 3, `${theme} ${part} on ${surface} has ${ratio.toFixed(3)}:1 contrast`);
             }

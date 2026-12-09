@@ -1,5 +1,5 @@
 import { readAt, type Address } from "../design/address.ts";
-import { geoPointSlots, geometryAt, offsetPoint, placedPoint, pointGeometryId, resolvedCurvePath, translateCurve, type curveGraph } from "../design/curveReferences.ts";
+import { geoPointSlots, geometryAt, offsetPoint, placedPoint, pointGeometryId, translateCurve, type curveGraph } from "../design/curveReferences.ts";
 import { neighbor } from "../design/path.ts";
 import { type Design, type GeometryObject, type Point, type PointHolder, type ResolvedDesign } from "../design/v5.ts";
 import { translateHolder } from "./controls.ts";
@@ -31,12 +31,12 @@ export function selectionMove(d: Design, graph: CurveGraph, paths: readonly Sele
                 if (slot) pointHolders.set(slot.value, slot.path);
             }
         }
-        else if (leaf.kind === "holder" || leaf.kind === "mark") {
+        else if (leaf.kind === "holder" || leaf.kind === "mark" || leaf.kind === "element") {
             const slot = pointSlotForSelection(d, { root, holder });
             if (slot) pointHolders.set(slot.value, slot.path);
             else if (leaf.kind === "mark") screenMarks.add(root.id);
             else {
-                const curve = selectionPlacement(d, graph, root, holder)?.slot?.holder;
+                const curve = selectionPlacement(d, graph, root, leaf.kind === "element" ? { kind: "holder", group: "centerline", index: 0 } : holder)?.slot?.holder;
                 if (curve) curveHolders.add(graph.holder(curve).key);
             }
         }
@@ -84,11 +84,11 @@ export function previewSelectionMove(d: Design, resolved: ResolvedDesign, graph:
     const geoPoints = d.geoNodes.flatMap(geoPointSlots).filter(slot => selectionPointMoves(move, slot.value));
     const marks = d.marks.filter(mark => move.screenMarks.has(mark.id));
     return (delta: Point, pixels: Point): ControlPreview => {
-        const { nodes, update } = previewNodes(resolved);
+        const { nodes, roadCurves, update, placeCurve } = previewNodes(resolved);
         const geometries = new Map([...move.shapes].map(([id, indices]) => [id, movedGeometry(d.geometry[id], indices, delta)]));
         const heldPoints = new Map([...move.pointHolders.keys()].map(holder => [holder, offsetPoint(placedPoint(d, holder), delta)]));
         const screenMarks = new Map(marks.map(mark => [mark.id, offsetPoint(mark.screen, pixels)]));
-        const preview = { nodes, geometries, heldPoints, screenMarks };
+        const preview = { nodes, geometries, roadCurves, heldPoints, screenMarks };
         for (const slot of geoPoints) {
             const point = previewPoint(slot.value, preview);
             if (point && slot.location.kind === "geo") update(slot.location.index!, slot.location.path, point);
@@ -96,7 +96,7 @@ export function previewSelectionMove(d: Design, resolved: ResolvedDesign, graph:
         for (const { holder, slot, offset, source, shifts } of placements) {
             const item = geometries.get(source.id);
             const curve = item && "curve" in item ? item.curve : graph.shape(slot);
-            update(holder.location.index, resolvedCurvePath(slot).slice(2), translateCurve(curve, shifts ? offsetPoint(offset, delta) : offset), holder.index);
+            placeCurve(holder, slot, translateCurve(curve, shifts ? offsetPoint(offset, delta) : offset));
         }
         return preview;
     };

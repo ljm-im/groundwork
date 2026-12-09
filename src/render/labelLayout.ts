@@ -2,7 +2,7 @@ import { type Region, type Segment } from "../core/design/regions.ts";
 import { distance, mixPoint, projection, type Grid, type Point } from "../core/math/geometry.ts";
 import { nearestSegment } from "../core/edit/paths.ts";
 
-function midpoint(segments: Segment[]): Point | undefined {
+export function midpoint(segments: readonly Segment[]): Point | undefined {
     const lengths = segments.map(({ a, b }) => distance(a, b));
     let remaining = lengths.reduce((sum, length) => sum + length, 0) / 2;
     for (const [i, length] of lengths.entries()) {
@@ -81,6 +81,11 @@ function limitLabelOffset(boundary: Point, target: Point, scale: number): Point 
 export function constrainGeoLabel(region: Region, target: Point, scale: number): Point | undefined {
     if (region.shape.contains(target)) return target;
     const closest = nearestSegment(region.shape.boundary().flat(), target);
+    if (closest) return limitLabelOffset(closest.point, target, scale);
+}
+
+export function constrainCurveLabel(edges: readonly Segment[], target: Point, scale: number): Point | undefined {
+    const closest = nearestSegment(edges, target);
     if (closest) return limitLabelOffset(closest.point, target, scale);
 }
 

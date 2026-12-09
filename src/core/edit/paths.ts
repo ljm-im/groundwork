@@ -285,7 +285,7 @@ export function removePathSegment(path: Curve, index: number): CurveNode | undef
     return a;
 }
 
-export function nearestSegment(edges: Segment[], at: Point): { edge: Segment; point: Point; distance: number; } | undefined {
+export function nearestSegment(edges: readonly Segment[], at: Point): { edge: Segment; point: Point; distance: number; } | undefined {
     let best: { edge: Segment; point: Point; distance: number } | undefined;
     for (const edge of edges) {
         const point = mixPoint(edge.a, edge.b, projection(...at, edge.a, edge.b)), gap = distance(at, point);

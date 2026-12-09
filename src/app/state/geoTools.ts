@@ -19,9 +19,9 @@ import { sampleField, type Terrain } from "../../core/design/results.ts";
 import { mapSnapTargets, modifiedSnapPoint, parameterSnapGroup, type SnapModifiers } from "./mapSnaps.ts";
 type Editor = import("./session.svelte.ts").Editor;
 
-export const drawingTools: DrawTool[] = ["pen", "rect", "circle", "sector", "strip", "addOutline", "shore", "ridge", "valley", "peak", "slopeLine", "center", "section", "geometryPoint", "geometryCurve", "geometryClosed", "redrawCurve", "continueCurve"];
+export const drawingTools: DrawTool[] = ["pen", "rect", "circle", "sector", "strip", "addOutline", "shore", "ridge", "valley", "peak", "slopeLine", "center", "section", "road", "geometryPoint", "geometryCurve", "geometryClosed", "redrawCurve", "continueCurve"];
 const closedTools: DrawTool[] = ["pen", "addOutline", "shore", "geometryClosed"];
-export const doubleClickTools: DrawTool[] = [...closedTools, "ridge", "valley", "slopeLine", "geometryCurve", "redrawCurve", "continueCurve"];
+export const doubleClickTools: DrawTool[] = [...closedTools, "ridge", "valley", "slopeLine", "geometryCurve", "road", "redrawCurve", "continueCurve"];
 const pointTools: DrawTool[] = ["peak", "center", "geometryPoint"];
 
 export function startDrawing(e: Editor, tool: DrawTool, owner?: string, member?: number): GeoDraft {
@@ -52,9 +52,9 @@ export function startCurveDrawing(e: Editor, tool: "redrawCurve" | "continueCurv
     const label = curveName ?? (kind === "ridge" ? i18n.t("drawing.ridgeLine") : part && i18n.render(part));
     const redrawTitle = ownPage ? i18n.t("geometry.redrawNamed", { name: source.slot.name }) : i18n.t("geometry.redrawPart", { name: slot.name, part: label });
     draft.curve = { key, endpoint, name, redrawTitle, original: graph.materialize(slot),
-        pen: ownPage || slot.location.path[0] === "construction" ? "boundary" : "terrain",
+        pen: kind !== "centerline" && (ownPage || slot.location.path[0] === "construction") ? "boundary" : "terrain",
         requiredClosed: ownPage ? source.curve.closed : graph.needsClosed(source.slot),
-        ...(ownPage && tool === "redrawCurve" && !source.curve.closed && { openOnly: true as const }) };
+        ...((graph.needsOpen(source.slot) || ownPage && tool === "redrawCurve" && !source.curve.closed) && { openOnly: true as const }) };
     return draft;
 }
 
@@ -63,7 +63,7 @@ export function drawingReady(draft: GeoDraft): boolean {
     if (strip) return strip.along !== undefined && (strip.anchors.length === 0 || strip.anchors.length === 2);
     if (tool === "continueCurve") return !!nodes.length || !!draft.closed;
     if (closedTools.includes(tool) || draft.curve?.requiredClosed) return nodes.length >= 3;
-    if (profileGroupForTool(tool) || tool === "section" || tool === "geometryCurve" || tool === "redrawCurve") return nodes.length >= 2;
+    if (profileGroupForTool(tool) || tool === "section" || tool === "geometryCurve" || tool === "road" || tool === "redrawCurve") return nodes.length >= 2;
     if (pointTools.includes(tool)) return !!nodes.length;
     return true;
 }
@@ -228,8 +228,8 @@ export function finishCurveDraft(d: Design, draft: GeoDraft, terrain?: Terrain):
     const id = nodeIds(d);
     const nodes = draft.nodes.map(v => ({ ...v, id: id() }));
     if (draft.tool === "geometryPoint") return addGeometry(d, { point: nodes[0].p }, newGeometryName, true);
-    if (draft.tool === "geometryCurve" || draft.tool === "geometryClosed")
-        return addGeometry(d, { curve: penPath(nodes, draft.tool === "geometryClosed") }, newGeometryName, true);
+    if (draft.tool === "geometryCurve" || draft.tool === "geometryClosed" || draft.tool === "road")
+        return addGeometry(d, { curve: penPath(nodes, draft.tool === "geometryClosed") }, newGeometryName, draft.tool !== "road");
     const { key, endpoint, requiredClosed } = draft.curve!;
     editCurveSource(d, key, (curve, local) => {
         for (const node of nodes) node.p = local(node.p);
@@ -309,7 +309,7 @@ export function finishDraft(d: Design, terrain: Terrain, draft: GeoDraft): GeoNo
 }
 function closingPoint(draft: GeoDraft, at: Point, scale: number): boolean {
     const { curve, nodes } = draft;
-    if (draft.tool === "geometryCurve" || curve?.openOnly) return false;
+    if (draft.tool === "geometryCurve" || draft.tool === "road" || curve?.openOnly) return false;
     if (curve?.endpoint !== undefined) {
         const original = curve.original.nodes, other = original[curve.endpoint === 0 ? original.length - 1 : 0];
         return original.length + nodes.length >= 3 && distance(at, other.p) * scale < 7;

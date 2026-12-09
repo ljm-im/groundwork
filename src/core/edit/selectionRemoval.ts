@@ -61,6 +61,7 @@ function removeElements(d: Design, paths: readonly SelectionPath[], leaf: Select
     }
     return removalPlan(uses, restrictions, draft => {
         if (kind === "geo") draft.geoNodes = draft.geoNodes.filter(n => !ids.has(n.id));
+        else if (kind === "element") draft.elements = draft.elements.filter(element => !ids.has(element.id));
         else if (kind === "mark") draft.marks = draft.marks.filter(mark => !ids.has(mark.id));
         else if (kind === "section") draft.sections = draft.sections.filter(section => !ids.has(section.id));
         else {
@@ -71,6 +72,7 @@ function removeElements(d: Design, paths: readonly SelectionPath[], leaf: Select
 }
 
 function requiredHolder({ group, index }: HolderLayer): Message {
+    if (group === "centerline") return message("objects.centerline");
     if (group === "endpoints") return message(index === 0 ? "common.start" : "common.end");
     return message(group === "harbor" ? "drawing.harborCenter" : group === "shore" ? "drawing.shore" : "drawing.center");
 }

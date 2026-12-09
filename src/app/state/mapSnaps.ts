@@ -8,7 +8,7 @@ import { type Handle, type Selection } from "../../core/edit/types.ts";
 import { directionRay, indexSnapTargets, projectToRay, snapPixels, squareCorner, type SnapLine, type SnapPoint, type SnapResult } from "../../core/edit/snapping.ts";
 import { distance } from "../../core/math/geometry.ts";
 import { showsParameterGeometry } from "../../render/geoOverlay.ts";
-import { hasSamples } from "../../render/map.ts";
+import { hasSamples, showsRoad } from "../../render/map.ts";
 type Editor = import("./session.svelte.ts").Editor;
 
 export type SnapModifiers = Pick<PointerEvent, "ctrlKey" | "shiftKey">;
@@ -42,8 +42,8 @@ export function mapSnapTargets(editor: Editor, move?: SelectionMove): MapSnapTar
     const slots = new Map<string, CurveSlot>();
     for (const slot of curves.slots.values()) {
         const { location } = slot;
-        if (location.kind === "geo" || location.kind === "geometry")
-            slots.set(placement(location.kind === "geo" ? "geoNode" : "geometry", location.id, geometryIndex(slot)), slot);
+        if (location.kind === "geo" || location.kind === "geometry" || location.kind === "element")
+            slots.set(placement(location.kind === "geo" ? "geoNode" : location.kind, location.id, geometryIndex(slot)), slot);
     }
     function curveGroup(kind: string, id: string, path: number): string {
         const key = placement(kind, id, path), slot = slots.get(key);
@@ -82,6 +82,7 @@ export function mapSnapTargets(editor: Editor, move?: SelectionMove): MapSnapTar
             pointInView(point, parameterSnapGroup(node.id), i);
         }
     }
+    for (const { id, object } of design.elements) if (showsRoad(view, id)) addCurve(object.centerline, "element", id, -1);
     const standalone = new Set(selected.filter(root => root.kind === "geometry").map(root => root.id));
     for (const id of standalone) {
         const item = geometryAt(design, id);

@@ -16,7 +16,7 @@ export { type Design, type Expression, type Mark, type Point } from "../core/des
 export { type Issue } from "../core/design/results.ts";
 export { type Handle, type Selection } from "../core/edit/types.ts";
 
-export type Tab = "terrain" | "inputs" | "marks" | "issues" | "layers";
+export type Tab = "terrain" | "objects" | "inputs" | "marks" | "issues" | "layers";
 
 export type Tool = "select" | "textMark" | "scaleMark" | DrawTool;
 export type Layer = keyof typeof layerDefaults;

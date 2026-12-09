@@ -13,8 +13,8 @@ export type CurvePartLayer = { kind: "vertex" | "segment"; nodeId: string };
 type ChildLayer = HolderLayer | GeometryLayer | CurvePartLayer;
 export type SelectionPath = readonly [Selection, ...ChildLayer[]];
 
-export type SelectionType = Exclude<Selection["kind"], "geometry" | "mark"> | HolderGroup | CurvePartLayer["kind"] |
-    "point" | "curve" | "text" | "scale";
+export type SelectionType = Exclude<Selection["kind"], "geometry" | "mark" | "element"> | HolderGroup | CurvePartLayer["kind"] |
+    "point" | "curve" | "text" | "scale" | "road";
 
 export function selectionType(design: Design, path: SelectionPath): SelectionType | undefined {
     const leaf = path.at(-1)!;
@@ -25,6 +25,7 @@ export function selectionType(design: Design, path: SelectionPath): SelectionTyp
             return item && ("point" in item ? "point" : "curve");
         }
         case "mark": return design.marks.find(mark => mark.id === leaf.id)?.kind;
+        case "element": return design.elements.find(element => element.id === leaf.id)?.object.type;
         default: return leaf.kind;
     }
 }
@@ -148,6 +149,10 @@ type SelectionPlacement = {
 export function selectionPlacement(design: Design, graph: ReturnType<typeof curveGraph>, root: Selection, holder?: HolderLayer): SelectionPlacement {
     const point = pointSlotForSelection(design, { root, holder })?.value;
     if (point) return { id: pointGeometryId(point), offset: point.offset, point, slot: undefined };
+    if (root.kind === "element" && holder?.group === "centerline" && holder.index === 0) {
+        const slot = graph.slots.get("element:" + root.id + ".centerline.curve");
+        if (slot) return { id: graph.source(slot).id, offset: graph.offset(slot), slot, point: undefined };
+    }
     if (root.kind === "geoNode" && holder) {
         const n = design.geoNodes.find(node => node.id === root.id);
         if (!n || !holderTarget(n, holder)) return;
@@ -169,6 +174,7 @@ export function placementSelection(design: Design, graph: ReturnType<typeof curv
 export function existsSelection(design: Design, root: Selection): boolean {
     switch (root.kind) {
         case "geoNode": return design.geoNodes.some(n => n.id === root.id);
+        case "element": return design.elements.some(element => element.id === root.id);
         case "section": return design.sections.some(s => s.id === root.id);
         case "mark": return design.marks.some(m => m.id === root.id);
         case "input": return Object.hasOwn(design.inputs, root.id);
@@ -228,13 +234,14 @@ export function withCurvePart(path: SelectionPath, curve: Curve, control: GeoCon
     return node ? [...geometrySelectionPath(path), { kind: role, nodeId: node.id }] : path;
 }
 
-export function placementRedrawLabel(slot: CurveSlot): "common.outline" | "drawing.shore" | "drawing.slopeLine" | "drawing.ridgeLine" | "drawing.valleyLine" | "common.curve" {
+export function placementRedrawLabel(slot: CurveSlot): "common.outline" | "drawing.shore" | "drawing.slopeLine" | "drawing.ridgeLine" | "drawing.valleyLine" | "objects.centerline" | "common.curve" {
     switch (slot.holder?.kind) {
         case "outline": return "common.outline";
         case "shore": return "drawing.shore";
         case "ridge": return "drawing.ridgeLine";
         case "valley": return "drawing.valleyLine";
         case "line": return "drawing.slopeLine";
+        case "centerline": return "objects.centerline";
         default: return "common.curve";
     }
 }

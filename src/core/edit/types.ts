@@ -4,7 +4,7 @@ import { type ShapeTool } from "./paths.ts";
 import { type FunctionMember } from "../design/curveReferences.ts";
 
 export type Selection = {
-    kind: "geoNode" | "input" | "field" | "geometry" | "mark" | "section";
+    kind: "geoNode" | "element" | "input" | "field" | "geometry" | "mark" | "section";
     id: string;
     role?: string;
     index?: number;
@@ -13,11 +13,11 @@ export type Handle = Omit<Selection, "role"> & {
     point: Point;
     role: string;
 };
-export type HolderGroup = FunctionMember | "outlines" | "shore" | "harbor" | "center" | "endpoints";
+export type HolderGroup = FunctionMember | "outlines" | "shore" | "harbor" | "center" | "endpoints" | "centerline";
 export type HolderLayer = { kind: "holder"; group: HolderGroup; index: number };
 export type PointTarget = { root: Selection; holder?: HolderLayer };
 
-export type DrawTool = ShapeTool | "strip" | "addOutline" | "shore" | "ridge" | "valley" | "peak" | "slopeLine" | "center" | "pointPlacement" | "section" | "geometryPoint" | "geometryCurve" | "geometryClosed" | "redrawCurve" | "continueCurve";
+export type DrawTool = ShapeTool | "strip" | "addOutline" | "shore" | "ridge" | "valley" | "peak" | "slopeLine" | "center" | "pointPlacement" | "section" | "road" | "geometryPoint" | "geometryCurve" | "geometryClosed" | "redrawCurve" | "continueCurve";
 export type PointDraft = { title: string; hovered?: Point } & ({ target: PointTarget; id?: never } | { id: string; target?: never });
 export type PointChoice = { reference: PointHolder; point: Point };
 export type StripHit = { kind: "geo"; id: string } |

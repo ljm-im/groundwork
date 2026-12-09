@@ -396,7 +396,7 @@
             }));
             result.push({ title: i18n.t("common.field"), items: fields.filter(filter) });
         }
-        for (const [owner, title, icon] of [["geo", i18n.t("common.terrainElement"), "terrain"], ["mark", i18n.t("common.mark"), "marks"]] as const) {
+        for (const [owner, title, icon] of [["geo", i18n.t("common.terrainElement"), "terrain"], ["mark", i18n.t("common.mark"), "marks"], ["element", i18n.t("objects.title"), "road"]] as const) {
             const items = new SvelteMap<string, Option>();
             for (const s of leaves) if (s.owner === owner && !items.has(s.id))
                 items.set(s.id, { key: owner + ":" + s.id, name: i18n.render(s.name), icon, branch: true });

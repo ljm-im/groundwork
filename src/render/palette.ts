@@ -8,6 +8,7 @@ export const interfaceColors = {
 export type Theme = keyof typeof interfaceColors;
 
 const text = { light: "#233d37", dark: "#dde6e1" } as const;
+const boundary = { light: "#806d50", dark: "#d4c29f" } as const;
 
 export const mapColors = {
     light: {
@@ -21,6 +22,8 @@ export const mapColors = {
         warning: "#ad771c",
         danger: "#a34839",
         parameterGeometry: "#8b4f9a",
+        roadSurface: "rgb(247 241 227 / 85%)",
+        roadEdge: boundary.light,
         derivedGeometry: text.light
     },
     dark: {
@@ -34,6 +37,8 @@ export const mapColors = {
         warning: "#cf9c45",
         danger: "#e5816f",
         parameterGeometry: "#c08fd0",
+        roadSurface: "rgb(58 54 46 / 85%)",
+        roadEdge: boundary.dark,
         derivedGeometry: text.dark
     }
 } as const;
@@ -72,7 +77,7 @@ export const baseMap = {
     light: {
         ...reliefThemes.light,
         fieldRamp: { low: fieldRamp.light, high: fieldRamp.dark },
-        boundary: "#806d50",
+        boundary: boundary.light,
         sectionLine: "rgb(38 71 70 / 60%)",
         fineGrid: "rgba(54,99,104,.10)",
         mainGrid: "rgba(54,99,104,.23)"
@@ -80,7 +85,7 @@ export const baseMap = {
     dark: {
         ...reliefThemes.dark,
         fieldRamp: { low: fieldRamp.dark, high: fieldRamp.light },
-        boundary: "#d4c29f",
+        boundary: boundary.dark,
         sectionLine: "rgb(214 230 224 / 60%)",
         fineGrid: "rgb(200 225 220 / 8%)",
         mainGrid: "rgb(200 225 220 / 18%)"

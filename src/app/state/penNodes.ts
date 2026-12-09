@@ -8,7 +8,7 @@ const key = "groundwork/pen-node-v1";
 
 export function penNodeGroup(tool: DrawTool | undefined): keyof PenNodes | undefined {
     if (tool === "pen" || tool === "addOutline" || tool === "geometryCurve" || tool === "geometryClosed") return "boundary";
-    if (tool === "shore" || tool && profileGroupForTool(tool)) return "terrain";
+    if (tool === "shore" || tool === "road" || tool && profileGroupForTool(tool)) return "terrain";
 }
 
 function validMode(value: unknown): value is PenNodeMode {

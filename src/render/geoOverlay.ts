@@ -229,6 +229,11 @@ function shapeAt(view: MapView, path: SelectionPath, preview: boolean): ({ index
         const item = preview && view.dragGeometries?.get(root.id) || geometryAt(view.project.design, root.id);
         if (item) return "curve" in item ? { index: -1, curve: item.curve } : { index: -1, point: item.point };
     }
+    if (root?.kind === "element") {
+        const curve = (preview ? view.dragRoadCurves?.get(root.id) : undefined) ??
+            view.project.design.elements.find(element => element.id === root.id)?.object.centerline;
+        if (curve) return { index: -1, curve };
+    }
     if (root?.kind !== "geoNode" || !holder) return;
     const n = placedNode(view, root.id, preview);
     const target = n && holderTarget(n, holder);
@@ -262,7 +267,8 @@ export function visibleControlCurves(view: MapView, preview = false, paths = vie
         }
         else {
             const shape = shapeAt(view, path, preview);
-            const parent = root && geometrySelectionPath(placementSelection(view.authored, view.curves, root, holder));
+            const parent = root && geometrySelectionPath(placementSelection(view.authored, view.curves, root,
+                root.kind === "element" ? holderLayer("centerline") : holder));
             if (parent && shape && "curve" in shape && !targets.some(target => sameSelection(target.path, parent))) targets.push({ ...shape, path: parent });
         }
     }
@@ -272,14 +278,14 @@ export function visibleControlCurves(view: MapView, preview = false, paths = vie
 function drawSelection(map: ProjectMap, view: MapView, path: SelectionPath, colors: MapColors, state: HighlightState, tolerance: number, paintParent = true): void {
     const { leaf, part, root } = selectionLayers(path), selected = state === "selected";
     const shape = shapeAt(view, path, selected);
-    if (!leaf || !shape) return;
+    if (!leaf || !shape || leaf.kind === "element") return;
     const { ctx } = map;
     if ("point" in shape) {
         drawHandle(ctx, colors, ...map.screen(shape.point), state);
         return;
     }
     const { curve, index } = shape, parameter = root?.kind === "geoNode" && index < 0;
-    if (selected && (view.dragGeometries?.size || view.dragNodes?.size) && !view.dragCommitting) {
+    if (selected && (view.dragGeometries?.size || view.dragNodes?.size || view.dragRoadCurves?.size) && !view.dragCommitting) {
         const origin = shapeAt(view, path, false);
         if (origin && "curve" in origin && origin.curve !== curve)
             strokeEdges(map, flattenPath(origin.curve, tolerance), colors.dragOrigin, overlay.parameterWidth, leaf.kind === "holder" && parameter);

@@ -30,6 +30,13 @@
                                 choose={start}
                                 active={geoTools.some(({ id }) => editor.toolActive(id))}
                             />
+                        {:else if editor.tab === "objects"}
+                            <AddButton
+                                label={i18n.t("objects.newObject")}
+                                options={objectTools}
+                                choose={start}
+                                active={editor.toolActive("road")}
+                            />
                         {:else if editor.tab === "marks"}
                             <AddButton
                                 label={i18n.t("sidebar.newMark")}
@@ -49,6 +56,7 @@
                     />
                 {/if}
                 {#if editor.tab === "terrain"}<GeoList {editor} />
+                {:else if editor.tab === "objects"}<Objects {editor} />
                 {:else if editor.tab === "inputs"}<Declarations {editor} />
                 {:else if editor.tab === "marks"}<Marks {editor} />
                 {:else if editor.tab === "issues"}<Issues {editor} />
@@ -79,6 +87,7 @@
                     properties
                 />
                 {:else if editor.selection?.kind === "mark"}<Marks {editor} properties />
+                {:else if editor.selection?.kind === "element"}<RoadProperties {editor} />
                 {:else if editor.selection?.kind === "section"}<SectionProperties {editor} />
                 {:else}<Terrain {editor} />{/if}
             {/key}
@@ -185,6 +194,8 @@
     import GeometryProperties from "./GeometryProperties.svelte";
     import Declarations from "./Declarations.svelte";
     import Marks from "./Marks.svelte";
+    import Objects from "./Objects.svelte";
+    import RoadProperties from "./RoadProperties.svelte";
     import SelectionProperties from "./SelectionProperties.svelte";
     import SectionProperties from "./SectionProperties.svelte";
 
@@ -197,14 +208,16 @@
     };
 
     let { editor, layout, onresize, ontoggle, onkey }: Props = $props();
-    const tabs = [["terrain", i18n.t("common.terrainElement"), "terrain"], ["inputs", i18n.t("sidebar.variables"), "inputs"], ["marks", i18n.t("common.mark"), "marks"],
+    const tabs = [["terrain", i18n.t("common.terrainElement"), "terrain"], ["objects", i18n.t("objects.title"), "objects"], ["inputs", i18n.t("sidebar.variables"), "inputs"], ["marks", i18n.t("common.mark"), "marks"],
         ["issues", i18n.t("issues.title"), "issues"], ["layers", i18n.t("sidebar.display"), "display"]] as const;
     const geoTools = [{ id: "pen", name: i18n.t("sidebar.pen"), icon: "pen" }, { id: "rect", name: i18n.t("sidebar.rectangle"), icon: "rect" },
         { id: "circle", name: i18n.t("sidebar.circle"), icon: "circle" }, { id: "sector", name: i18n.t("sidebar.sector"), icon: "sector" }, { id: "strip", name: i18n.t("sidebar.strip"), icon: "strip" }] as const;
+    const objectTools = [{ id: "road", name: i18n.t("objects.road"), icon: "road" }] as const;
     const markTools = [{ id: "textMark", name: i18n.t("marks.text"), icon: "textMark" }, { id: "scaleMark", name: i18n.t("marks.scale"), icon: "scaleMark" },
         { id: "section", name: i18n.t("common.section"), icon: "sectionMark" }] as const;
     const searches = {
         terrain: { id: "terrain-search", label: i18n.t("sidebar.findTerrain"), key: "terrainFilter" },
+        objects: { id: "object-search", label: i18n.t("objects.find"), key: "objectFilter" },
         inputs: { id: "variable-search", label: i18n.t("sidebar.findVariable"), key: "variableFilter" },
         marks: { id: "mark-search", label: i18n.t("sidebar.findMark"), key: "markFilter" },
         issues: undefined, layers: undefined

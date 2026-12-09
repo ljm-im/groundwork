@@ -152,6 +152,7 @@ export function editCurveSource<T>(d: Design, key: string, change: (curve: Curve
     const source = graph.source(slot), offset = graph.offset(slot), next = structuredClone(source.curve);
     const result = change(next, p => localPoint(offset, p));
     if (!next.closed && source.curve.closed && graph.needsClosed(source.slot)) throw new MessageError("errors.expectedClosedCurve");
+    if (next.closed && !source.curve.closed && graph.needsOpen(source.slot)) throw new MessageError("errors.centerlineOpen");
     if (sameNodes(source.curve, next) && !edit.redraw) {
         writeAt(d, source.slot.path, next);
         return result;

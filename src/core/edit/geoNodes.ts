@@ -1,6 +1,6 @@
 import { curveGraph, curveSlotName, geoHolderSlots, geoPointSlots, geometryAt, geometryReferenceCount, geometryUsers, isHolderRef, pointSource, samePointSource, type GeometryHolderSlot, type HolderSlot } from "../design/curveReferences.ts";
 import { type Address } from "../design/address.ts";
-import { MessageError, message, sequence, type Message } from "../message.ts";
+import { MessageError, message, qualifiedName, sequence, type Message } from "../message.ts";
 import { quotedLocation, type Location } from "../design/problems.ts";
 import { type Design, type GeoFunction, type GeoNode, type ClosedCurve, type Curve, type CurveHolder, type Point, type PointHolder, type Strip } from "../design/v5.ts";
 import { declarationLabel, defaultInputRange, heightId, isBuiltin } from "../design/defaults.ts";
@@ -42,7 +42,8 @@ function insert(d: Design, node: GeoNode, above?: string): GeoNode {
     d.geoNodes.splice(index < 0 ? d.geoNodes.length : index + 1, 0, node);
     return node;
 }
-const geoId = (d: Design): string => nextId(d.geoNodes.map(n => n.id), "geo-");
+export const terrainIds = (d: Design): string[] => [...d.geoNodes, ...d.elements].map(item => item.id);
+const geoId = (d: Design): string => nextId(terrainIds(d), "geo-");
 
 function identity(d: Design, name: IndexedName): { id: string; label: string; } {
     const id = geoId(d);
@@ -163,7 +164,7 @@ export function parameterRemovalUses(d: Design, match: (location: Location) => b
     return [...curveRemovalUses(d, slot => match(slot.location)), ...parameterUsers(d, match).map(slot => ({ kind: "parameter" as const, slot }))];
 }
 
-export function removalUses(d: Design, kind: "geo" | "input" | "field" | "geometry" | "mark", id: string): RemovalUse[] {
+export function removalUses(d: Design, kind: "geo" | "input" | "field" | "geometry" | "mark" | "element", id: string): RemovalUse[] {
     if (kind === "geometry") return (geometryUsers(d).get(id) ?? []).map(slot => ({ kind, slot }));
     const uses: RemovalUse[] = referenceSlots(d, kind, id)
         .map(slot => ({ kind: "parameter", slot }));
@@ -175,9 +176,15 @@ export function removalUses(d: Design, kind: "geo" | "input" | "field" | "geomet
     return uses;
 }
 
-export const removalUseName = (use: RemovalUse): Message => use.kind === "parameter" ? slotName(use.slot) :
-    use.kind === "curve" || use.kind === "geometry" ? quotedLocation(curveSlotName(use.slot)) :
-        quotedLocation(use.node.label, message(use.kind === "strip" ? use.property : "common.outputTo"));
+export function removalUseName(use: RemovalUse): Message {
+    if (use.kind === "parameter") return slotName(use.slot);
+    if (use.kind === "curve" || use.kind === "geometry") {
+        const { slot } = use;
+        if (slot.location.kind === "element" && slot.label) return qualifiedName(quotedLocation(slot.name), slot.label);
+        return quotedLocation(curveSlotName(slot));
+    }
+    return quotedLocation(use.node.label, message(use.kind === "strip" ? use.property : "common.outputTo"));
+}
 
 export function requireUnused(uses: RemovalUse[]): void {
     if (uses.length) throw new MessageError(message("errors.referenced", { uses: sequence(uses.map(removalUseName), "\n") }));

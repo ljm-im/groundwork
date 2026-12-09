@@ -25,6 +25,8 @@ export const icons = {
     display: "M2 3h14v10H2z M6 16h6m-3-3v3",
     copy: "M6 6h9v10H6z M3 12H2V2h9v1",
     delete: "M2 5h14M6 5V3h6v2M4 5l1 11h8l1-11M7 8v5m4-5v5",
+    objects: "M9 2l6.5 3.5v7L9 16l-6.5-3.5v-7z M2.5 5.5 9 9l6.5-3.5M9 9v7",
+    road: "M6.5 2.5 3 15.5M11.5 2.5l3.5 13M9 3v2m0 3v2m0 3v2.5",
     terrain: "m2 6 7-4 7 4-7 4z M2 9l7 4 7-4 M2 12l7 4 7-4",
     inputs: "M5.5 2.5c-3.5 3.5-3.5 9.5 0 13M12.5 2.5c3.5 3.5 3.5 9.5 0 13M6.8 7.4c.9-.6 1.6-.2 2 .9l.8 2.4c.4 1.1 1.1 1.5 2 .9M11.4 7.2l-4.6 4.6",
     issues: "m9 2 7.5 13H1.5z M9 6v4m0 2.5v.2",

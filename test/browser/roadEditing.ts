@@ -1,0 +1,150 @@
+import assert from "node:assert/strict";
+import { type Point } from "../../src/core/design/v5.ts";
+import { Project } from "../../src/core/project.ts";
+import { openCurve, rect, syntheticDesign } from "../scenarios.ts";
+import { withCurveMap } from "./curveMapFixture.ts";
+
+export function checkRoadEditing(url: string): Promise<void> {
+    const design = syntheticDesign("ground");
+    const arc = openCurve([{ p: [-20, 15] }, { p: [5, 21] }, { p: [26, 15] }], "auto");
+    arc.nodes[0].bulge = .35;
+    design.geometry.open = { label: "开放曲线", independent: true, curve: arc };
+    design.geometry.closed = { label: "闭合曲线", independent: true, ...rect(-3, -3, 3, 3).outlines[0] };
+    return withCurveMap(url, "round53-road-editing", async page => {
+        const { authored, cdp, click, evaluate, frame, key, paint, penMode, pixels, pointer, saved, tap, text, undo } = page;
+        const roadPanel = "[data-tab=objects]", roadTab = "[data-property-tab=road]";
+        const width = "[data-parameter='elements.0.object.width']";
+        const first = (): Promise<import("../../src/core/design/v5.ts").Element> => authored().then(d => d.elements[0]);
+        const profile = (): Promise<string[]> => evaluate(() => [...document.querySelectorAll("[data-road-profile] .read-only-value")].map(row => row.textContent ?? ""));
+        const pixel = (p: Point): Promise<number[]> => evaluate(point => {
+            const map = window.curveMapProbe.editor!.map;
+            const [x, y] = map.screen(point);
+            return [...map.ctx.getImageData(Math.floor(x * devicePixelRatio), Math.floor(y * devicePixelRatio), 1, 1).data];
+        }, p);
+        async function draw(y: number): Promise<void> {
+            await click(roadPanel);
+            await click("#panel button[data-tip='新建物件']");
+            assert.deepEqual(await evaluate(() => [...document.querySelectorAll(".creation-menu [data-option]")].map(item => item.textContent?.trim())), ["道路"]);
+            await click(".creation-menu [data-option=road]");
+            assert.equal(await penMode(), "自动平滑");
+            await tap([-20, y]);
+            await tap([20, y]);
+            await key("Enter");
+            await saved();
+            await paint();
+        }
+        const before = await authored();
+        await draw(0);
+        const { id, object } = await first();
+        const row = "[data-element=" + id + "]";
+        assert.equal((await frame()).selection?.kind, "element");
+        assert.match(await text(row), /道路 1/);
+        assert.equal((await profile()).length, 4);
+        assert((await profile()).every(value => value && value !== "–"));
+        await undo();
+        assert.deepEqual(await authored(), before);
+        await click("#redo");
+        await saved();
+        await paint();
+
+        const at: Point = [-9, 3], narrow = await pixel(at);
+        await click(roadTab);
+        await click(width + " .numeric-face");
+        await key("a", 2);
+        await cdp("Input.insertText", { text: "8" });
+        await key("Enter");
+        await saved();
+        await paint();
+        assert.equal((await first()).object.width, 8);
+        assert.notDeepEqual(await pixel(at), narrow);
+
+        await tap([0, -20]);
+        await key("Escape");
+        await paint();
+        assert.equal((await frame()).selection, null);
+        await tap([-9, 0]);
+        assert.equal((await frame()).selectionPath?.length, 1);
+        await tap([-9, 0]);
+        assert.deepEqual((await frame()).selectionPath?.at(-1), { kind: "holder", group: "centerline", index: 0 });
+        await tap([-9, 0]);
+        assert.deepEqual((await frame()).selectionPath?.at(-1), { kind: "geometry", id: object.centerline.curve });
+        assert(await evaluate(() => !!document.querySelector("[data-property-tab=geometry]")));
+        await key("Escape");
+        await paint();
+        assert.equal((await frame()).selectionPath?.at(-1)?.kind, "holder");
+        await key("Escape");
+        await paint();
+        assert.equal((await frame()).selectionPath?.length, 1);
+
+        const original = (await authored()).geometry[object.centerline.curve];
+        const length = (await profile())[0];
+        await page.drag([-20, 0], 2);
+        assert.notEqual((await profile())[0] ?? "", length);
+        await undo();
+        await click(row);
+        await click(roadTab);
+        await page.drag([-10, 2.5], 2);
+        assert.deepEqual((await authored()).geometry[object.centerline.curve], original);
+        const offset = (await first()).object.centerline.offset;
+        assert(offset && offset[0] > 0 && offset[1] === 0);
+        await undo();
+
+        await click(row);
+        await click(roadTab);
+        await click("#property-content .geometry-reference");
+        assert(await evaluate(() => !!document.querySelector(".reference-menu [data-option='curve:open']")));
+        assert(!(await evaluate(() => document.querySelector(".reference-menu [data-option='curve:closed']"))));
+        await click(".reference-menu [data-option='curve:open']");
+        await saved();
+        await paint();
+        const designWithArc = await authored();
+        assert.equal(designWithArc.elements[0].object.centerline.curve, "open");
+        const expected = JSON.stringify(new Project(designWithArc).objects);
+        assert.equal(await evaluate(() => JSON.stringify(window.curveMapProbe.editor!.project.objects)), expected);
+        await undo();
+
+        await click(roadPanel);
+        await click(row);
+        await tap([-10, 2.5], 0, "right");
+        assert.equal(await text(".context-menu [data-option=copy]"), "复制道路");
+        assert.equal(await text(".context-menu [data-option=delete]"), "删除道路");
+        await click(".context-menu [data-option=copy]");
+        await saved();
+        assert.equal((await authored()).elements.length, 2);
+        await key("Delete");
+        await saved();
+        assert.equal((await authored()).elements.length, 1);
+
+        await click(row);
+        await click("[data-tab=layers]");
+        await click("input[data-layer=objects]");
+        await paint();
+        const selected = await pixel(at);
+        await tap([35, -20]);
+        assert.notDeepEqual(await pixel(at), selected);
+        assert.deepEqual(await pixel(at), narrow);
+        await click("[data-tab=layers]");
+        await click("input[data-layer=objects]");
+
+        await draw(14);
+        assert.equal((await authored()).elements.length, 2);
+        const view = await frame(), start = pixels(view, [-28, 22]), end = pixels(view, [29, -8]);
+        await pointer("mousePressed", start, 8);
+        await pointer("mouseMoved", end, 8);
+        await pointer("mouseReleased", end, 8);
+        await paint();
+        assert.equal((await frame()).selectionPaths.length, 2);
+        const group = await authored();
+        await page.drag([-10, 2.5], 2);
+        const moved = await authored();
+        assert.deepEqual(moved.geometry, group.geometry);
+        const offsets = moved.elements.map(element => element.object.centerline.offset);
+        assert(offsets[0] && offsets[0][0] > 0);
+        assert.deepEqual(offsets[0], offsets[1]);
+        await undo();
+        assert.equal((await frame()).selectionPaths.length, 2);
+        await key("Delete");
+        await saved();
+        assert.deepEqual((await authored()).elements, []);
+    }, design);
+}

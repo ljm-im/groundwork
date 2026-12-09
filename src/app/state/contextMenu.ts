@@ -117,9 +117,11 @@ export function contextMenuColumns(design: ResolvedDesign, h: Selection, map: bo
     const node = kind === "geoNode" ? geoAt(design, id) : undefined;
     const [left, right] = node && map ? geoGroups(node, control, handle) : [[], []];
     const geometry = kind === "geometry" ? geometryAt(design, id) : undefined;
+    const road = kind === "element" ? design.elements.find(element => element.id === id) : undefined;
     if (geometry && "curve" in geometry && map && control &&
         (control.role === "vertex" || control.role === "segment" || control.role === "curve" && geometry.curve.closed))
         left.push(...geometryGroups(h, control, geometry.curve, handle));
+    if (road && map && control && control.role !== "body") left.push(...geometryGroups(h, control, road.object.centerline, handle));
     if (map && linkedNode) {
         const source = geometryAt(design, linkedNode.id);
         if (source && "curve" in source)
@@ -127,13 +129,17 @@ export function contextMenuColumns(design: ResolvedDesign, h: Selection, map: bo
     }
     const items: Action[] = [];
     let title: string;
-    if (!map && (kind === "geoNode" || kind === "mark" || kind === "section"))
+    if (!map && (kind === "geoNode" || kind === "mark" || kind === "section" || kind === "element"))
         items.push({ id: "show-in-view", name: i18n.t("contextMenu.showInView"), icon: "fit", run: editor => editor.showInView(h) });
     if (node) {
         title = i18n.t("common.terrainElement");
         items.push({ id: "copy", name: i18n.t("contextMenu.copyTerrain"), icon: "copy", run: editor => editor.duplicate(id) },
             { id: "exclude", name: node.disabled ? i18n.t("contextMenu.enableTerrain") : i18n.t("contextMenu.disableTerrain"), icon: "exclude",
                 selected: !!node.disabled, run: editor => editor.toggle(id) });
+    }
+    else if (road) {
+        title = i18n.t("objects.road");
+        items.push({ id: "copy", name: i18n.t("common.copy", { name: title }), icon: "copy", run: editor => editor.copyRoad(id) });
     }
     else if (kind === "mark") {
         title = design.marks.find(mark => mark.id === id)?.kind === "scale" ? i18n.t("marks.scale") : i18n.t("marks.text");

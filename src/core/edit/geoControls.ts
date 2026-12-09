@@ -1,7 +1,7 @@
 import { copyAt } from "../design/address.ts";
 import { parameters, readAt, writeAt, type Address, type Slot } from "../design/parameters.ts";
 import { type Curve, type CurveGeometry, type Design, type GeoNode, type GeometryObject, type PlacedGeoNode, type ResolvedDesign, type Held, type Point, type PointHolder, type CurveHolder, type NodeRecords, type CurveNode } from "../design/v5.ts";
-import { curveGraph, geoPointSlots, geometryAt, geometryIndex, geometrySlot, geometryUsers, offsetPoint, placedPoint, pointGeometryId, profileGroupsFor, profileIndex, resolvedCurvePath, translateCurve, type FunctionMember, type PointSlot, type HolderSlot } from "../design/curveReferences.ts";
+import { curveGraph, geoPointSlots, geometryAt, geometryIndex, geometrySlot, geometryUsers, offsetPoint, placedPoint, pointGeometryId, profileGroupsFor, profileIndex, resolvedCurvePath, translateCurve, type CurveSlot, type FunctionMember, type PointSlot, type HolderSlot } from "../design/curveReferences.ts";
 import { editCurve, localPoint } from "./curveEdits.ts";
 import { movePointGeometry, translateHolder } from "./controls.ts";
 import { type Selection } from "./types.ts";
@@ -188,6 +188,7 @@ type PreviewNode = { node: PlacedGeoNode; paths: Set<number> };
 export type ControlPreview = {
     nodes: ReadonlyMap<string, { node: PlacedGeoNode; paths: ReadonlySet<number> }>;
     geometries: ReadonlyMap<string, GeometryObject>;
+    roadCurves?: ReadonlyMap<string, Curve>;
     heldPoints?: ReadonlyMap<PointHolder, Point>;
     screenMarks?: ReadonlyMap<string, Point>;
 };
@@ -203,9 +204,11 @@ export function previewPoint(holder: PointHolder, preview: Pick<ControlPreview, 
 
 export function previewNodes(resolved: ResolvedDesign): {
     nodes: Map<string, PreviewNode>;
+    roadCurves: Map<string, Curve>;
+    placeCurve: (holder: HolderSlot, slot: CurveSlot, curve: Curve) => void;
     update: (index: number, path: Address, value: unknown, curve?: number) => void;
 } {
-    const nodes = new Map<string, PreviewNode>();
+    const nodes = new Map<string, PreviewNode>(), roadCurves = new Map<string, Curve>();
     function update(index: number, path: Address, value: unknown, curve?: number): void {
         const original = resolved.geoNodes[index];
         const entry = nodes.get(original.id) ?? { node: original, paths: new Set<number>() };
@@ -213,7 +216,12 @@ export function previewNodes(resolved: ResolvedDesign): {
         if (curve !== undefined) entry.paths.add(curve);
         nodes.set(original.id, entry);
     }
-    return { nodes, update };
+    function placeCurve(holder: HolderSlot, slot: CurveSlot, curve: Curve): void {
+        const { kind, id, index } = holder.location;
+        if (kind === "element") roadCurves.set(id, curve);
+        else update(index, resolvedCurvePath(slot).slice(2), curve, holder.index);
+    }
+    return { nodes, roadCurves, placeCurve, update };
 }
 
 export function controlPreview(d: Design, resolved: ResolvedDesign, graph: ReturnType<typeof curveGraph>,
@@ -238,7 +246,7 @@ export function controlPreview(d: Design, resolved: ResolvedDesign, graph: Retur
         return { slot, holder, offset: graph.offset(slot), curve: placing ? graph.shape(slot) : undefined };
     });
     return at => {
-        const { nodes, update } = previewNodes(resolved);
+        const { nodes, roadCurves, update, placeCurve } = previewNodes(resolved);
         const delta = dragDelta(control, at), local = point && !placingPoint ? localPoint(point.offset ?? [0, 0], at) : undefined;
         for (const item of ownPoints)
             update(index, item.location.path, offsetPoint(placedPoint(d, item.value), delta));
@@ -249,14 +257,14 @@ export function controlPreview(d: Design, resolved: ResolvedDesign, graph: Retur
         const item = shapeId && geometryAt(d, shapeId);
         if (item && edited && "curve" in item) geometries.set(shapeId!, { ...item, curve: edited });
         if (item && local && "point" in item) geometries.set(shapeId!, { ...item, point: local });
-        const preview = { nodes, geometries };
+        const preview = { nodes, geometries, roadCurves };
         for (const item of pointUsers) {
             const at = item.location, position = previewPoint(item.value, preview);
             if (at.kind === "geo" && position) update(at.index!, at.path, position);
         }
         for (const { slot, holder, offset, curve } of placements) {
             const placed = translateCurve(curve ?? edited!, placing ? addOffset(offset, delta) : offset);
-            update(holder.location.index, resolvedCurvePath(slot).slice(2), placed, holder.index);
+            placeCurve(holder, slot, placed);
         }
         return preview;
     };
@@ -273,7 +281,7 @@ export function commitControl(d: Design, selection: Selection, control: GeoContr
         const delta = dragDelta(control, at);
         if (!delta.some(Boolean)) return;
         for (const { value } of movedHolders(curveGraph(d), id, control)) translateHolder(value, delta);
-        if (control.role === "body") {
+        if (control.role === "body" && selection.kind === "geoNode") {
             const index = d.geoNodes.findIndex(n => n.id === id);
             for (const slot of geoPointSlots(d.geoNodes[index], index)) translateHolder(slot.value, delta);
         }

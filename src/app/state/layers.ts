@@ -5,6 +5,7 @@ export const layerNames = {
     geoNodes: i18n.t("layers.terrainOutlines"),
     sections: i18n.t("common.section"),
     labels: i18n.t("layers.terrainNames"),
+    objects: i18n.t("objects.title"),
     marks: i18n.t("common.mark"),
     issues: i18n.t("layers.issuePositions"),
     geometry: i18n.t("layers.geometryVariables")
@@ -15,6 +16,7 @@ const storageKey = "groundwork/map-display-v1";
 type DisplaySettings = {
     layers: {
         geoNodes: boolean;
+        objects: boolean;
         geometry: boolean;
         sections: boolean;
         contours: boolean;

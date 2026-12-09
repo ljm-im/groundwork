@@ -9,6 +9,7 @@ const issues = ["issues", i18n.t("issues.title"), "issues"] as const;
 const single = [["general", "", "project"]] as const;
 const tabs = {
     geoNode: [label, ["region", i18n.t("common.region"), "region"], ["function", i18n.t("common.function"), "function"], issues],
+    element: [label, ["road", i18n.t("objects.road"), "road"], issues],
     section: [label, ["section", i18n.t("common.section"), "section"]]
 } as const;
 
@@ -17,6 +18,7 @@ export type SubitemGroup = FunctionMember | "outlines" | "advanced";
 
 export function holderPropertyTab(group: HolderGroup): PropertyTab {
     if (group === "outlines") return "region";
+    if (group === "centerline") return "road";
     if (group === "endpoints") return "section";
     return "function";
 }
@@ -26,6 +28,7 @@ type PropertyTabs = (typeof tabs)[keyof typeof tabs] | typeof single | readonly 
 export function propertyTabs(selection: Selection | null, mark?: "scale" | "text"): PropertyTabs {
     switch (selection?.kind) {
         case "geoNode": return tabs.geoNode;
+        case "element": return tabs.element;
         case "section": return tabs.section;
         case "mark": return mark ? [["general", mark === "scale" ? i18n.t("marks.scale") : i18n.t("marks.text"), mark === "scale" ? "scaleMark" : "textMark"]] as const : single;
         default: return single;

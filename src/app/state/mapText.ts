@@ -61,6 +61,7 @@ export const hints: Record<Tool, readonly HintItem[]> = {
     geometryPoint: point(i18n.t("common.point")),
     geometryCurve: [node, hint(i18n.t("drawing.doubleClickEnd"), [left], true), cancel],
     geometryClosed: closedPen,
+    road: [...lineEndHints, ...penControls],
     redrawCurve: line,
     continueCurve: [node, hint(i18n.t("common.complete"), [enter], true), hint(i18n.t("drawing.discardNodes"), [esc], true),
         hint(i18n.t("drawing.doubleClickFinish"), [left]), hint(i18n.t("drawing.closeOtherEnd"), [left]), hint(i18n.t("drawing.deletePreviousNode"), [{ key: "Backspace" }]), ...penControls]
@@ -104,6 +105,7 @@ export function drawingStatus(mode: Exclude<Tool, "select">, name: string, owner
         geometryPoint: [i18n.t("drawing.newPoint"), i18n.t("drawing.placeOnMap"), false],
         geometryCurve: [i18n.t("drawing.newCurve"), i18n.t("drawing.addNodes"), true],
         geometryClosed: [i18n.t("drawing.newClosedCurve"), pen, true],
+        road: [i18n.t("objects.drawRoad"), i18n.t("drawing.addNodes"), true],
         redrawCurve: [curve?.redrawTitle ?? i18n.t("common.redraw", { name: label }), curve?.requiredClosed ? pen : curve?.openOnly ? i18n.t("drawing.addNodes") : lineEnd, true],
         continueCurve: [i18n.t("drawing.continueNamed", { name: label }), i18n.t("drawing.finishContinuation"), true]
     };
@@ -135,6 +137,7 @@ export function drawingHint(tool: Tool, draft?: GeoDraft): HintItem[] {
         [hint(i18n.t("drawing.finishRadius"), [left], true), cancel];
     else if (tool === "redrawCurve" && draft?.curve?.requiredClosed) items = closedPen;
     else if (tool === "redrawCurve" && draft?.curve?.openOnly) items = [...lineEndHints, ...penControls];
+    else if (tool === "continueCurve" && draft?.curve?.openOnly) items = items.filter(item => item.text !== i18n.t("drawing.closeOtherEnd"));
     else if (draft?.strip) items = stripHints(draft.strip);
     return [...items, ...navigate];
 }

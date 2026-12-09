@@ -1,4 +1,4 @@
-import { indexedName, MessageError, message, sequence, type MessagePart, type Message } from "../message.ts";
+import { indexedName, MessageError, message, qualifiedName, sequence, type MessagePart, type Message } from "../message.ts";
 import { readAt, writeAt, type Address } from "./address.ts";
 import { declarationLabel, fieldSettings } from "./defaults.ts";
 import { expandKeys, functionParameters, functionTable, markParameters, matchesKey, numericValid, objectParameters, parameterDefault, stripWidths, type NumericParameter } from "./functionTable.ts";
@@ -116,7 +116,8 @@ export function parameters(d: Design, geoIndex?: number, curves = curveGraph(d),
 
 export const slotDependencies = (slot: Slot): string[] => typeof slot.output === "object" ? [slot.output.from, slot.output.to] : references(slot.value);
 
-export const slotName = (s: Slot): Message => quotedLocation(s.name, s.owner === "input" ? undefined : s.label);
+export const slotName = (s: Slot): Message => s.owner === "element" ? qualifiedName(quotedLocation(s.name), s.label) :
+    quotedLocation(s.name, s.owner === "input" ? undefined : s.label);
 export function canReference(slots: Map<string, Slot>, from: string | undefined, to: string): boolean {
     const seen = new Set<string>();
     function reaches(key: string): boolean {
