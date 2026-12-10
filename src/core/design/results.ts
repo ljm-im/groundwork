@@ -27,10 +27,20 @@ export type RoadProfile<Z = number | undefined> = {
     maxGrade: number | undefined;
 };
 
-export type RoadGrading = (
-    { profile: RoadProfile<number>; missing?: never } |
-    { missing: Point; profile?: never }
-);
+export type GradedCells = {
+    indices: Int32Array;
+    values: Float32Array;
+};
+
+export type RoadGrade = {
+    profile: RoadProfile<number>;
+    missing?: never;
+} | {
+    missing: Point;
+    profile?: never;
+};
+
+export type RoadGrading = RoadGrade & { surface?: GradedCells };
 
 export type Terrain = {
     grid: Grid;

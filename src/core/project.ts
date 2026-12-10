@@ -6,7 +6,7 @@ import { resolveDesign } from "./design/parameters.ts";
 import { validateGeo } from "./design/validateGeo.ts";
 import { isRoadBase, type Design, type ResolvedDesign, type Point } from "./design/v5.ts";
 import { type Location } from "./design/problems.ts";
-import { type Terrain, type Issue, type RoadProfile } from "./design/results.ts";
+import { type Terrain, type Issue, type RoadProfile, type GradedCells } from "./design/results.ts";
 import { roadProfile } from "./terrain/roadProfile.ts";
 import { triangulatedGround } from "./terrain/ground.ts";
 import { TerrainCache } from "./terrain/cache.ts";
@@ -15,6 +15,21 @@ import { type WorkPool } from "./math/work.ts";
 import { literal, message } from "./message.ts";
 
 export type ProjectView = { design: ResolvedDesign } & Pick<Project, "terrain" | "issues" | "objects">;
+
+function changedGrade(terrain: Terrain, { indices, values }: GradedCells): { difference: number; point: Point } | undefined {
+    const { values: final, defined } = terrain.fields[heightId];
+    let difference = .05, cell: number | undefined;
+    for (let i = 0; i < indices.length; i++) {
+        const k = indices[i];
+        if (!defined[k]) continue;
+        const delta = Math.abs(final[k] - values[i]);
+        if (delta > difference) {
+            difference = delta;
+            cell = k;
+        }
+    }
+    if (cell !== undefined) return { difference, point: terrain.grid.point(cell) };
+}
 
 export class Project {
     declare design: Design;
@@ -69,18 +84,9 @@ export class Project {
             };
             const profile = base?.profile;
             if (profile) {
-                let max = .05, changed: Point | undefined;
-                for (const [x, y, z] of profile.points) {
-                    const point: Point = [x, y], elevation = ground(point);
-                    if (elevation === undefined) continue;
-                    const difference = Math.abs(elevation - z);
-                    if (difference > max) {
-                        max = difference;
-                        changed = point;
-                    }
-                }
-                if (changed) warn("road-surface-changed", changed,
-                    message("problems.roadSurfaceChanged", { value: displayReading(max, precision, "m") }));
+                const changed = changedGrade(this.terrain, base.surface!);
+                if (changed) warn("road-surface-changed", changed.point,
+                    message("problems.roadSurfaceChanged", { value: displayReading(changed.difference, precision, "m") }));
                 return { id, graded: true, ...profile };
             }
             const sampled = roadProfile(object.centerline, this.terrain.grid.step, ground);

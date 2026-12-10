@@ -13,6 +13,7 @@ export function terrainIssues(d: ResolvedDesign, t: Terrain): Issue[] {
         if (!n.disabled && n.field === heightId && n.construction.type === "strip") for (const k of t.regions.get(n.id)!.cells) covered[k] = 1;
     }
     for (const n of nodes) {
+        if (n.construction.type === "road" && n.construction.shoulder > 0) continue;
         const region = t.regions.get(n.id)!;
         let count = 0, max = 0, point: Point = [0, 0];
         const measure = (k: number, other: number): void => {

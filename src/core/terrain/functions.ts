@@ -1,7 +1,7 @@
 import { type Expression, type ResolvedGeoNode, type Point } from "../design/v5.ts";
 import { numericProfile } from "../design/polyline.ts";
 import { fieldExpressions, functionTable } from "../design/functionTable.ts";
-import { type FieldSamples, type RoadGrading } from "../design/results.ts";
+import { type FieldSamples, type GradedCells, type RoadGrade, type RoadGrading } from "../design/results.ts";
 import { evaluate, fieldValue, sampleValue } from "../design/expression.ts";
 import { type CrossSection, type Region, type RegionShape, type Segment, shapeWork, regionMaskAt, regionMaskIndex, signedBoundaryDistance } from "../design/regions.ts";
 import { clamp, normalProjection, polygonField, createGrid, sampleDefined, smooth, gridSpec, type Grid, type GridFrame, type GridSpec } from "../math/geometry.ts";
@@ -155,9 +155,15 @@ type PreparedLayer = {
     sea?: ShoreData;
     erosion?: ErosionData;
     feather?: Segment[];
-    road?: RoadGrading;
+    road?: RoadGrade;
 };
-type CellOutput = { cells?: Int32Array; values: Float32Array; counts: Int32Array; residuals: Float64Array };
+type CellOutput = {
+    cells?: Int32Array;
+    values: Float32Array;
+    counts: Int32Array;
+    residuals: Float64Array;
+    levelled?: Uint8Array;
+};
 type LayerCells = LayerContext & { data: PreparedLayer; output: CellOutput; blockSize: number };
 export type LayerTask = LayerCells & { kind: "layer"; shape: number };
 
@@ -230,7 +236,7 @@ function cliffGain(seed: number) {
 }
 
 export function evaluateLayerCells(context: LayerCells, grid: Grid, shape: RegionShape) {
-    const { node: n, region, fields, readable, local, data, blockSize, output: { cells, values, counts, residuals } } = context;
+    const { node: n, region, fields, readable, local, data, blockSize, output: { cells, values, counts, residuals, levelled } } = context;
     const f = n.function, spec = functionTable[f.type], seed = f.seed as number;
     const { values: source, defined: mask } = fields[n.field];
     const input = (v: Expression, k: number): number => inputValue(context, v, k);
@@ -240,7 +246,7 @@ export function evaluateLayerCells(context: LayerCells, grid: Grid, shape: Regio
         return (x: number, y: number) => smooth(distanceToEdge(x, y) / width);
     }
     let residual: LayerOutput["residual"];
-    type Cell = (k: number, x: number, y: number) => number;
+    type Cell = (k: number, x: number, y: number, at: number) => number;
     const stripPoint: Point = [0, 0];
     function stripInput(x: number, y: number): { cross: CrossSection; a: number; b: number } | undefined {
         const c = n.construction;
@@ -270,13 +276,16 @@ export function evaluateLayerCells(context: LayerCells, grid: Grid, shape: Regio
                 if (c.type !== "road") throw Error("Road grading requires a road region");
                 const halfWidth = c.width / 2, { shoulder } = c, index = shape.spineIndex!;
                 const distances = spineStations(shape.spine!), profile = data.road!.profile!;
-                return (k, x, y) => {
+                return (k, x, y, at) => {
                     const hit = index.nearest(x, y)!;
                     const s = distances[hit.order] + hit.length * segmentProjection(x, y, hit);
                     const z = roadHeightAt(profile, grid.step, s);
-                    if (!shoulder) return z;
-                    const d = Math.sqrt(segmentSquaredDistance(x, y, hit));
-                    return d <= halfWidth ? z : z + (source[k] - z) * smooth((d - halfWidth) / shoulder);
+                    const d = shoulder ? Math.sqrt(segmentSquaredDistance(x, y, hit)) : 0;
+                    if (d <= halfWidth) {
+                        levelled![at] = 1;
+                        return z;
+                    }
+                    return z + (source[k] - z) * smooth((d - halfWidth) / shoulder);
                 };
             }
             case "flat": {
@@ -384,7 +393,7 @@ export function evaluateLayerCells(context: LayerCells, grid: Grid, shape: Regio
         const start = block * blockSize, end = Math.min(region.cells.length, start + blockSize);
         for (let i = start; i < end; i++) {
             const k = region.cells[i];
-            values[i] = calculate!(k, grid.x(k % grid.width), grid.y(Math.floor(k / grid.width)));
+            values[i] = calculate!(k, grid.x(k % grid.width), grid.y(Math.floor(k / grid.width)), i);
         }
     };
     return (block: number) => {
@@ -395,7 +404,7 @@ export function evaluateLayerCells(context: LayerCells, grid: Grid, shape: Regio
             const k = region.cells[i];
             if (!spec.initial && !readable[bindingIndex(region, local, k)]) continue;
             const x = grid.x(k % grid.width), y = grid.y(Math.floor(k / grid.width));
-            if (calculate) values[at] = calculate(k, x, y);
+            if (calculate) values[at] = calculate(k, x, y, at);
             else {
                 const neighbors = stripInput(x, y);
                 if (!neighbors) continue;
@@ -413,6 +422,16 @@ export function evaluateLayerCells(context: LayerCells, grid: Grid, shape: Regio
     };
 }
 
+function gradedCells(cells: Int32Array, values: Float32Array, levelled: Uint8Array): GradedCells {
+    const count = levelled.reduce((total, flag) => total + flag, 0);
+    const indices = new Int32Array(count), heights = new Float32Array(count);
+    for (let i = 0, j = 0; i < cells.length; i++) if (levelled[i]) {
+        indices[j] = cells[i];
+        heights[j++] = values[i];
+    }
+    return { indices, values: heights };
+}
+
 export function evaluateLayer(n: ResolvedGeoNode, { shape, ...region }: Region, state: FieldState, frameFor = shoreFrame, pool?: WorkPool): LayerOutput {
     const { grid, fields } = state, length = region.cells.length, type = n.function.type;
     const samplesStrip = type === "blend" || type === "split" || type === "batter";
@@ -428,32 +447,37 @@ export function evaluateLayer(n: ResolvedGeoNode, { shape, ...region }: Region, 
     const context = { node: n, region, fields, spec: gridSpec(grid), ...bound };
     const data = prepareLayer(context, grid, shape, frameFor, pool);
     if (data.road?.missing) return { cells: new Int32Array(), values: new Float32Array(), road: data.road };
-    const road = data.road && { road: data.road };
     return measureWork(pool, "evaluateCells", () => {
         const ref = pool?.size ? shapeWork(shape) : undefined;
         const shared = !!ref && length >= minimum, dense = !samplesStrip && !bound.readable.includes(0);
         const output: CellOutput = {
             cells: dense ? undefined : new Int32Array(workBuffer(length * 4, shared)), values: new Float32Array(workBuffer(length * 4, shared)),
-            counts: new Int32Array(workBuffer(blocks * 4, shared)), residuals: new Float64Array(workBuffer(blocks * 24, shared))
+            counts: new Int32Array(workBuffer(blocks * 4, shared)), residuals: new Float64Array(workBuffer(blocks * 24, shared)),
+            levelled: data.road ? new Uint8Array(workBuffer(length, shared)) : undefined
         };
         const input = { ...context, data, output, blockSize };
         runBlocks(ref ? pool : undefined, length, blocks, evaluateLayerCells(input, grid, shape),
             (): LayerTask => ({ kind: "layer", shape: ref!.revision, ...input }), ref?.references, minimum);
-        const { cells, values, counts, residuals } = output;
-        if (!cells) return { cells: region.cells, values, ...road };
+        const { cells, values, counts, residuals, levelled } = output;
+        const finish = (indices: Int32Array, heights: Float32Array, residual?: LayerOutput["residual"]): LayerOutput => {
+            const road = data.road && { ...data.road, surface: gradedCells(indices, heights, levelled!.subarray(0, indices.length)) };
+            return { cells: indices, values: heights, residual, road };
+        };
+        if (!cells) return finish(region.cells, values);
         let count = 0, residual: LayerOutput["residual"];
         for (let block = 0; block < blocks; block++) {
             const start = block * blockSize, end = start + counts[block];
             if (count !== start) {
                 cells.copyWithin(count, start, end);
                 values.copyWithin(count, start, end);
+                levelled?.copyWithin(count, start, end);
             }
             count += counts[block];
             const height = residuals[3 * block];
             if (height && (!residual || height > residual.height))
                 residual = { height, point: [residuals[3 * block + 1], residuals[3 * block + 2]] };
         }
-        return { cells: cells.subarray(0, count), values: values.subarray(0, count), residual, ...road };
+        return finish(cells.subarray(0, count), values.subarray(0, count), residual);
     });
 }
 

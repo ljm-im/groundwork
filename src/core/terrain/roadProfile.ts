@@ -3,7 +3,7 @@ import { type Curve, type Point } from "../design/v5.ts";
 import { mixPoint, stations } from "../math/geometry.ts";
 import { type Ground } from "./ground.ts";
 
-import { type RoadGrading, type RoadProfile } from "../design/results.ts";
+import { type RoadGrade, type RoadProfile } from "../design/results.ts";
 
 export function spineStations(spine: readonly Segment[]): Float64Array {
     return stations([spine[0].a, ...spine.map(segment => segment.b)]);
@@ -68,7 +68,7 @@ function windowAverage(distances: number[], heights: number[], width: number): n
     });
 }
 
-export function gradeRoad(spine: readonly Segment[], step: number, smoothing: number, ground: Ground): RoadGrading {
+export function gradeRoad(spine: readonly Segment[], step: number, smoothing: number, ground: Ground): RoadGrade {
     const samples = roadSamples(spine, step), heights: number[] = [];
     for (const point of samples.positions) {
         const height = ground(point);

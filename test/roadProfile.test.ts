@@ -224,7 +224,7 @@ test("Road grading levels the cross slope, blends the shoulders and only writes 
     for (const k of region.cells) if (Math.abs(grid.point(k)[0]) < 10) assert.equal(values[k], plane[k]);
 });
 
-test("Road checks report a missing input once and measure an overlying change against the design profile", () => {
+test("Road checks report a missing input once and locate the largest change on the grid", () => {
     const d = roadDesign(line([46, 0], [51, 0]));
     const before = new Project(d);
     d.geoNodes.push(base);
@@ -242,10 +242,30 @@ test("Road checks report a missing input once and measure an overlying change ag
     const covered = new Project(working);
     assert(covered.objects[0].graded);
     assert(covered.objects[0].points.every(([, , z]) => z === 4));
-    const changed = objectIssues(covered, { kind: "element", id: base.element });
+    const changed = objectIssues(covered, { kind: "element", id: base.element }).filter(i => i.kind === "road-surface-changed");
     assert.deepEqual(changed.map(i => [i.kind, i.element, i.geoNode, i.point, i.message.params?.value]), [
-        ["road-surface-changed", base.element, base.id, [-1, .5], "1.3 m"]
+        ["road-surface-changed", base.element, base.id, [-1.5, 1.5], "1.3 m"]
     ]);
+});
+
+test("Roads are not reported as changed when triangulation samples across different grade segments", () => {
+    const d = roadDesign(line([-7.8, -.3], [.25, .23], [4, 4]));
+    const road = d.elements[0].object;
+    road.smoothing = 0;
+    d.geoNodes.push(addLayer(d, "terrace", rect(0, -10, 11, 10), { type: "flat", amount: 5 }), base);
+
+    const { terrain, objects, issues } = new Project(d), ground = triangulatedGround(terrain);
+    assert(objects[0].points.some(([x, y, z]) => Math.abs(ground([x, y])! - z!) > .05));
+    assert(!issues.some(i => i.kind === "road-surface-changed"));
+});
+
+test("A shoulder suppresses untreated height warnings from the road base", () => {
+    const d = roadDesign(line([-8, .5], [8, .5]));
+    d.geoNodes.push(addLayer(d, "terrace", rect(-10, 1, 10, 10), { type: "flat", amount: 5 }), base);
+    const untreated = (): boolean => new Project(d).issues.some(i => i.kind === "untreated-height" && i.element === base.element);
+    assert(!untreated());
+    d.elements[0].object.shoulder = 0;
+    assert(untreated());
 });
 
 test("Incremental road grading matches a full evaluation across geometry, parameters and enablement", () => {
