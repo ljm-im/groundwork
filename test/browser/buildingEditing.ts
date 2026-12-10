@@ -108,7 +108,7 @@ export function checkRoadProfilePlot(url: string): Promise<void> {
         await click("[data-element=road-1]");
         assert(await evaluate(() => document.querySelector("[data-bottom-tab=sections]")?.classList.contains("current")));
         await click("[data-bottom-tab=profiles]");
-        await wait(() => document.querySelector("[data-road-profile-plot]"));
+        await wait(() => document.querySelector("[data-road-profile-plot]") && window.curveMapProbe.ticks.length > 0);
         assert.equal(await text(".bottom-tabs small"), "高度 / m");
         assert.match(await text(".profile-title"), /坡上道路\s*设计路面\s*整平前地面/);
         const plot = await evaluate((): Point => {
@@ -122,12 +122,14 @@ export function checkRoadProfilePlot(url: string): Promise<void> {
         const source = (): Promise<"plot" | "map" | undefined> => evaluate(() => window.curveMapProbe.editor!.profileReading?.source);
         const hasGrade = (): Promise<boolean> => evaluate(() => window.curveMapProbe.ticks.some(tick => / m -?\d+\.\d%$/.test(tick.text)));
         await move(plot);
+        await wait(() => window.curveMapProbe.editor!.profileReading?.source === "plot");
         assert.equal(await source(), "plot");
         assert(await hasGrade());
         const cross = (await evaluate(() => window.curveMapProbe.strokes)).find(s =>
             s.color === mapColors.light.derivedGeometry && s.width === overlay.derivedWidth && !s.dash.length && s.points.length === 4);
         assert(cross);
         await move(pixels(await frame(), [-12.5, -15.5]));
+        await wait(() => window.curveMapProbe.editor!.profileReading?.source === "map");
         assert.equal(await source(), "map");
         assert(await hasGrade());
 

@@ -18,10 +18,12 @@
         <div class="bottom-pane" hidden={layout.bottomClosed}>
             <nav class="bottom-tabs" aria-label={i18n.t("sidebar.sectionTabs")}>
                 <Heading kind="bottom-heading">
-                    <button class="bottom-tab" class:current={editor.bottomTab === "sections"} data-bottom-tab="sections"
-                        onclick={() => editor.setBottomTab("sections")}>{i18n.t("sidebar.section")}</button>
-                    <button class="bottom-tab" class:current={editor.bottomTab === "profiles"} data-bottom-tab="profiles"
-                        onclick={() => editor.setBottomTab("profiles")}>{i18n.t("sidebar.longitudinalProfile")}</button>
+                    <div class="bottom-tab-buttons">
+                        <button class="bottom-tab" class:current={editor.bottomTab === "sections"} data-bottom-tab="sections"
+                            onclick={() => editor.setBottomTab("sections")}>{i18n.t("sidebar.section")}</button>
+                        <button class="bottom-tab" class:current={editor.bottomTab === "profiles"} data-bottom-tab="profiles"
+                            onclick={() => editor.setBottomTab("profiles")}>{i18n.t("sidebar.longitudinalProfile")}</button>
+                    </div>
                     {#snippet actions()}
                         {#if editor.bottomTab === "profiles"}<small>{i18n.t("builtin.field.height")} / m</small>
                         {:else if field}<small>{field.label}{field.unit ? " / " + field.unit : ""}</small>{/if}
@@ -126,6 +128,10 @@
         .bottom-heading {
             flex: 1;
             align-items: stretch;
+        }
+        .bottom-tab-buttons {
+            display: flex;
+            gap: var(--space-2);
         }
         .bottom-tab {
             display: flex;

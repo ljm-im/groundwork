@@ -7,7 +7,6 @@ import { declarationLabel, defaultInputRange, heightId, isBuiltin } from "../des
 import { displayReading } from "../design/display.ts";
 import { fieldPrecision, fieldSettings } from "../design/defaults.ts";
 import { constructionCenter } from "../design/regions.ts";
-import { type Ground } from "../terrain/ground.ts";
 import { canWrite, fillFunctionParameters, functionTable, stripWidths } from "../design/functionTable.ts";
 import { parameters, parameterUsers, readAt, referenceSlots, slotName, writeAt, type Slot } from "../design/parameters.ts";
 
@@ -111,7 +110,8 @@ export function enableGeo(n: GeoNode, enabled: boolean): void {
     if (enabled) delete n.disabled;
     else n.disabled = true;
 }
-export function createBuilding(d: Design, path: ClosedCurve, ground: Ground, name: IndexedName, geometryName: GeometryName): Element {
+export function createBuilding(d: Design, path: ClosedCurve, ground: (point: Point) => number | undefined,
+    name: IndexedName, geometryName: GeometryName): Element {
     const id = nextId(terrainIds(d), "building-"), label = nextName(d.elements.map(element => element.label), name);
     const center = constructionCenter({ type: "outline", outlines: [path] }, d.grid.step);
     const height = ground(center) ?? ground(path.nodes[0].p) ?? 0;
