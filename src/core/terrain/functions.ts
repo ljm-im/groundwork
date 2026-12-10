@@ -1,13 +1,16 @@
 import { type Expression, type ResolvedGeoNode, type Point } from "../design/v5.ts";
 import { numericProfile } from "../design/polyline.ts";
 import { fieldExpressions, functionTable } from "../design/functionTable.ts";
-import { type FieldSamples } from "../design/results.ts";
+import { type FieldSamples, type RoadGrading } from "../design/results.ts";
 import { evaluate, fieldValue, sampleValue } from "../design/expression.ts";
 import { type CrossSection, type Region, type RegionShape, type Segment, shapeWork, regionMaskAt, regionMaskIndex, signedBoundaryDistance } from "../design/regions.ts";
 import { clamp, normalProjection, polygonField, createGrid, sampleDefined, smooth, gridSpec, type Grid, type GridFrame, type GridSpec } from "../math/geometry.ts";
 import { fbm, noise } from "../math/noise.ts";
 import { erosionSampler, prepareErosion, type ErosionData } from "./erosion.ts";
 import { flattenPath } from "../design/path.ts";
+import { segmentProjection, segmentSquaredDistance } from "../math/segmentIndex.ts";
+import { triangulatedSampler } from "./ground.ts";
+import { gradeRoad, roadHeightAt, spineStations } from "./roadProfile.ts";
 import { shoreDistance, shoreFrame } from "./shore.ts";
 import { mountainProfile } from "./mountain.ts";
 import { cellBlock, measureWork, parallelThreshold, runBlocks, workBuffer, type WorkPool } from "../math/work.ts";
@@ -24,6 +27,7 @@ export type LayerOutput = {
     cells: Int32Array;
     values: Float32Array;
     residual?: { height: number; point: Point };
+    road?: RoadGrading;
 };
 
 type RegionCells = Omit<Region, "shape">;
@@ -151,6 +155,7 @@ type PreparedLayer = {
     sea?: ShoreData;
     erosion?: ErosionData;
     feather?: Segment[];
+    road?: RoadGrading;
 };
 type CellOutput = { cells?: Int32Array; values: Float32Array; counts: Int32Array; residuals: Float64Array };
 type LayerCells = LayerContext & { data: PreparedLayer; output: CellOutput; blockSize: number };
@@ -179,6 +184,8 @@ function prepareLayer(context: LayerContext, grid: Grid, shape: RegionShape, fra
         return shoreWithin(frameFor(grid, region, distance), mask, { sea: { source, level } });
     }
     switch (f.type) {
+        case "road":
+            return { road: gradeRoad(shape.spine!, grid.step, f.smoothing, triangulatedSampler(grid, source, mask)) };
         case "noise": case "flat":
             return f.feather ? { feather: shape.boundary().flat() } : {};
         case "coast": {
@@ -258,6 +265,20 @@ export function evaluateLayerCells(context: LayerCells, grid: Grid, shape: Regio
     function createCalculator(): Cell | undefined {
         switch (f.type) {
             case "ground": return;
+            case "road": {
+                const c = n.construction;
+                if (c.type !== "road") throw Error("Road grading requires a road region");
+                const halfWidth = c.width / 2, { shoulder } = c, index = shape.spineIndex!;
+                const distances = spineStations(shape.spine!), profile = data.road!.profile!;
+                return (k, x, y) => {
+                    const hit = index.nearest(x, y)!;
+                    const s = distances[hit.order] + hit.length * segmentProjection(x, y, hit);
+                    const z = roadHeightAt(profile, grid.step, s);
+                    if (!shoulder) return z;
+                    const d = Math.sqrt(segmentSquaredDistance(x, y, hit));
+                    return d <= halfWidth ? z : z + (source[k] - z) * smooth((d - halfWidth) / shoulder);
+                };
+            }
             case "flat": {
                 const weight = featherWeight(f.feather);
                 return (k, x, y) => source[k] + input(f.amount, k) * weight(x, y);
@@ -406,6 +427,8 @@ export function evaluateLayer(n: ResolvedGeoNode, { shape, ...region }: Region, 
     const bound = measureWork(pool, "sampleBindings", () => bindInputs(n, region, state, pool));
     const context = { node: n, region, fields, spec: gridSpec(grid), ...bound };
     const data = prepareLayer(context, grid, shape, frameFor, pool);
+    if (data.road?.missing) return { cells: new Int32Array(), values: new Float32Array(), road: data.road };
+    const road = data.road && { road: data.road };
     return measureWork(pool, "evaluateCells", () => {
         const ref = pool?.size ? shapeWork(shape) : undefined;
         const shared = !!ref && length >= minimum, dense = !samplesStrip && !bound.readable.includes(0);
@@ -417,7 +440,7 @@ export function evaluateLayer(n: ResolvedGeoNode, { shape, ...region }: Region, 
         runBlocks(ref ? pool : undefined, length, blocks, evaluateLayerCells(input, grid, shape),
             (): LayerTask => ({ kind: "layer", shape: ref!.revision, ...input }), ref?.references, minimum);
         const { cells, values, counts, residuals } = output;
-        if (!cells) return { cells: region.cells, values };
+        if (!cells) return { cells: region.cells, values, ...road };
         let count = 0, residual: LayerOutput["residual"];
         for (let block = 0; block < blocks; block++) {
             const start = block * blockSize, end = start + counts[block];
@@ -430,7 +453,7 @@ export function evaluateLayer(n: ResolvedGeoNode, { shape, ...region }: Region, 
             if (height && (!residual || height > residual.height))
                 residual = { height, point: [residuals[3 * block + 1], residuals[3 * block + 2]] };
         }
-        return { cells: cells.subarray(0, count), values: values.subarray(0, count), residual };
+        return { cells: cells.subarray(0, count), values: values.subarray(0, count), residual, ...road };
     });
 }
 

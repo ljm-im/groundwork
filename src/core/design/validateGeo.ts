@@ -1,5 +1,5 @@
 import { message, type Message } from "../message.ts";
-import { type GeoNode, type Point, type ResolvedDesign, type ResolvedGeoNode, type Design, type NodeQuantity, type ProfileCurve, type NodeRecords, type PointHolder } from "./v5.ts";
+import { type TerrainNode, type Point, type ResolvedDesign, type ResolvedGeoNode, type Design, type NodeQuantity, type ProfileCurve, type NodeRecords, type PointHolder } from "./v5.ts";
 import { fieldSettings, heightId, seedId } from "./defaults.ts";
 import { canWrite, expandKeys, functionParameters, functionTable, numericValid } from "./functionTable.ts";
 import { readAt, type Address } from "./address.ts";
@@ -103,7 +103,7 @@ export function validatePointHolder(value: unknown, at: Location): asserts value
     if (Object.hasOwn(holder, "offset")) check(point(holder.offset), "errors.pair", { ...at, path: [...at.path, "offset"] });
 }
 
-export function validateCurves(n: GeoNode | ResolvedGeoNode, index: number, resolved = false): void {
+export function validateCurves(n: TerrainNode | ResolvedGeoNode, index: number, resolved = false): void {
     const at = (path: Address): Location => ({ kind: "geo", id: n.id, index, path });
     function held(value: unknown, key: Address, group?: ProfileGroup): void {
         const allowed = group ? nodeQuantities(profileGroups[group].kind) : [];
@@ -131,7 +131,7 @@ export function validateCurves(n: GeoNode | ResolvedGeoNode, index: number, reso
             check(allowed.length && record(values.interpolate) && Object.values(values.interpolate!).every(v => validInterpolation(v, allowed)), "errors.invalid", at([...key, "interpolate"]));
     }
     const c = n.construction;
-    check(c?.type === "outline" || c?.type === "strip", "errors.unknownValue", at(["construction", "type"]));
+    check(c?.type === "outline" || c?.type === "strip" || resolved && c?.type === "road", "errors.unknownValue", at(["construction", "type"]));
     if (c.type === "outline") {
         check(Array.isArray(c.outlines) && c.outlines.length, "errors.invalid", at(["construction", "outlines"]));
         c.outlines.forEach((value, i) => held(value, ["construction", "outlines", i]));
@@ -188,6 +188,7 @@ export function validateGeo(d: ResolvedDesign, allowBrokenReferences = false): D
     }
     const problems: DesignProblem[] = [];
     const below = new Map<string, { node: ResolvedGeoNode; index: number }>();
+    const bases = new Set(d.geoNodes.filter(n => n.construction.type === "road").map(n => n.id));
     for (const [index, n] of d.geoNodes.entries()) {
         const at = (path: Address): { kind: "geo"; id: string; index: number; path: Address; } => ({ kind: "geo" as const, id: n.id, index, path });
         const valid = (ok: unknown, path: Address): void => check(ok, "errors.invalid", at(path));
@@ -198,7 +199,6 @@ export function validateGeo(d: ResolvedDesign, allowBrokenReferences = false): D
         validateCurves(n, index, true);
         const c = n.construction, f = n.function, spec = functionTable[f.type];
         const fn = (key: Address): (string | number)[] => ["function", ...key];
-        valid(c && ["outline", "strip"].includes(c.type), ["construction"]);
         valid(typeof n.field === "string" && n.field.length, ["field"]);
         if (!fieldSettings(d.fields, n.field)) missing(["field"], message("errors.missingField", { id: n.field }));
         valid(canWrite(f.type, n.field), ["field"]);
@@ -208,13 +208,13 @@ export function validateGeo(d: ResolvedDesign, allowBrokenReferences = false): D
         if (c.type === "outline") {
             valid(Array.isArray(c.outlines) && c.outlines.length > 0, ["construction", "outlines"]);
         }
-        else {
+        else if (c.type === "strip") {
             const { along, outline, range, within } = c;
-            valid(typeof along === "string", ["construction", "along"]);
+            valid(typeof along === "string" && !bases.has(along), ["construction", "along"]);
             valid(outline === undefined || Number.isInteger(outline) && outline >= 0, ["construction", "outline"]);
             valid(range === undefined || outline !== undefined && record(range) &&
                 typeof range.from === "string" && typeof range.to === "string" && range.from !== range.to, ["construction", "range"]);
-            valid(within === undefined || typeof within === "string" && within !== along, ["construction", "within"]);
+            valid(within === undefined || typeof within === "string" && within !== along && !bases.has(within), ["construction", "within"]);
             valid(validStripWidths(c.widths), ["construction", "widths"]);
             const upper = below.get(along);
             if (!upper) missing(["construction", "along"], message("errors.missingBelow", { id: along }));

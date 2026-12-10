@@ -1,6 +1,6 @@
 import { newGeometryName } from "../src/app/state/defaultNames.ts";
 import assert from "node:assert/strict";
-import { type ClosedCurve, type Construction, type Curve, type Design, type Expression, type GeoFunction, type GeoNode,
+import { isRoadBase, type TerrainNode, type ClosedCurve, type Construction, type Curve, type Design, type Expression, type GeoFunction, type GeoNode,
     type Held, type Mark, type NodeQuantity, type NodeRecords, type Point, type PointHolder, type ProfileCurve, type ProfileNode,
     type ResolvedDesign, type ScaleMark, type Section, type TextMark } from "../src/core/design/v5.ts";
 import { defaultInputRange, heightId } from "../src/core/design/defaults.ts";
@@ -46,7 +46,7 @@ export type FixtureFunction = Exclude<GeoFunction, { type: "mountain" | "slope" 
     Omit<Mountain, "ridges" | "valleys" | "peaks"> & { ridges: CurveTemplate<ProfileCurve>[]; valleys: CurveTemplate<ProfileCurve>[]; peaks: FixturePeak[] } |
     Omit<Slope, "center" | "lines"> & { center: FixturePosition; lines: CurveTemplate<ProfileCurve>[] } |
     Omit<Coast, "shore" | "harbor"> & { shore: CurveTemplate<ClosedCurve>; harbor: Omit<Coast["harbor"], "center"> & { center: FixturePosition } };
-export type FixtureLayer = Omit<GeoNode, "construction" | "function"> & { construction: FixtureConstruction; function: FixtureFunction };
+export type FixtureLayer = Omit<TerrainNode, "construction" | "function"> & { construction: FixtureConstruction; function: FixtureFunction };
 
 export function fixtureCurve(d: Design, value: CurveTemplate<Curve>, quantities: readonly NodeQuantity[] = []): Held<NodeRecords & { ease?: boolean }> {
     if ("ref" in value || typeof value.curve === "string") return structuredClone(value) as Held<NodeRecords & { ease?: boolean }>;
@@ -84,11 +84,11 @@ export function layer(id: string, construction: FixtureConstruction, fn: Fixture
     return { id, label: id, construction, function: fn, field };
 }
 
-export function placeLayer(d: Design, n: FixtureLayer): GeoNode {
+export function placeLayer(d: Design, n: FixtureLayer): TerrainNode {
     return { ...n, construction: fixtureConstruction(d, n.construction), function: fixtureFunction(d, n.function) };
 }
 
-export function addLayer(d: Design, ...args: Parameters<typeof layer>): GeoNode {
+export function addLayer(d: Design, ...args: Parameters<typeof layer>): TerrainNode {
     return placeLayer(d, layer(...args));
 }
 
@@ -102,7 +102,7 @@ export function fixtureMark(d: Design, mark: FixtureMark): Mark {
         point: holdPoint(d, mark.follow === "map" ? mark.point : [0, 0], newGeometryName) };
 }
 
-export function overlappingLandforms(): Design {
+export function overlappingLandforms(): TerrainDesign {
     const d = syntheticDesign();
     const upper = rect(-20, -15, 16, 6), island = rect(20, -9, 24, -5).outlines[0];
     for (const node of island.curve.nodes) node.id = "island-" + node.id;
@@ -124,7 +124,19 @@ export const coveredLandformPoints: Point[] = [[0, -5], [-1, -10], [-16, -10], [
 export const erosion = { type: "erosion" as const, droplets: 300, inertia: .2, capacity: 2, minCapacity: .04, deposition: .2,
     erosion: .2, evaporation: .05, gravity: 3, lifetime: 14, radius: 2, spacing: 1 };
 
-type SampleDesign = Omit<Design, "inputs"> & Pick<ResolvedDesign, "inputs">;
+export type TerrainDesign = Omit<Design, "geoNodes"> & { geoNodes: TerrainNode[] };
+
+export function terrainNode(node: GeoNode): TerrainNode {
+    assert(!isRoadBase(node), "Expected a terrain node in the fixture");
+    return node;
+}
+
+export function terrainDesign(design: Design): TerrainDesign {
+    assert(design.geoNodes.every(node => !isRoadBase(node)), "Expected a fixture without road bases");
+    return design as TerrainDesign;
+}
+
+type SampleDesign = Omit<TerrainDesign, "inputs"> & Pick<ResolvedDesign, "inputs">;
 export function syntheticDesign(layers: "default" | "ground" | "empty" = "default"): SampleDesign {
     const d: SampleDesign = {
         version: 5, grid: { step: 1 }, fields: {}, geometry: {},

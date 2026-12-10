@@ -13,12 +13,15 @@ const design = checker.getTypeAtLocation(declaration);
 // has the same meaning here as it does in the editor. This runs only in tests.
 function check(value: unknown, type: ts.Type, path: string): string | undefined {
     if (type.isUnion()) {
-        const members = value && typeof value === "object" && "type" in value ? type.types.filter(member => {
-            const tag = checker.getPropertyOfType(member, "type");
-            if (!tag) return true;
-            const literal = checker.getTypeOfSymbolAtLocation(tag, declaration);
-            return !literal.isStringLiteral() || literal.value === value.type;
-        }) : type.types;
+        const baseUnion = type.types.some(member => checker.getPropertyOfType(member, "element"));
+        const members = value && typeof value === "object" && baseUnion ?
+            type.types.filter(member => !!checker.getPropertyOfType(member, "element") === Object.hasOwn(value, "element")) :
+            value && typeof value === "object" && "type" in value ? type.types.filter(member => {
+                const tag = checker.getPropertyOfType(member, "type");
+                if (!tag) return true;
+                const literal = checker.getTypeOfSymbolAtLocation(tag, declaration);
+                return !literal.isStringLiteral() || literal.value === value.type;
+            }) : type.types;
         if (!members.length) return path + ".type has no matching variant";
         const errors = members.map(member => check(value, member, path));
         if (errors.includes(undefined)) return;

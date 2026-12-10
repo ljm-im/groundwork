@@ -8,7 +8,7 @@ const untreatedHeightLimit = .5;
 
 export function terrainIssues(d: ResolvedDesign, t: Terrain): Issue[] {
     const { values: heights, defined } = t.fields[heightId], { width, height, size } = t.grid, covered = new Uint8Array(size), issues: Issue[] = [];
-    const nodes = d.geoNodes.filter(n => !n.disabled && n.field === heightId && !functionTable[n.function.type].initial);
+    const nodes = d.geoNodes.filter(n => !n.disabled && n.field === heightId && !functionTable[n.function.type].initial && !t.roadProfiles.get(n.id)?.missing);
     for (const n of d.geoNodes) {
         if (!n.disabled && n.field === heightId && n.construction.type === "strip") for (const k of t.regions.get(n.id)!.cells) covered[k] = 1;
     }

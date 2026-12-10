@@ -41,7 +41,8 @@ function readBox(n: ResolvedGeoNode, shape: RegionShape, grid: Grid): Box {
     const f = n.function, spec = functionTable[f.type];
     if (spec.readArea === "canvas") return [grid.xMin, grid.yMin, grid.xMax, grid.yMax];
     let extra = 0;
-    if (f.type === "noise" && f.warp) extra = f.warp + 2 * grid.step;
+    if (f.type === "road") extra = 2 * grid.step;
+    else if (f.type === "noise" && f.warp) extra = f.warp + 2 * grid.step;
     else if (spec.reading === "neighborhood" && n.construction.type === "strip") extra = Math.max(...n.construction.widths) + 2 * grid.step;
     const [x0, y0, x1, y1] = shape.box;
     return [x0 - extra, y0 - extra, x1 + extra, y1 + extra];
@@ -141,7 +142,8 @@ export class TerrainCache {
             times.set(id, times.get(id)! + performance.now() - start);
         }
         const state = initialFields(d, grid, !!pool?.size), writers: Writer[] = [], layers = new Map<string, Layer>();
-        const batterResiduals = new Map<string, NonNullable<LayerOutput["residual"]>>(), recomputed: string[] = [];
+        const batterResiduals: Terrain["batterResiduals"] = new Map(), roadProfiles: Terrain["roadProfiles"] = new Map();
+        const recomputed: string[] = [];
         for (const n of d.geoNodes) {
             if (n.disabled) continue;
             const start = performance.now(), g = current.get(n.id)!, box = readBox(n, g.shape, grid);
@@ -158,13 +160,14 @@ export class TerrainCache {
             }
             applyLayer(layer.output, n, state);
             if (layer.output.residual) batterResiduals.set(n.id, layer.output.residual);
+            if (layer.output.road) roadProfiles.set(n.id, layer.output.road);
             writers.push({ id: n.id, field, box: g.shape.box, revision: layer.revision });
             layers.set(n.id, layer);
             const elapsed = performance.now() - start;
             layerTimes.set(n.id, elapsed);
             times.set(n.id, times.get(n.id)! + elapsed);
         }
-        const terrain = finishTerrain({ ...state, regions, batterResiduals }, pool);
+        const terrain = finishTerrain({ ...state, regions, batterResiduals, roadProfiles }, pool);
         this.layers = layers;
         this.geometry = current;
         this.gridKey = gridKey;

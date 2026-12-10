@@ -22,7 +22,7 @@ export type RegionShape = {
     containingOutlines?: (p: Point) => number[];
     spine?: Segment[];
     reach?: number;
-    spineIndex?: Pick<ReturnType<typeof indexSegments>, "forRow">;
+    spineIndex?: Pick<ReturnType<typeof indexSegments>, "forRow" | "nearest">;
     cross?: (p: Point) => CrossSection | undefined;
 };
 export type Region = {
@@ -40,7 +40,8 @@ type OrientedEdge = Segment & { normal: Point };
 export type ShapeData =
     { type: "outline"; box: Box; polygons: { points: Point[] }[]; outlines: Segment[][] } |
     { type: "strip"; box: Box; edges: OrientedEdge[]; widths: [number, number]; firstInside: boolean;
-        upperId?: string; lowerId?: string; reach: number; contour?: Segment[][] };
+        upperId?: string; lowerId?: string; reach: number; contour?: Segment[][] } |
+    { type: "road"; box: Box; spine: Segment[]; reach: number; contour?: Segment[][] };
 
 export type ShapeReference = {
     revision: number;
@@ -68,7 +69,7 @@ export function shapeWork(shape: RegionShape): { revision: number; references():
                 for (const parent of entry.below) add(geometry.get(parent)!);
                 const ref = entry.reference;
                 // Helpers use contains and cross. Prepared feather edges travel with their layer.
-                const data = ref.data.type === "strip" ? { ...ref.data, contour: undefined } : ref.data;
+                const data = ref.data.type === "outline" ? ref.data : { ...ref.data, contour: undefined };
                 refs.set(ref.revision, { ...ref, data });
             }
             add(root);
@@ -311,6 +312,10 @@ export function makeShapeData(node: GeoNode<number, "resolved">, below: Readonly
         const polygons = outlines.map(path => ({ points: path.map(s => s.a) }));
         return { type: "outline", outlines, polygons, box: bounds(polygons.flatMap(p => p.points)) };
     }
+    if (c.type === "road") {
+        const spine = flattenPath(c.centerline, tolerance), reach = c.width / 2 + c.shoulder;
+        return { type: "road", box: expand(bounds(spine.flatMap(({ a, b }) => [a, b])), reach), spine, reach };
+    }
     const { along: upperId, within: lowerId } = c;
     const upper = below.get(upperId);
     const lower = lowerId === undefined ? undefined : below.get(lowerId);
@@ -386,13 +391,21 @@ function fromStrip(data: Extract<ShapeData, { type: "strip" }>, upper: RegionSha
     return shape;
 }
 
+function fromRoad(data: Extract<ShapeData, { type: "road" }>, tolerance: number, pool?: WorkPool): RegionShape {
+    const { box, spine, reach } = data, index = indexSegments(spine, reach);
+    const shape: RegionShape = { box, spine, reach, spineIndex: index, contains: ([x, y]) => index.within(x, y, reach * reach),
+        boundary: () => data.contour ??= trace(shape, tolerance, undefined, pool) };
+    return shape;
+}
+
 export function rebuildShape(data: ShapeData, below: ReadonlyMap<string, RegionShape>, tolerance: number, pool?: WorkPool): RegionShape {
     const ids = data.type === "strip" ? [data.upperId, data.lowerId] : [];
     const parents = ids.flatMap(id => {
         const parent = id === undefined ? undefined : below.get(id);
         return parent ? [{ id: id!, parent, revision: geometry.get(parent)?.reference.revision }] : [];
     });
-    const shape = data.type === "outline" ? fromOutlines(data) : fromStrip(data, below.get(data.upperId!), below.get(data.lowerId!), tolerance, pool);
+    const shape = data.type === "outline" ? fromOutlines(data) : data.type === "road" ? fromRoad(data, tolerance, pool) :
+        fromStrip(data, below.get(data.upperId!), below.get(data.lowerId!), tolerance, pool);
     if (parents.every(({ revision }) => revision !== undefined)) {
         geometry.set(shape, {
             reference: { revision: ++shapeRevision, data, tolerance, below: parents.map(({ id, revision }) => [id, revision!]) },

@@ -86,7 +86,7 @@ export type RoadObject<N, State extends GeometryState> = {
     type: "road";
     centerline: State extends "resolved" ? Curve : CurveHolder;
     width: N;
-};
+} & (State extends "resolved" ? { shoulder: N; smoothing: N } : { shoulder?: N; smoothing?: N });
 export type DesignObject<N, State extends GeometryState> = RoadObject<N, State>;
 export type Element<N = Expression, State extends GeometryState = "authored"> = MapLabel & {
     prompt?: string;
@@ -101,7 +101,9 @@ export type Strip<N = Expression> = {
     within?: string;
     widths: [N, N];
 };
-export type Construction<N = Expression, State extends GeometryState = "authored"> = { type: "outline"; outlines: Geometry<ClosedCurve, State>[] } | Strip<N>;
+export type Construction<N = Expression, State extends GeometryState = "authored"> =
+    { type: "outline"; outlines: Geometry<ClosedCurve, State>[] } | Strip<N> |
+    (State extends "resolved" ? { type: "road"; centerline: Curve; width: N; shoulder: N } : never);
 type ProfileLine<N, State, Extra = object> = State extends "resolved" ? { curve: ProfileCurve<N> } & Extra : Held<NodeRecords<N> & Extra>;
 export type Peak<N, State extends GeometryState = "authored"> = {
     at: Position<State>;
@@ -144,9 +146,10 @@ export type GeoFunction<N = Expression, State extends GeometryState = "authored"
     { type: "slope"; kind: "path" | "radial"; lines: ProfileLine<N, State, { ease?: boolean }>[]; center: Position<State>; radius: N; value: N; rate: N } |
     { type: "noise"; amplitude: Expression; scale: N; octaves?: N; feather?: N; warp?: N; warpScale?: N; carve?: N } |
     { type: "blend" | "split" } |
-    { type: "batter"; grade: N }
+    { type: "batter"; grade: N } |
+    (State extends "resolved" ? { type: "road"; smoothing: N } : never)
 ) & { seed?: N };
-export type GeoNode<N = Expression, State extends GeometryState = "authored"> = MapLabel & {
+export type TerrainNode<N = Expression, State extends GeometryState = "authored"> = MapLabel & {
     disabled?: true;
     prompt?: string;
     field: string;
@@ -155,7 +158,21 @@ export type GeoNode<N = Expression, State extends GeometryState = "authored"> = 
     fill?: string;
     outline?: boolean;
 };
-export type PlacedGeoNode = GeoNode<Expression, "resolved">;
+export type RoadBase = {
+    id: string;
+    element: string;
+    disabled?: true;
+};
+export type GeoNode<N = Expression, State extends GeometryState = "authored"> = TerrainNode<N, State> |
+    (State extends "authored" ? RoadBase : never);
+
+export const isRoadBase = (node: { id: string }): node is RoadBase => "element" in node;
+
+export function findRoadBase(d: Design, id: string): RoadBase | undefined {
+    return d.geoNodes.find((node): node is RoadBase => isRoadBase(node) && node.element === id);
+}
+
+export type PlacedGeoNode = TerrainNode<Expression, "resolved">;
 export type FieldDeclaration = {
     label: string;
     unit?: string;
@@ -177,5 +194,5 @@ export type DesignData<N, State extends GeometryState = "authored"> = {
 export type Design = DesignData<Expression>;
 type ResolveFunction<F> = F extends GeoFunction<number, "resolved"> ? F & Required<Omit<F, "seed">> : never;
 export type ResolvedFunction = ResolveFunction<GeoFunction<number, "resolved">>;
-export type ResolvedGeoNode = Omit<GeoNode<number, "resolved">, "function"> & { function: ResolvedFunction };
+export type ResolvedGeoNode = Omit<TerrainNode<number, "resolved">, "function"> & { function: ResolvedFunction };
 export type ResolvedDesign = Omit<DesignData<number, "resolved">, "geoNodes" | "marks"> & { geoNodes: ResolvedGeoNode[]; marks: Required<Mark<number, "resolved">>[] };

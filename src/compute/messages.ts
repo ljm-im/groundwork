@@ -62,7 +62,7 @@ export class TerrainSender {
             if (revision === undefined) this.revisions.set(region, revision = ++this.serial);
             const { shape, ...layout } = region, data = shapeData(shape)!;
             if (knownRegions.has(revision)) {
-                const contour = !knownRegions.get(revision) && data.type === "strip" ? data.contour : undefined;
+                const contour = !knownRegions.get(revision) && data.type !== "outline" ? data.contour : undefined;
                 return [id, contour === undefined ? { revision } : { revision, contour }];
             }
             return [id, { revision, data: { ...layout, shape: data } }];

@@ -19,12 +19,26 @@ export function fieldRange(samples?: FieldSamples): [number, number] | undefined
     if (min <= max) return [min, max];
 }
 
+export type RoadProfile<Z = number | undefined> = {
+    length: number;
+    points: [number, number, Z][];
+    startHeight: Z;
+    endHeight: Z;
+    maxGrade: number | undefined;
+};
+
+export type RoadGrading = (
+    { profile: RoadProfile<number>; missing?: never } |
+    { missing: Point; profile?: never }
+);
+
 export type Terrain = {
     grid: Grid;
     fields: Record<string, FieldSamples>;
     shore: Float32Array;
     regions: Map<string, Region>;
     batterResiduals: Map<string, { height: number; point: Point }>;
+    roadProfiles: Map<string, RoadGrading>;
 };
 export type SurfaceCell = {
     type: 0 | 1 | 2 | 3;

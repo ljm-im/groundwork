@@ -1,34 +1,86 @@
-import { flattenPath } from "../design/path.ts";
-import { type Curve } from "../design/v5.ts";
+import { flattenPath, type Segment } from "../design/path.ts";
+import { type Curve, type Point } from "../design/v5.ts";
 import { mixPoint, stations } from "../math/geometry.ts";
 import { type Ground } from "./ground.ts";
 
-export type RoadProfile = {
-    length: number;
-    points: [number, number, number | undefined][];
-    startHeight: number | undefined;
-    endHeight: number | undefined;
-    maxGrade: number | undefined;
-};
+import { type RoadGrading, type RoadProfile } from "../design/results.ts";
 
-export function roadProfile(centerline: Curve, step: number, ground: Ground): RoadProfile {
-    const line = [centerline.nodes[0].p, ...flattenPath(centerline, step / 8).map(segment => segment.b)];
-    const distances = stations(line), length = distances.at(-1)!;
-    const points: RoadProfile["points"] = [];
-    let segment = 0, previous = 0, maxGrade: number | undefined;
+export function spineStations(spine: readonly Segment[]): Float64Array {
+    return stations([spine[0].a, ...spine.map(segment => segment.b)]);
+}
+
+function roadSamples(spine: readonly Segment[], step: number): { length: number; positions: Point[]; distances: number[] } {
+    const along = spineStations(spine), length = along.at(-1)!;
+    const positions: Point[] = [], distances: number[] = [];
+    let segment = 0;
     function sample(s: number): void {
-        while (s > distances[segment + 1]) segment++;
-        const span = distances[segment + 1] - distances[segment];
-        const point = s === length ? line.at(-1)! :
-            mixPoint(line[segment], line[segment + 1], span ? (s - distances[segment]) / span : 0);
-        const z = ground(point), last = points.at(-1)?.[2];
-        if (z !== undefined && last !== undefined)
-            maxGrade = Math.max(maxGrade ?? 0, Math.abs(z - last) / (s - previous));
-        points.push([point[0], point[1], z]);
-        previous = s;
+        while (s > along[segment + 1]) segment++;
+        const span = along[segment + 1] - along[segment], { a, b } = spine[segment];
+        positions.push(s === length ? spine.at(-1)!.b : mixPoint(a, b, span ? (s - along[segment]) / span : 0));
+        distances.push(s);
     }
     sample(0);
     for (let i = 1; i * step < length - 1e-9; i++) sample(i * step);
     if (length > 0) sample(length);
-    return { length, points, startHeight: points[0][2], endHeight: points.at(-1)![2], maxGrade };
+    return { length, positions, distances };
+}
+
+function summarize<Z extends number | undefined>({ length, positions, distances }: ReturnType<typeof roadSamples>, heights: Z[]): RoadProfile<Z> {
+    let maxGrade: number | undefined;
+    const points = positions.map(([x, y], i): [number, number, Z] => {
+        const z = heights[i], previous = heights[i - 1];
+        if (i && z !== undefined && previous !== undefined)
+            maxGrade = Math.max(maxGrade ?? 0, Math.abs(z - previous) / (distances[i] - distances[i - 1]));
+        return [x, y, z];
+    });
+    return { length, points, startHeight: heights[0], endHeight: heights.at(-1)!, maxGrade };
+}
+
+export function roadProfile(centerline: Curve, step: number, ground: Ground): RoadProfile {
+    const samples = roadSamples(flattenPath(centerline, step / 8), step);
+    return summarize(samples, samples.positions.map(ground));
+}
+
+function mix(a: number, b: number, t: number): number {
+    return a + (b - a) * t;
+}
+
+function windowAverage(distances: number[], heights: number[], width: number): number[] {
+    if (!width) return heights;
+    // Accumulate the integral of each full segment once, including the final short segment.
+    const length = distances.at(-1)!, integrals = [0];
+    for (let i = 1; i < heights.length; i++)
+        integrals.push(integrals[i - 1] + (heights[i - 1] + heights[i]) / 2 * (distances[i] - distances[i - 1]));
+    let left = 0, right = 0;
+    function heightAt(i: number, s: number): number {
+        return mix(heights[i], heights[i + 1], (s - distances[i]) / (distances[i + 1] - distances[i]));
+    }
+    return heights.map((z, i) => {
+        const s = distances[i], half = Math.min(width / 2, s, length - s);
+        const lo = s - half, hi = s + half;
+        if (lo === hi) return z;
+        while (distances[left + 1] < lo) left++;
+        while (distances[right + 1] < hi) right++;
+        if (left === right) return (heightAt(left, lo) + heightAt(right, hi)) / 2;
+        const start = (heightAt(left, lo) + heights[left + 1]) / 2 * (distances[left + 1] - lo);
+        const end = (heights[right] + heightAt(right, hi)) / 2 * (hi - distances[right]);
+        return (start + (integrals[right] - integrals[left + 1]) + end) / (hi - lo);
+    });
+}
+
+export function gradeRoad(spine: readonly Segment[], step: number, smoothing: number, ground: Ground): RoadGrading {
+    const samples = roadSamples(spine, step), heights: number[] = [];
+    for (const point of samples.positions) {
+        const height = ground(point);
+        if (height === undefined) return { missing: point };
+        heights.push(height);
+    }
+    return { profile: summarize(samples, windowAverage(samples.distances, heights, smoothing)) };
+}
+
+export function roadHeightAt({ length, points }: RoadProfile<number>, step: number, s: number): number {
+    if (s >= length) return points.at(-1)![2];
+    const i = Math.min(Math.floor(s / step), points.length - 2);
+    const start = i * step, end = i + 2 === points.length ? length : (i + 1) * step;
+    return mix(points[i][2], points[i + 1][2], (s - start) / (end - start));
 }

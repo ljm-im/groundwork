@@ -1,7 +1,7 @@
 import { indexedName, message, qualifiedName, sequence, type Message } from "../message.ts";
 import { type Address } from "./address.ts";
 import { check, quotedLocation, type Location } from "./problems.ts";
-import { type Curve, type CurveHolder, type Design, type Element, type GeoFunction, type GeoNode, type Held, type HolderRef, type NodeQuantity,
+import { isRoadBase, type Curve, type CurveHolder, type Design, type Element, type GeoFunction, type GeoNode, type Held, type HolderRef, type NodeQuantity,
     type Mark, type NodeRecords, type Point, type PointHolder, type ProfileCurve, type Section, type GeometryObject } from "./v5.ts";
 
 const holderLabels = { outline: "common.outline", ridge: "drawing.ridge", valley: "drawing.valley", shore: "drawing.shore", line: "drawing.slopeLine", centerline: "objects.centerline" } as const;
@@ -77,11 +77,12 @@ export function curveParameterName(path: Address): Message | undefined {
 }
 
 export function geoHolderSlots(n: GeoNode, index: number): HolderSlot[] {
-    const slots: HolderSlot[] = [], c = n.construction, f = n.function;
+    if (isRoadBase(n)) return [];
+    const slots: HolderSlot[] = [], { id, label, construction: c, function: f } = n;
     function add(kind: HolderKind, path: Address, value: HolderValue, controlIndex: number, active = true): void {
         const property = path[0] === "function" ? path.slice(1) : path;
-        slots.push({ kind, index: controlIndex, active, key: "geo:" + n.id + "." + property.join("."), name: n.label, label: curveParameterName(path),
-            path: ["geoNodes", index, ...path], location: { kind: "geo", id: n.id, index, path }, value });
+        slots.push({ kind, index: controlIndex, active, key: "geo:" + id + "." + property.join("."), name: label, label: curveParameterName(path),
+            path: ["geoNodes", index, ...path], location: { kind: "geo", id, index, path }, value });
     }
     if (c?.type === "outline") c.outlines.forEach((value, i) => add("outline", ["construction", "outlines", i], value, i));
     if (f?.type === "coast") add("shore", ["function", "shore"], f.shore, -1);
@@ -103,10 +104,11 @@ function curveHolders(d: Design): HolderSlot[] {
 }
 
 export function geoPointSlots(n: GeoNode, index: number): PointSlot[] {
-    const slots: PointSlot[] = [], f = n.function;
+    if (isRoadBase(n)) return [];
+    const slots: PointSlot[] = [], { id, label: name, function: f } = n;
     function add(value: PointHolder, label: Message, ...path: Address): void {
-        slots.push({ name: n.label, label, path: ["geoNodes", index, ...path],
-            location: { kind: "geo", id: n.id, index, path }, value });
+        slots.push({ name, label, path: ["geoNodes", index, ...path],
+            location: { kind: "geo", id, index, path }, value });
     }
     if (f.type === "coast") add(f.harbor.center, message("drawing.harborCenter"), "function", "harbor", "center");
     if (f.type === "slope") add(f.center, message("drawing.center"), "function", "center");

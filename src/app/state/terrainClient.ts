@@ -47,7 +47,7 @@ class TerrainReceiver {
             let region = retained.get(revision) ?? this.regions.get(revision)?.deref();
             if (region) {
                 const geometry = shapeData(region.shape);
-                if (geometry?.type === "strip" && contour !== undefined) geometry.contour = contour;
+                if (geometry && geometry.type !== "outline" && contour !== undefined) geometry.contour = contour;
             }
             else {
                 if (!data) throw Error("Missing terrain element region");

@@ -3,7 +3,7 @@ import { performance } from "node:perf_hooks";
 import { readFixture, readRegressions } from "./read-fixture.ts";
 import { Project } from "../src/core/project.ts";
 import { parseDesign } from "../src/core/design/model.ts";
-import { type Design, type GeoFunction } from "../src/core/design/v5.ts";
+import { isRoadBase, type Design, type GeoFunction } from "../src/core/design/v5.ts";
 import { TerrainCache } from "../src/core/terrain/cache.ts";
 import { nodePool } from "../src/compute/nodePool.ts";
 
@@ -24,10 +24,11 @@ function time<T>(name: string, fn: () => T): T {
 }
 
 function layersByType(d: Design): { [k: string]: number; } {
-    const totals = new Map<GeoFunction["type"], number>();
+    const totals = new Map<GeoFunction<number, "resolved">["type"], number>();
     for (const node of d.geoNodes) {
         const elapsed = cache.layerTimings.get(node.id);
-        if (elapsed !== undefined) totals.set(node.function.type, (totals.get(node.function.type) ?? 0) + elapsed);
+        const type = isRoadBase(node) ? "road" : node.function.type;
+        if (elapsed !== undefined) totals.set(type, (totals.get(type) ?? 0) + elapsed);
     }
     return Object.fromEntries([...totals].map(([type, elapsed]) => [type, ms(elapsed)]));
 }

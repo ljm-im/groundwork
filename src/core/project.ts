@@ -1,11 +1,13 @@
-import { heightId } from "./design/defaults.ts";
+import { fieldPrecision, fieldSettings, heightId } from "./design/defaults.ts";
+import { displayReading } from "./design/display.ts";
 import { copyAt, type Address } from "./design/address.ts";
 import { geometryReferenceCount, geometryUsers } from "./design/curveReferences.ts";
 import { resolveDesign } from "./design/parameters.ts";
 import { validateGeo } from "./design/validateGeo.ts";
-import { type Design, type ResolvedDesign, type Point } from "./design/v5.ts";
-import { type Terrain, type Issue } from "./design/results.ts";
-import { roadProfile, type RoadProfile } from "./terrain/roadProfile.ts";
+import { isRoadBase, type Design, type ResolvedDesign, type Point } from "./design/v5.ts";
+import { type Location } from "./design/problems.ts";
+import { type Terrain, type Issue, type RoadProfile } from "./design/results.ts";
+import { roadProfile } from "./terrain/roadProfile.ts";
 import { triangulatedGround } from "./terrain/ground.ts";
 import { TerrainCache } from "./terrain/cache.ts";
 import { terrainIssues } from "./checks/terrain.ts";
@@ -19,7 +21,7 @@ export class Project {
     declare resolved: ResolvedDesign;
     declare terrain: Terrain;
     declare issues: Issue[];
-    declare objects: (RoadProfile & { id: string })[];
+    declare objects: (RoadProfile & { id: string; graded: boolean })[];
 
     private readonly cache: TerrainCache;
     private readonly pool?: WorkPool;
@@ -55,17 +57,45 @@ export class Project {
             location: { kind: "geometry", id, path: [] }, point: "point" in item ? item.point : item.curve.nodes[0].p
         }]);
         const ground = triangulatedGround(this.terrain), roads: Issue[] = [];
+        const bases = new Map(this.design.geoNodes.flatMap(n => isRoadBase(n) ? [[n.element, n.id] as const] : []));
+        const owners = new Map<string, Location & { kind: "element"; id: string }>();
+        const precision = fieldPrecision(fieldSettings(this.design.fields, heightId));
         this.objects = this.resolved.elements.map(({ id, label, object }, index) => {
-            const profile = roadProfile(object.centerline, this.terrain.grid.step, ground);
-            const missing = profile.points.find(([, , z]) => z === undefined);
-            if (missing) {
-                const [x, y] = missing;
-                roads.push({ kind: "road-undefined-height", severity: "warning", label: literal(label), element: id, point: [x, y],
-                    message: message("problems.roadUndefinedHeight"), location: { kind: "element", id, index, path: ["object", "centerline"] } });
+            const location = { kind: "element" as const, id, index, path: ["object", "centerline"] };
+            const geoNode = bases.get(id), base = geoNode === undefined ? undefined : this.terrain.roadProfiles.get(geoNode);
+            if (geoNode !== undefined) owners.set(geoNode, location);
+            const warn = (kind: string, point: Point, detail: Issue["message"]): void => {
+                roads.push({ kind, severity: "warning", label: literal(label), element: id, ...(base && { geoNode }), point, message: detail, location });
+            };
+            const profile = base?.profile;
+            if (profile) {
+                let max = .05, changed: Point | undefined;
+                for (const [x, y, z] of profile.points) {
+                    const point: Point = [x, y], elevation = ground(point);
+                    if (elevation === undefined) continue;
+                    const difference = Math.abs(elevation - z);
+                    if (difference > max) {
+                        max = difference;
+                        changed = point;
+                    }
+                }
+                if (changed) warn("road-surface-changed", changed,
+                    message("problems.roadSurfaceChanged", { value: displayReading(max, precision, "m") }));
+                return { id, graded: true, ...profile };
             }
-            return { id, ...profile };
+            const sampled = roadProfile(object.centerline, this.terrain.grid.step, ground);
+            if (base?.missing) warn("road-base-undefined", base.missing, message("problems.roadBaseUndefined"));
+            else {
+                const missing = sampled.points.find(([, , z]) => z === undefined);
+                if (missing) warn("road-undefined-height", [missing[0], missing[1]], message("problems.roadUndefinedHeight"));
+            }
+            return { id, graded: false, ...sampled };
         });
-        this.issues = [...this.structural, ...terrainIssues(this.resolved, this.terrain).filter(i => !broken.has(i.geoNode)), ...roads, ...unused];
+        const checks = terrainIssues(this.resolved, this.terrain).filter(i => !broken.has(i.geoNode)).map(issue => {
+            const location = issue.geoNode === undefined ? undefined : owners.get(issue.geoNode);
+            return location ? { ...issue, element: location.id, location } : issue;
+        });
+        this.issues = [...this.structural, ...checks, ...roads, ...unused];
     }
 
     terrainWithSamples(): Terrain {

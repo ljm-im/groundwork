@@ -39,7 +39,7 @@ type FunctionSpec = {
     writes: "any" | "height";
     reading: "none" | "point" | "neighborhood";
     readArea?: "canvas";
-    construction?: "strip";
+    construction?: "strip" | "road";
     parameters: readonly ParameterSpec[];
 };
 
@@ -65,7 +65,7 @@ const mountainLineParameters = (group: "ridges" | "valleys", label: TranslationK
     number(group + ".*.curve.nodes.*.h", "parameters.height", "field", "field", 0, { profile: true }),
     number(group + ".*.curve.nodes.*.slope", "common.slope", "m/m", .01, defaultNodeSlope, { profile: true, constraint: "positive" })
 ];
-export const functionTable: Record<GeoFunction["type"], FunctionSpec> = {
+export const functionTable: Record<GeoFunction<number, "resolved">["type"], FunctionSpec> = {
     ground: { name: "functions.ground", initial: true, writes: "any", reading: "none", parameters: [
         number("value", "common.numericValue", "field", "field", 0)
     ] },
@@ -134,7 +134,8 @@ export const functionTable: Record<GeoFunction["type"], FunctionSpec> = {
     split: { name: "functions.split", initial: false, writes: "any", reading: "neighborhood", construction: "strip", parameters: [] },
     batter: { name: "functions.batter", initial: false, writes: "height", reading: "neighborhood", construction: "strip", parameters: [
         number("grade", "parameters.batterGrade", "m/m", .01, .5, { constraint: "positive" })
-    ] }
+    ] },
+    road: { name: "objects.roadBase", initial: false, writes: "height", reading: "neighborhood", construction: "road", parameters: [] }
 };
 
 export function isBuiltinFunction(id: string): boolean {
@@ -145,7 +146,11 @@ export const markParameters = {
     scale: number("length", "parameters.length", "m", 1, 10, { constraint: "positive" })
 };
 export const objectParameters = {
-    road: { width: number("width", "objects.width", "m", .1, 3, { constraint: "positive" }) }
+    road: {
+        width: number("width", "objects.width", "m", .1, 3, { constraint: "positive" }),
+        shoulder: number("shoulder", "objects.shoulder", "m", .1, 2, { constraint: "nonnegative" }),
+        smoothing: number("smoothing", "objects.smoothing", "m", 1, 20, { constraint: "nonnegative" })
+    }
 };
 export const gridStep = number("grid.step", "parameters.sampleSpacing", "m", .25, 1, { constraint: "positive" });
 export const displaySteps = { gridUnits: 1, gridPixels: 1, coordinates: .1, coordinateUnit: "m", section: .01, length: .1 };
@@ -162,7 +167,7 @@ export function functionParameters(f: GeoFunction | GeoFunction<number, "resolve
     return functionTable[f.type].parameters.filter(p => !p.variant || f.type === "slope" && p.variant === f.kind);
 }
 
-export function canWrite(type: GeoFunction["type"], field: string): boolean {
+export function canWrite(type: keyof typeof functionTable, field: string): boolean {
     return functionTable[type].writes === "any" || field === heightId;
 }
 

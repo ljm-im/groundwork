@@ -31,22 +31,23 @@ export function evaluateStack(source: Design): TerrainStack {
 
 function resolvedStack(d: ResolvedDesign): TerrainStack {
     const { grid, regions } = layout(d), state = initialFields(d, grid);
-    const batterResiduals: Terrain["batterResiduals"] = new Map();
+    const batterResiduals: Terrain["batterResiduals"] = new Map(), roadProfiles: Terrain["roadProfiles"] = new Map();
     for (const n of d.geoNodes) {
         if (n.disabled) continue;
         const result = evaluateLayer(n, regions.get(n.id)!, state);
         applyLayer(result, n, state);
         if (result.residual) batterResiduals.set(n.id, result.residual);
+        if (result.road) roadProfiles.set(n.id, result.road);
     }
-    return { ...state, regions, batterResiduals };
+    return { ...state, regions, batterResiduals, roadProfiles };
 }
 
 export function finishTerrain(stack: TerrainStack, pool?: WorkPool): Terrain {
-    const { grid, regions, batterResiduals, fields } = stack, { values, defined } = fields[heightId];
+    const { grid, fields } = stack, { values, defined } = fields[heightId];
     const land = new Uint8Array(workBuffer(grid.size, !!pool?.size));
     for (let k = 0; k < land.length; k++) land[k] = +(values[k] > 0);
     const shore = shoreDistance(canvasFrame(grid), grid.step, land, defined, pool);
-    return { grid, fields, shore, regions, batterResiduals };
+    return { ...stack, shore };
 }
 
 export function generateTerrain(d: Design): Terrain {

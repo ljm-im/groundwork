@@ -5,9 +5,12 @@ import { type Point } from "../math/geometry.ts";
 export type Ground = (point: Point) => number | undefined;
 
 export function triangulatedGround(terrain: Terrain): Ground {
-    const { grid } = terrain, { step, width, height } = grid;
-    const west = grid.x(0), north = grid.y(0);
     const { values, defined } = terrain.fields[heightId];
+    return triangulatedSampler(terrain.grid, values, defined);
+}
+
+export function triangulatedSampler(grid: Terrain["grid"], values: Float32Array, defined: Uint8Array): Ground {
+    const { step, width, height } = grid, west = grid.x(0), north = grid.y(0);
     const east = west + (width - 1) * step, south = north - (height - 1) * step;
     return ([x, y]) => {
         if (width < 2 || height < 2 || x < west || x > east || y < south || y > north) return;

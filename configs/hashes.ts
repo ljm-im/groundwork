@@ -4,6 +4,7 @@ import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { functionTable } from "../src/core/design/functionTable.ts";
 import { parseDesign } from "../src/core/design/model.ts";
+import { isRoadBase } from "../src/core/design/v5.ts";
 import { Project } from "../src/core/project.ts";
 import { nodePool } from "../src/compute/nodePool.ts";
 
@@ -19,7 +20,7 @@ const design = parseDesign(await readFile(file, "utf8"));
 design.grid.step = step;
 if (native && functionTable.erosion.parameters.some(p => p.key[0] === "spacing"))
     for (const node of design.geoNodes)
-        if (node.function.type === "erosion") Object.assign(node.function, { spacing: step });
+        if (!isRoadBase(node) && node.function.type === "erosion") Object.assign(node.function, { spacing: step });
 
 const pool = await nodePool(threads);
 try {
