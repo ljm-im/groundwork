@@ -1,6 +1,7 @@
 import { type Design, type Point } from "./design/v5.ts";
 import { declarationLabel, fieldSettings, heightId } from "./design/defaults.ts";
 import { serializeDesign } from "./design/model.ts";
+import { flattenPath } from "./design/path.ts";
 import { type Issue, type Terrain } from "./design/results.ts";
 import { writeReliefPixels } from "./terrain/relief.ts";
 import { surfaceRules, terrainSurface } from "./terrain/surface.ts";
@@ -26,6 +27,13 @@ type ExportRoad = Element & {
     length: number;
     centerline: [number, number, number | null][];
 } & ({ graded: true; shoulder: number } | { graded: false; shoulder?: never });
+type ExportBuilding = Element & {
+    type: "object.building";
+    prompt?: string;
+    outlines: Point[][];
+    floor: number;
+    height: number;
+} & ({ graded: true; apron: number } | { graded: false; apron?: never });
 type ExportIssue = Element & Omit<Issue, "point" | "label" | "location" | "message"> & {
     message: string;
     position: [number, number, number | null];
@@ -44,14 +52,14 @@ type ExportTerrain = {
 
 export type GroundworkExport = {
     format: "groundwork-export";
-    version: 9;
+    version: 10;
     instructions: string;
     source: { design: string; sha256: string; commit: string };
     prompt: string;
     terrain: ExportTerrain;
     preview: { file: string; width: number; height: number; cellsPerPixel: number };
     marks: ExportMark[];
-    objects: ExportRoad[];
+    objects: (ExportRoad | ExportBuilding)[];
     issues: ExportIssue[];
 };
 
@@ -132,11 +140,22 @@ export async function exportProject({ design, resolved, terrain, issues, objects
         const at = position(mark.point, ground);
         return at ? [{ id: mark.id, label: mark.label, type: "mark.text", position: at }] : [];
     });
-    const objects = profiles.map(({ id, length, points, graded }, index): ExportRoad => {
-        const { label, object } = resolved.elements[index], { prompt } = design.elements[index];
-        return { id, label, type: "object.road", prompt: prompt || undefined, width: precision(object.width),
-            ...(graded ? { graded, shoulder: precision(object.shoulder) } : { graded }), length: precision(length),
-            centerline: points.map(([x, y, z]) => [precision(x), precision(y), z === undefined ? null : precision(z)]) };
+    const objects = resolved.elements.map(({ id, label, object }, index): ExportRoad | ExportBuilding => {
+        const profile = profiles[index], { graded } = profile, prompt = design.elements[index].prompt || undefined;
+        if (object.type === "building") {
+            const outlines = object.outlines.map(outline => {
+                const points = flattenPath(outline, step / 8).map(({ a }) => xy(a));
+                const [x, y] = points[0];
+                while (points.length > 1 && points.at(-1)![0] === x && points.at(-1)![1] === y) points.pop();
+                return points;
+            });
+            return { id, label, type: "object.building", prompt, outlines, floor: precision(object.floor), height: precision(object.height),
+                ...(graded ? { graded, apron: precision(object.apron) } : { graded }) };
+        }
+        if (profile.type !== "road") throw Error("Road result does not match its element");
+        return { id, label, type: "object.road", prompt, width: precision(object.width),
+            ...(graded ? { graded, shoulder: precision(object.shoulder) } : { graded }), length: precision(profile.length),
+            centerline: profile.points.map(([x, y, z]) => [precision(x), precision(y), z === undefined ? null : precision(z)]) };
     });
     const cellsPerPixel = Math.max(1, Math.ceil(Math.max(width, height) / 2048));
     const preview = {
@@ -147,7 +166,7 @@ export async function exportProject({ design, resolved, terrain, issues, objects
     writeReliefPixels(terrain, "light", pixels, cellsPerPixel);
     const [hash, previewImage] = await Promise.all([sha256(source), png(preview.width, preview.height, pixels)]);
     const metadata: GroundworkExport = {
-        format: "groundwork-export", version: 9, instructions: render(message("export.instructions")),
+        format: "groundwork-export", version: 10, instructions: render(message("export.instructions")),
         source: { design: "source/design.json", sha256: hash, commit }, prompt: design.prompt ?? "",
         terrain: terrainInfo, preview, marks, objects,
         issues: issues.map(({ point, kind, severity, message, geoNode, element, label }, i) => ({

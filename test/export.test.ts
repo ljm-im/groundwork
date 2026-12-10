@@ -14,7 +14,7 @@ import { Project } from "../src/core/project.ts";
 import { writeReliefPixels } from "../src/core/terrain/relief.ts";
 import { surfaceRules, terrainSurface } from "../src/core/terrain/surface.ts";
 import { exportProject, type GroundworkExport } from "../src/core/export.ts";
-import { fixtureMark, addLayer, polygon, rect, syntheticDesign, fixtureCurve, openCurve } from "./scenarios.ts";
+import { fixtureMark, addLayer, polygon, rect, syntheticDesign, fixtureCurve, fixtureRoad, openCurve } from "./scenarios.ts";
 import { decodePreview, readNpy, readProject, readZip } from "./exportFiles.ts";
 
 const commit = "a".repeat(40), text = new TextDecoder();
@@ -65,7 +65,7 @@ test("Export includes a deterministic ZIP32, fixed instructions and the exact au
     assert.equal(text.decode(source), expected);
     assert.deepEqual(info.source, { design: "source/design.json", sha256: digest(source), commit });
     assert.equal(info.format, "groundwork-export");
-    assert.equal(info.version, 9);
+    assert.equal(info.version, 10);
     assert.deepEqual(info.objects, []);
     assert.equal(info.instructions, "说明见同一压缩包里的 README.md。");
     assert.equal(info.prompt, prompt);
@@ -97,8 +97,9 @@ test("Road export uses the computed stations and retains undefined heights and t
         { id: "road-2", label: "同一条曲线", object: { type: "road", centerline: { ...centerline, offset: [0, 2] }, width: 3 } });
     const project = new Project(parseDesign(design));
     const info = readProject(readZip(await exportProject(project, commit, exportLocale)));
-    const profile = roadProfile(project.resolved.elements[0].object.centerline, project.terrain.grid.step, triangulatedGround(project.terrain));
-    const { id, graded, ...result } = project.objects[0];
+    const profile = roadProfile(fixtureRoad(project.resolved.elements[0].object).centerline, project.terrain.grid.step, triangulatedGround(project.terrain));
+    const { id, graded, type, ...result } = fixtureRoad(project.objects[0]);
+    assert.equal(type, "road");
     assert.equal(graded, false);
     assert.equal(id, "road-1");
     assert.deepEqual(result, profile);
@@ -106,12 +107,14 @@ test("Road export uses the computed stations and retains undefined heights and t
         id, label: "路", type: "object.road", prompt: "碎石面", width: 2.346, graded: false, length: 48.05,
         centerline: profile.points.map(([x, y, z]) => [millimeters(x), millimeters(y), z === undefined ? null : millimeters(z)])
     });
-    assert.deepEqual(info.objects[0].centerline[0], [.25, .75, 3.568]);
-    assert.deepEqual(info.objects[0].centerline.at(-1), [48.3, .75, null]);
+    const exported = info.objects[0];
+    assert(exported.type === "object.road");
+    assert.deepEqual(exported.centerline[0], [.25, .75, 3.568]);
+    assert.deepEqual(exported.centerline.at(-1), [48.3, .75, null]);
     assert.equal(Object.hasOwn(info.objects[1], "prompt"), false);
     const warning = info.issues.find(issue => issue.element === id)!;
     assert.equal(warning.kind, "road-undefined-height");
-    assert.deepEqual(warning.position, info.objects[0].centerline.find(point => point[2] === null));
+    assert.deepEqual(warning.position, exported.centerline.find(point => point[2] === null));
 });
 
 test("Road exports use the designed profile and include shoulder width only for graded roads", async () => {
@@ -127,15 +130,46 @@ test("Road exports use the designed profile and include shoulder width only for 
     setElementGrading(design, "disabled", false);
     design.geoNodes.push(addLayer(design, "cover", rect(-2, -3, 3, 4), { type: "flat", amount: 2 }));
     const project = new Project(parseDesign(design)), info = readProject(readZip(await exportProject(project, commit, exportLocale)));
-    assert.equal(info.version, 9);
-    assert.deepEqual(info.objects.map(road => [road.graded, road.shoulder, Object.hasOwn(road, "shoulder")]), [
+    assert.equal(info.version, 10);
+    const roads = info.objects.filter(road => road.type === "object.road");
+    assert.deepEqual(roads.map(road => [road.graded, road.shoulder, Object.hasOwn(road, "shoulder")]), [
         [true, 2.346, true], [false, undefined, false], [false, undefined, false]
     ]);
-    const designed = info.objects[0].centerline;
+    const designed = roads[0].centerline;
     assert(designed.every(([, , z]) => z === 4));
     assert.equal(triangulatedGround(project.terrain)([0, .5]), 6);
-    assert.equal(info.objects[2].centerline.at(-1)?.[2], null);
+    assert.equal(roads[2].centerline.at(-1)?.[2], null);
     assert(info.issues.some(issue => issue.kind === "road-base-undefined" && issue.element === "missing"));
+});
+
+test("Building export keeps authored order, millimetre geometry and completed grading", async () => {
+    const design: Design = syntheticDesign("ground");
+    const outer = fixtureCurve(design, rect(1.23456, 2.34567, 12, 14).outlines[0]);
+    const hole = fixtureCurve(design, rect(5, 6, 8, 10).outlines[0]);
+    const centerline = fixtureCurve(design, { curve: openCurve([{ p: [-7, 0] }, { p: [12, 0] }]) });
+    assert("curve" in outer && "curve" in hole && "curve" in centerline);
+    const object = { type: "building" as const, outlines: [outer, hole], floor: 6.98765, height: 9.87654, apron: 2.34567 };
+    design.elements.push(
+        { id: "courtyard", label: "回廊", prompt: "保留院子", object },
+        { id: "road", label: "道路", object: { type: "road", centerline, width: 2 } },
+        { id: "disabled", label: "禁用底座", object: { ...object, outlines: [{ ...outer, offset: [-12, 0] }] } },
+        { id: "no-base", label: "无底座", object: { ...object, outlines: [{ ...outer, offset: [0, -15] }] } },
+        { id: "missing", label: "地面不全", object: { ...object, outlines: [{ ...outer, offset: [43, 0] }] } }
+    );
+    for (const id of ["courtyard", "disabled", "missing"]) setElementGrading(design, id, true);
+    setElementGrading(design, "disabled", false);
+    const project = new Project(parseDesign(design)), files = readZip(await exportProject(project, commit, exportLocale));
+    const info = readProject(files);
+    assert.equal(info.version, 10);
+    assert.deepEqual(info.objects.map(item => item.id), design.elements.map(item => item.id));
+    const [graded, ...rest] = info.objects.filter(item => item.type === "object.building");
+    assert.deepEqual(graded, {
+        type: "object.building", id: "courtyard", label: "回廊", prompt: "保留院子", floor: 6.988, height: 9.877, graded: true, apron: 2.346,
+        outlines: [[[1.235, 2.346], [12, 2.346], [12, 14], [1.235, 14]], [[5, 6], [8, 6], [8, 10], [5, 10]]]
+    });
+    assert(rest.every(item => !item.graded && !Object.hasOwn(item, "apron")));
+    assert(info.issues.some(issue => issue.kind === "building-base-undefined" && issue.element === "missing"));
+    assert.match(text.decode(files.get("README.md")), /首层放在 `floor` 标高/);
 });
 
 test("NumPy grids carry the original Float32 bits and terrain surface types", async () => {

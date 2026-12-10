@@ -94,8 +94,9 @@ export async function checkWorkerExport(url: string, commit: string, shared: boo
         assert.deepEqual([...actual.keys()], [...expected.keys()]);
         const manifest = readProject(actual);
         assert.equal(manifest.prompt, authored);
-        assert.equal(manifest.objects[0].id, "road-1");
-        assert(manifest.objects[0].centerline.every(([, , z]) => z !== null));
+        const road = manifest.objects[0];
+        assert.equal(road.id, "road-1");
+        assert(road.type === "object.road" && road.centerline.every(([, , z]) => z !== null));
         for (const [path, data] of expected) {
             const file = actual.get(path)!;
             if (path === "preview.png") assert.deepEqual(decodePreview(file), decodePreview(data));
