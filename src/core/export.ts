@@ -25,7 +25,7 @@ type ExportRoad = Element & {
     width: number;
     length: number;
     centerline: [number, number, number | null][];
-};
+} & ({ graded: true; shoulder: number } | { graded: false; shoulder?: never });
 type ExportIssue = Element & Omit<Issue, "point" | "label" | "location" | "message"> & {
     message: string;
     position: [number, number, number | null];
@@ -44,7 +44,7 @@ type ExportTerrain = {
 
 export type GroundworkExport = {
     format: "groundwork-export";
-    version: 8;
+    version: 9;
     instructions: string;
     source: { design: string; sha256: string; commit: string };
     prompt: string;
@@ -132,9 +132,10 @@ export async function exportProject({ design, resolved, terrain, issues, objects
         const at = position(mark.point, ground);
         return at ? [{ id: mark.id, label: mark.label, type: "mark.text", position: at }] : [];
     });
-    const objects = profiles.map(({ id, length, points }, index): ExportRoad => {
+    const objects = profiles.map(({ id, length, points, graded }, index): ExportRoad => {
         const { label, object } = resolved.elements[index], { prompt } = design.elements[index];
-        return { id, label, type: "object.road", prompt: prompt || undefined, width: precision(object.width), length: precision(length),
+        return { id, label, type: "object.road", prompt: prompt || undefined, width: precision(object.width),
+            ...(graded ? { graded, shoulder: precision(object.shoulder) } : { graded }), length: precision(length),
             centerline: points.map(([x, y, z]) => [precision(x), precision(y), z === undefined ? null : precision(z)]) };
     });
     const cellsPerPixel = Math.max(1, Math.ceil(Math.max(width, height) / 2048));
@@ -146,7 +147,7 @@ export async function exportProject({ design, resolved, terrain, issues, objects
     writeReliefPixels(terrain, "light", pixels, cellsPerPixel);
     const [hash, previewImage] = await Promise.all([sha256(source), png(preview.width, preview.height, pixels)]);
     const metadata: GroundworkExport = {
-        format: "groundwork-export", version: 8, instructions: render(message("export.instructions")),
+        format: "groundwork-export", version: 9, instructions: render(message("export.instructions")),
         source: { design: "source/design.json", sha256: hash, commit }, prompt: design.prompt ?? "",
         terrain: terrainInfo, preview, marks, objects,
         issues: issues.map(({ point, kind, severity, message, geoNode, element, label }, i) => ({
