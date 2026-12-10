@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { arcHandle } from "../../src/core/edit/paths.ts";
 import { type Design, type Point } from "../../src/core/design/v5.ts";
-import { fixtureMark, addLayer, openCurve, rect, syntheticDesign, fixtureCurve } from "../scenarios.ts";
+import { terrainNode, fixtureMark, addLayer, openCurve, rect, syntheticDesign, fixtureCurve } from "../scenarios.ts";
 import { withCurveMap } from "./curveMapFixture.ts";
 
 type Page = Parameters<Parameters<typeof withCurveMap>[2]>[0];
@@ -114,7 +114,7 @@ async function assertRow(page: Page, selector: string, controls: string, count: 
 }
 
 export function checkInspectorActions(url: string): Promise<void> {
-    const d: Design = syntheticDesign(), n = d.geoNodes[1], region = n.construction;
+    const d = syntheticDesign(), n = d.geoNodes[1], region = n.construction;
     assert(region.type === "outline" && "curve" in region.outlines[0]);
     const boundary = rect(-26, -16, -5, 2).outlines[0].curve;
     d.geometry.boundary = { label: "共享的台地边界曲线", independent: true, curve: boundary };
@@ -204,7 +204,7 @@ export function checkParameterSources(url: string): Promise<void> {
         await wait(s => document.activeElement?.matches(s), amount);
         await key("Enter");
         await saved();
-        const changed = (await authored()).geoNodes[1].function;
+        const changed = terrainNode((await authored()).geoNodes[1]).function;
         assert(changed.type === "flat");
         assert.equal(changed.amount, "{input:seed} - 4");
         await undo();
@@ -236,7 +236,7 @@ export function checkParameterSources(url: string): Promise<void> {
         await click(option("mark:R.length"));
         await key("Enter");
         await saved();
-        const f = (await authored()).geoNodes[1].function;
+        const f = terrainNode((await authored()).geoNodes[1]).function;
         assert(f.type === "flat");
         assert.equal(f.feather, "{mark:R.length}");
     }, d);

@@ -29,7 +29,7 @@
     import * as i18n from "../i18n.svelte.ts";
     import { fieldSettings } from "../../core/design/defaults.ts";
     import * as session from "../state/session.svelte.ts";
-    import { type GeoNode } from "../../core/design/v5.ts";
+    import { type TerrainNode } from "../../core/design/v5.ts";
     import { geoParameter, geoParameterName, type Address } from "../../core/design/parameters.ts";
     import { parameterStep, parameterUnit } from "../../core/design/functionTable.ts";
     import { displayValue } from "../../core/design/display.ts";
@@ -38,7 +38,7 @@
 
     type Props = {
         editor: session.Editor;
-        node: GeoNode;
+        node: TerrainNode;
         address: Address;
         construction?: boolean;
     };

@@ -96,7 +96,9 @@ export function editSelectedMembers(d: Design, graph: ReturnType<typeof curveGra
             return copy ? [value, copy.value] : index === undefined ? [] : [value];
         }));
     }
-    if (group === "outlines") for (const { construction: strip } of d.geoNodes) {
+    if (group === "outlines") for (const n of d.geoNodes) {
+        if ("element" in n) continue;
+        const strip = n.construction;
         if (strip.type !== "strip" || strip.outline === undefined) continue;
         const shifted = edits.get(strip.along)?.get(strip.outline)?.index;
         if (shifted !== undefined) strip.outline = shifted;

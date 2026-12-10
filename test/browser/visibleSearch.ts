@@ -1,11 +1,10 @@
 import assert from "node:assert/strict";
 import { defaultInputRange } from "../../src/core/design/defaults.ts";
-import { type Design } from "../../src/core/design/v5.ts";
 import { fixtureMark, addLayer, rect, syntheticDesign } from "../scenarios.ts";
 import { withCurveMap } from "./curveMapFixture.ts";
 
 export function checkVisibleSearch(url: string): Promise<void> {
-    const d: Design = syntheticDesign(), [ground, terrace] = d.geoNodes;
+    const d = syntheticDesign(), [ground, terrace] = d.geoNodes;
     ground.id = "ground-key";
     ground.label = "底盘";
     terrace.id = "terrace-key";

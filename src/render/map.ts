@@ -1,4 +1,4 @@
-import { type PlacedGeoNode, type ResolvedGeoNode, type Curve, type Design, type Element, type Mark, type TextMark, type Point, type Section } from "../core/design/v5.ts";
+import { findRoadBase, type PlacedGeoNode, type ResolvedGeoNode, type Curve, type Design, type Element, type Mark, type TextMark, type Point, type Section } from "../core/design/v5.ts";
 import { geometryAt, samePointSource, type curveGraph } from "../core/design/curveReferences.ts";
 import { displaySteps, markParameters } from "../core/design/functionTable.ts";
 import { fieldPrecision, fieldSettings, heightId } from "../core/design/defaults.ts";
@@ -26,11 +26,11 @@ import { sectionHandles } from "../core/edit/controls.ts";
 import { type SnapGuide } from "../core/edit/snapping.ts";
 import { relief } from "./relief.ts";
 import { fieldFill } from "./fieldFill.ts";
-import { regionOutline } from "./regionOutline.ts";
+import { regionOutline, tracePaths } from "./regionOutline.ts";
 import { layoutText, textGap } from "./textLayout.ts";
 import { paintRoadBand, roadBandBounds, roadWidth, roadEdgeWidth } from "./roads.ts";
 
-import { type RegionShape } from "../core/design/regions.ts";
+import { shapeData, type RegionShape } from "../core/design/regions.ts";
 
 type Context = CanvasRenderingContext2D;
 export type LabelTarget = { kind: "geoNode" | "section" | "element"; id: string };
@@ -355,11 +355,11 @@ export function hasSamples(terrain: Terrain): boolean {
 }
 
 export function showsGeoBoundary(node: PlacedGeoNode, layers: MapView["layers"], empty: boolean): boolean {
-    return empty || !node.disabled && !!(layers.geoNodes || node.outline);
+    return node.construction.type !== "road" && (empty || !node.disabled && !!(layers.geoNodes || node.outline));
 }
 
 export function showsGeoRegion(node: PlacedGeoNode, layers: MapView["layers"], empty: boolean): boolean {
-    return showsGeoBoundary(node, layers, empty) || !node.disabled && !!node.fill;
+    return node.construction.type !== "road" && (showsGeoBoundary(node, layers, empty) || !node.disabled && !!node.fill);
 }
 
 export function clampMarkPoint([x, y]: Point, [left, top, right, bottom]: Box, width: number, height: number, obstacles: readonly Box[] = []): Point {
@@ -493,7 +493,7 @@ export class ProjectMap {
     }
     private drawIssueShapes(ctx: Context, view: MapView, colors: MapColors): void {
         const chosen = view.selectedIssues?.filter(issue => view.project.issues.includes(issue)) ?? [], scale = this.scale;
-        const related = objectIssues(view.project, view.selectionPaths.length === 1 ? view.selectionPaths[0][0] : null);
+        const related = objectIssues({ design: view.authored, issues: view.project.issues }, view.selectionPaths.length === 1 ? view.selectionPaths[0][0] : null);
         for (const issue of [...related.filter(i => !chosen.includes(i)), ...chosen]) {
             const active = chosen.includes(issue), elapsed = performance.now() - (view.issueStart ?? 0);
             ctx.save();
@@ -623,6 +623,7 @@ export class ProjectMap {
         }
         for (let i = design.geoNodes.length - 1; i >= 0; i--) {
             const node = design.geoNodes[i], root = { kind: "geoNode", id: node.id } as const;
+            if (node.construction.type === "road") continue;
             const selected = active.root?.kind === "geoNode" && active.root.id === node.id;
             if (selected && controlHit) {
                 yield controlHit;
@@ -805,6 +806,7 @@ export class ProjectMap {
             type === "road" || type === "centerline") return;
         const empty = !hasSamples(terrain);
         for (const node of design.geoNodes.toReversed()) {
+            if (node.construction.type === "road") continue;
             const root = { kind: "geoNode", id: node.id } as const;
             const shape = terrain.regions.get(node.id)?.shape, enabled = !node.disabled || empty;
             const visible = showsGeoRegion(node, view.layers, empty);
@@ -1016,12 +1018,37 @@ export class ProjectMap {
         const hitAt = (curve: Curve): CurveHit | undefined => hitCurve(curve, point, scale, tolerance);
         for (let i = Math.min(before, design.geoNodes.length) - 1; i >= 0; i--) {
             const node = design.geoNodes[i], shape = terrain.regions.get(node.id)?.shape;
-            if (node.disabled && !empty) continue;
+            if (node.construction.type === "road" || node.disabled && !empty) continue;
             const boundary = node.id === draft?.strip?.along || showsGeoRegion(node, layers, empty);
             const outline = nearestOutline(terrainOutlineHits(node, shape, point, scale, hitAt, boundary));
             const containing = outline ? undefined : hitFaceOutlines(shape, point);
             if (outline || containing) yield { id: node.id, outline: outline?.outline ?? containing?.[0] };
         }
+    }
+    private readonly roadBaseOutlines = new WeakMap<RegionShape, ReturnType<typeof tracePaths>>();
+    private drawRoadBases(view: MapView, colors: MapColors): void {
+        const { ctx, dpr } = this, { regions } = view.project.terrain;
+        ctx.save();
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        for (const [root] of view.selectionPaths) {
+            if (root.kind !== "element") continue;
+            const base = findRoadBase(view.authored, root.id);
+            const shape = base && !base.disabled ? regions.get(base.id)?.shape : undefined;
+            if (!shape) continue;
+            let outline = this.roadBaseOutlines.get(shape);
+            if (!outline) {
+                outline = tracePaths(shape.boundary().flat(), view.project.terrain.grid.step / (8 * Math.SQRT2));
+                this.roadBaseOutlines.set(shape, outline);
+            }
+            drawDerivedLine(ctx, colors, () => {
+                for (const { points, closed } of outline) {
+                    ctx.moveTo(...this.screen(points[0]));
+                    for (let i = 1; i < points.length; i++) ctx.lineTo(...this.screen(points[i]));
+                    if (closed) ctx.closePath();
+                }
+            });
+        }
+        ctx.restore();
     }
     private roadLayer?: OffscreenCanvas;
     private drawRoads(view: MapView, colors: MapColors): void {
@@ -1072,7 +1099,7 @@ export class ProjectMap {
             path.length === 1 && path[0].kind === "geoNode" && hasOutlinePreview(dragNodes?.get(path[0].id)?.paths) ? [path[0].id] : []));
         const movedOutlines = dragNodes && new Map<string, Path2D>();
         for (const n of d.geoNodes) {
-            if (n.disabled && !empty) continue;
+            if (n.construction.type === "road" || n.disabled && !empty) continue;
             const preview = dragNodes?.get(n.id), moved = preview && hasOutlinePreview(preview.paths) ?
                 previewOutline(preview.node.construction, g.step / 8) : undefined;
             if (!moved && !showsGeoRegion(n, view.layers, empty)) continue;
@@ -1107,7 +1134,7 @@ export class ProjectMap {
         for (const [root] of selectionBox?.paths ?? []) if (root.kind === "geoNode") outlined.add(root.id);
         for (const id of outlined) {
             const r = t.regions.get(id), state = this.outlineState(view, "geoNode", id);
-            if (!r || !state) continue;
+            if (!r || !state || shapeData(r.shape)?.type === "road") continue;
             const outline = regionOutline(r, g.step);
             strokeHighlight(ctx, colors, state, overlay.selectedWidth / scale, () => {
                 if (draggedRegions.has(id) && !view.dragCommitting) {
@@ -1118,6 +1145,7 @@ export class ProjectMap {
                 ctx.stroke(movedOutlines?.get(id) ?? outline.path);
             });
         }
+        this.drawRoadBases(view, colors);
         this.drawRoads(view, colors);
         this.drawIssueShapes(ctx, view, colors);
         ctx.restore();
@@ -1299,7 +1327,7 @@ export class ProjectMap {
             entries.push({ key: target.kind + ":" + target.id, text: name, at, left: section, box,
                 priority: dragging ? 0 : selected ? 1 : section ? 3 : target.kind === "element" ? 4 : 5, label: { ...target, point, box } });
         };
-        if (view.layers.labels) for (const n of d.geoNodes.toReversed()) if (n.showLabel && !n.disabled) {
+        if (view.layers.labels) for (const n of d.geoNodes.toReversed()) if (n.construction.type !== "road" && n.showLabel && !n.disabled) {
             const target = { kind: "geoNode", id: n.id } as const, region = terrain.regions.get(n.id);
             const origin = region && geoLabelPoint(region, terrain.grid);
             if (origin && region) {

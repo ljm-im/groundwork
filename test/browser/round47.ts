@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { syntheticDesign } from "../scenarios.ts";
+import { terrainNode, syntheticDesign } from "../scenarios.ts";
 import { withCurveMap } from "./curveMapFixture.ts";
 
 export async function checkPlatformHistory(url: string): Promise<void> {
@@ -13,7 +13,7 @@ export async function checkPlatformHistory(url: string): Promise<void> {
                 mac ? ["⌘Z", "⇧⌘Z"] : ["Ctrl+Z", "Ctrl+Y"]);
             await key("Escape");
             await evaluate(() => window.curveMapProbe.editor!.edit(d => {
-                d.geoNodes[0].label = "A";
+                terrainNode(d.geoNodes[0]).label = "A";
             }));
             await saved();
             const edited = await index();

@@ -71,7 +71,10 @@ const pickCurve = [hint(i18n.t("drawing.swapCurve"), [left], true), hint(i18n.t(
 
 export function stripDescription(d: Design, { along, outline, within }: Pick<StripDraft, "along" | "outline" | "within">): string | undefined {
     if (along === undefined) return;
-    const name = (id: string): string => i18n.t("common.quotedName", { name: d.geoNodes.find(node => node.id === id)?.label ?? id });
+    const name = (id: string): string => {
+        const node = d.geoNodes.find(n => n.id === id);
+        return i18n.t("common.quotedName", { name: node && "label" in node ? node.label : id });
+    };
     const edge = outline === undefined ? name(along) : i18n.t("inspector.stripOutlineName", { name: name(along), index: outline + 1 });
     return within === undefined ? i18n.t("inspector.along", { along: edge }) : i18n.t("inspector.alongWithin", { along: edge, within: name(within) });
 }

@@ -5,7 +5,7 @@ import { type ProjectView } from "../../core/project.ts";
 import { TerrainClient, type ProjectModel } from "./terrainClient.ts";
 import { History } from "../../core/edit/history.ts";
 import { existsSelection, holderForTarget, holderLayer, holderTarget, includesSelection, partControl,
-    placementRedrawLabel, placementSelection, pointSlotForSelection, sameSelection, selectionLayers, selectionParents, selectionPlacement, selectionPrefix, selectionType,
+    placementRedrawLabel, placementSelection, pointSlotForSelection, sameSelection, selectionLayers, selectionParents, selectionPlacement, selectionPrefix, selectionRoot, selectionType,
     validSelection, validSelectionGroup, withCurvePart,
     type HolderGroup, type HolderLayer, type PointTarget, type SelectionPath } from "../../core/edit/selection.ts";
 import { copyAt, readAt, writeAt, type Address } from "../../core/design/address.ts";
@@ -13,14 +13,14 @@ import { readDisplaySettings, saveDisplaySettings } from "./layers.ts";
 import { visibleSectionRange, type GridDisplay, type SectionRange } from "../../core/edit/display.ts";
 import { bounds, distance, type Box } from "../../core/math/geometry.ts";
 import { fieldSettings, heightId, isBuiltin } from "../../core/design/defaults.ts";
-import { defaultFollow, type Curve, type GeoNode, type GeoFunction, type PlacedGeoNode, type CurveNode, type NodeQuantity, type Section, type CurveGeometry, type PointHolder } from "../../core/design/v5.ts";
+import { defaultFollow, type Curve, type TerrainNode, type GeoFunction, type PlacedGeoNode, type CurveNode, type NodeQuantity, type Section, type CurveGeometry, type PointHolder } from "../../core/design/v5.ts";
 import { geoParameter, slotName, type Slot } from "../../core/design/parameters.ts";
 import { numberEdits, type NumberChange } from "../../core/design/numberEdit.ts";
 import { curveGraph, curveKey, curveSlotName, geometryAt, geometryIndex, geometrySlot, geometryUsers, memberLabel, placedPoint, pointSource, profileGroupForTool, profileIndex, translateCurve, type CurveSlot, type FunctionMember, type ProfileGroup } from "../../core/design/curveReferences.ts";
 import { curveNodePointUsers, curveNodeUsers, editCurve, localPoint, setCurveOverride, setCurveReference } from "../../core/edit/curveEdits.ts";
 import { type ControlPreview, type GeoControl, type GeometryTarget, copyGeometryItem, geometryItemRemovalUses, geometryPath,
     insertCurveNode, previewPoint, removeCurveNode, removeCurveSegment, removeGeometryItem } from "../../core/edit/geoControls.ts";
-import { addInput, addField, copyGeo, copyGeometry, copyHeldGeometry, defaultFunction, deleteGeo, enableGeo, holdPoint, isLastInitializer, nextId, nextName, nextSectionId, nodeIds, rangeUsers, terrainIds, removeUnusedGeometry,
+import { addInput, addField, copyGeo, copyGeometry, copyHeldGeometry, defaultFunction, deleteGeo, enableGeo, holdPoint, isLastInitializer, nextId, nextName, nextSectionId, nodeIds, rangeUsers, terrainIds, removeRoads, removeUnusedGeometry, setRoadGrading,
     parameterRemovalUses, pointMenuReference, removalUseName, removalUses, removeDeclaration, setGeometryIndependent, setPointReference, type RemovalUse } from "../../core/edit/geoNodes.ts";
 import { canCopySelection, copySelectionGroup } from "../../core/edit/selectionCopy.ts";
 import { planSelectionRemoval } from "../../core/edit/selectionRemoval.ts";
@@ -483,12 +483,12 @@ export class Editor {
     selectPath(path: SelectionPath | null, open = true, source?: "map-click"): void {
         if (this.tool !== "select") this.cancelDrawing();
         this.menu = null;
-        const root = path?.[0], previous = this.lastSelection;
+        const sourceRoot = path?.[0], root = sourceRoot && selectionRoot(this.project.design, sourceRoot), previous = this.lastSelection;
         if (this.properties && (root?.id !== previous?.id || root?.kind !== previous?.kind)) this.properties.scrollTop = 0;
         this.setSelectionPath(path, source === "map-click");
         this.selectedIssues = [];
         this.issueStart = undefined;
-        if (open && root) this.openSelectionTab(root);
+        if (open && root && root === sourceRoot) this.openSelectionTab(root);
         if (path && path.length > 1) this.revealGeometry();
     }
     private openSelectionTab({ kind }: Selection): void {
@@ -501,12 +501,21 @@ export class Editor {
         return this.selectedPaths.some(current => sameSelection(current, path));
     }
     rowSelected(kind: Selection["kind"], id: string): boolean {
-        return this.selectedPaths.some(([root]) => root.kind === kind && root.id === id);
+        const target = selectionRoot(this.project.design, { kind, id });
+        return this.selectedPaths.some(([root]) => root.kind === target.kind && root.id === target.id);
     }
     selectRow(kind: Selection["kind"], id: string, event: Pick<MouseEvent, "ctrlKey" | "metaKey" | "shiftKey">,
         visibleRows: readonly Selection[]): void {
+        const root = { kind, id }, target = selectionRoot(this.project.design, root);
+        if (root !== target) {
+            if (!event.shiftKey && !primaryModifier(event)) {
+                this.select(target, false);
+                this.showInView(target);
+            }
+            return;
+        }
         if (!this.selectedPaths.length) return this.focus(kind, id);
-        const path: SelectionPath = [{ kind, id }];
+        const path: SelectionPath = [root];
         if (event.shiftKey) this.selectRowRange(path, visibleRows);
         else if (primaryModifier(event)) this.toggleSelection(path);
         else this.focus(kind, id);
@@ -1079,10 +1088,13 @@ export class Editor {
             if (!(error instanceof DesignError)) console.error(error);
         });
     }
-    editNode(id: string, fn: (n: GeoNode) => void): Promise<void> | undefined {
+    editNode(id: string, fn: (n: TerrainNode) => void): Promise<void> | undefined {
         return this.edit(d => {
             fn(geoAt(d, id));
         });
+    }
+    setRoadGrading(id: string, enabled: boolean): Promise<void> | undefined {
+        return this.edit(d => setRoadGrading(d, id, enabled));
     }
     completeDrawing(): Promise<void> | undefined {
         if (!this.geoDraft) return;
@@ -1110,6 +1122,7 @@ export class Editor {
                 const label = nextName(d.elements.map(element => element.label), index => i18n.t("objects.roadName", { index }));
                 const curve = finishCurveDraft(d, draft)!;
                 d.elements.push({ id, label, object: { type: "road", centerline: { curve }, width: objectParameters.road.width.default } });
+                setRoadGrading(d, id, true);
                 return { kind: "element", id };
             }, () => this.changePropertyTab("road"));
         }
@@ -1169,7 +1182,7 @@ export class Editor {
                 this.focusGeometry({ kind: "outline", index: n.construction.outlines.length - 1 });
         });
     }
-    switchFunction(n: GeoNode, type: GeoFunction["type"], slope: "path" | "radial" = "path"): void | Promise<void> {
+    switchFunction(n: TerrainNode, type: GeoFunction["type"], slope: "path" | "radial" = "path"): void | Promise<void> {
         const f = geoAt(this.project.design, n.id).function, form = type === "slope" && f.type === "slope";
         if (type === f.type && (!form || f.kind === slope)) return;
         const uses = parameterRemovalUses(this.project.design, at => at.kind === "geo" && at.id === n.id && at.path[0] === "function" &&
@@ -1199,6 +1212,10 @@ export class Editor {
     }
     hoverSelectionPath(path?: SelectionPath, handle?: "in" | "out" | "arc", highlightSelected = false): void {
         if (path && (this.tool !== "select" || this.gesture || this.busy)) return;
+        if (path) {
+            const root = selectionRoot(this.project.design, path[0]);
+            if (root !== path[0]) path = [root];
+        }
         const previous = this.hoverPath;
         if (!path || !previous || path.length !== previous.length || !includesSelection(path, previous)) this.hoverPath = path;
         this.hoverHandle = handle;
@@ -1262,8 +1279,9 @@ export class Editor {
         return true;
     }
     openMenu(h: Selection, event: MouseEvent): void {
-        if (this.openSelectionMenu([h], event)) return;
-        this.select(h);
+        const root = selectionRoot(this.project.design, h);
+        if (this.openSelectionMenu([root], event)) return;
+        this.select(root, root === h);
         this.menu = contextMenuPoint(event);
     }
     openMapMenu(path: SelectionPath, event: MouseEvent, control?: GeoControl): void {
@@ -1301,7 +1319,7 @@ export class Editor {
                 if ((group === "ridges" || group === "valleys" || group === "lines" || group === "peaks") && typeof slot.path[4] === "number")
                     this.toggleSubitem(slot.id, group, slot.path[4], true);
                 const n = geoAt(this.project.resolved, slot.id), nodes = slot.resolvedPath.indexOf("nodes");
-                if (nodes >= 0) {
+                if (nodes >= 0 && n.function.type !== "road") {
                     const path = profileIndex(n.function, group as ProfileGroup, Number(slot.path[4])), index = Number(slot.resolvedPath[nodes + 1]);
                     const vertex = geometryPath(n, path)?.nodes[index];
                     if (vertex) this.selectControl({ role: "vertex", path, index, point: vertex.p });
@@ -1419,7 +1437,7 @@ export class Editor {
             return this.blockRemoval(deletionTitle(i18n.t("common.indexedName", { name: i18n.t(segment ? "common.segment" : "common.node"), index: control.index + 1 })), [
                 ...uses.parameters.map(use => this.referenceItem(use)), ...uses.points.map(slot => this.removalItem({ kind: "geometry", slot }))
             ]);
-        const source = graph.source(slot).slot.key, affected = new Map<string, GeoNode>();
+        const source = graph.source(slot).slot.key, affected = new Map<string, TerrainNode>();
         for (const candidate of graph.slots.values()) if (candidate.holder?.kind === "outline" && candidate.location.kind === "geo" &&
             graph.source(candidate).slot.key === source)
             for (const n of rangeUsers(d, candidate.location.id, geometryIndex(candidate), [curve.nodes[index].id])) affected.set(n.id, n);
@@ -1498,8 +1516,8 @@ export class Editor {
     }
     moveLabel(target: LabelTarget, offset: Point): Promise<void> | undefined {
         return this.edit(d => {
-            const items = target.kind === "element" ? d.elements : target.kind === "section" ? d.sections : d.geoNodes;
-            const item = items.find(item => item.id === target.id)!;
+            const item = target.kind === "geoNode" ? geoAt(d, target.id) :
+                (target.kind === "element" ? d.elements : d.sections).find(item => item.id === target.id)!;
             if (offset[0] || offset[1]) item.labelOffset = offset;
             else delete item.labelOffset;
             return target;
@@ -1564,7 +1582,7 @@ export class Editor {
         if (!issue) return;
         if (this.tool !== "select") this.cancelDrawing();
         this.layer("issues", true);
-        const path = this.issueSelection(issue.location);
+        const path: SelectionPath | undefined = issue.element ? [{ kind: "element", id: issue.element }] : this.issueSelection(issue.location);
         if (path) this.selectPath(path, false);
         else if (!objectIssues(this.project, this.selection).includes(issue))
             this.select(issue.geoNode ? { kind: "geoNode", id: issue.geoNode } : null, false);
@@ -1756,6 +1774,7 @@ export class Editor {
         return this.removeElement(root);
     }
     removeElement(h: Selection): void | Promise<void> {
+        h = selectionRoot(this.project.design, h);
         if (!this.canRemove(h) || !existsSelection(this.project.design, h)) return;
         if (h.kind === "geoNode") return this.removeGeo(h.id);
         if (h.kind === "input" || h.kind === "field" || h.kind === "geometry") {
@@ -1777,7 +1796,8 @@ export class Editor {
             if (items.length) return this.blockRemoval(deletionTitle(d[group].find(item => item.id === h.id)!.label), items);
         }
         return this.edit(d => {
-            d[group].splice(d[group].findIndex(item => item.id === h.id), 1);
+            if (h.kind === "element") removeRoads(d, new Set([h.id]));
+            else d[group].splice(d[group].findIndex(item => item.id === h.id), 1);
             if (this.selection?.kind === h.kind && this.selection.id === h.id) return null;
         });
     }

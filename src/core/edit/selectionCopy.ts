@@ -2,8 +2,8 @@ import { readAt, writeAt } from "../design/address.ts";
 import { geoHolderSlots, geoPointSlots, isHolderRef, refKey, type curveGraph } from "../design/curveReferences.ts";
 import { parameters } from "../design/parameters.ts";
 import { type Location } from "../design/problems.ts";
-import { type CurveHolder, type Design, type PointHolder } from "../design/v5.ts";
-import { copyGeometry, copyHeldGeometry, mapEditReferences, nextId, nextSectionId, type GeometryName } from "./geoNodes.ts";
+import { isRoadBase, type CurveHolder, type Design, type PointHolder, type RoadBase, type TerrainNode } from "../design/v5.ts";
+import { copyGeometry, copyHeldGeometry, mapEditReferences, nextId, nextSectionId, terrainIds, type GeometryName } from "./geoNodes.ts";
 import { editSelectedMembers, isFunctionMember, selectedMemberIndices } from "./memberEdits.ts";
 import { holderLayer, selectionLayers, type SelectionPath, type SelectionType } from "./selection.ts";
 
@@ -14,7 +14,7 @@ type Named = { id: string; label: string };
 type Graph = ReturnType<typeof curveGraph>;
 
 function rootCopies<T extends Named>(items: readonly T[], selected: ReadonlySet<string>, id: (used: Iterable<string>) => string,
-    name: (label: string) => string, reserved: readonly Named[] = []): Map<string, T> {
+    name: (label: string) => string, reserved: readonly { id: string }[] = []): Map<string, T> {
     const used = new Set([...items, ...reserved].map(item => item.id)), copies = new Map<string, T>();
     for (const item of items) {
         if (!selected.has(item.id)) continue;
@@ -27,7 +27,7 @@ function rootCopies<T extends Named>(items: readonly T[], selected: ReadonlySet<
     return copies;
 }
 
-function insertCopies<T extends Named>(items: readonly T[], copies: ReadonlyMap<string, T>): T[] {
+function insertCopies<T extends { id: string }>(items: readonly T[], copies: ReadonlyMap<string, T>): T[] {
     return items.flatMap(item => {
         const copy = copies.get(item.id);
         return copy ? [item, copy] : [item];
@@ -73,10 +73,14 @@ export function copySelectionGroup(d: Design, graph: Graph, paths: readonly Sele
     }
     const ids = new Set(paths.map(([root]) => root.id));
     const result = (copies: ReadonlyMap<string, Named>): SelectionPath[] =>
-        paths.map(([root]) => [{ kind: root.kind, id: copies.get(root.id)!.id }]);
+        paths.flatMap(([root]) => {
+            const copy = copies.get(root.id);
+            return copy ? [[{ kind: root.kind, id: copy.id }]] : [];
+        });
     const inside = (kind: Location["kind"], at: Location): boolean => at.kind !== "project" && at.kind === kind && ids.has(at.id);
     if (leaf.kind === "geoNode") {
-        const copies = rootCopies(d.geoNodes, ids, used => nextId(used, "geo-"), name, d.elements);
+        const nodes = d.geoNodes.filter((n): n is TerrainNode => !isRoadBase(n));
+        const copies = rootCopies(nodes, ids, used => nextId(used, "geo-"), name, [...d.elements, ...d.geoNodes.filter(isRoadBase)]);
         const held: (PointHolder | CurveHolder)[] = [];
         for (const copy of copies.values()) {
             const c = copy.construction;
@@ -107,6 +111,15 @@ export function copySelectionGroup(d: Design, graph: Graph, paths: readonly Sele
             copyHeldGeometry(d, [copy.object.centerline], at => at.kind === "element" && at.id === id, geometryName, graph);
         numericCopies(d, graph, "element", copies);
         d.elements = insertCopies(d.elements, copies);
+        const used = new Set(terrainIds(d)), bases = new Map<string, RoadBase>();
+        for (const n of d.geoNodes) {
+            const copy = isRoadBase(n) && copies.get(n.element);
+            if (!copy) continue;
+            const id = nextId(used, "base");
+            used.add(id);
+            bases.set(n.id, { ...n, id, element: copy.id });
+        }
+        d.geoNodes = insertCopies(d.geoNodes, bases);
         return result(copies);
     }
     if (leaf.kind === "mark") {

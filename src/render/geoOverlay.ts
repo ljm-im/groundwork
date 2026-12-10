@@ -102,7 +102,8 @@ export function strokeHighlight(ctx: CanvasRenderingContext2D, colors: MapColors
 }
 
 export function showsParameterGeometry(view: Pick<MapView, "layers" | "selectionPaths">, node: PlacedGeoNode): boolean {
-    return view.layers.geoNodes && !node.disabled || view.selectionPaths.some(([root]) => root.kind === "geoNode" && root.id === node.id);
+    return node.construction.type !== "road" && (view.layers.geoNodes && !node.disabled ||
+        view.selectionPaths.some(([root]) => root.kind === "geoNode" && root.id === node.id));
 }
 
 export function hasOutlinePreview(paths?: ReadonlySet<number>): boolean {

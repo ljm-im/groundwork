@@ -16,9 +16,9 @@ import { mountainProfile } from "../src/core/terrain/mountain.ts";
 import { terrainIssues } from "../src/core/checks/terrain.ts";
 import { terrainSurface } from "../src/core/terrain/surface.ts";
 import { Project } from "../src/core/project.ts";
-import { withNodeSlope, erosion, addLayer, fixtureConstruction, layer, literalCurve, placeLayer, type FixtureLayer, rect, syntheticDesign, openCurve } from "./scenarios.ts";
+import { type TerrainDesign, withNodeSlope, erosion, addLayer, fixtureConstruction, layer, literalCurve, placeLayer, type FixtureLayer, rect, syntheticDesign, openCurve } from "./scenarios.ts";
 
-function design(nodes: FixtureLayer[], step = 1): Omit<import("../src/app/types.ts").Design, "inputs"> & Pick<ResolvedDesign, "inputs"> {
+function design(nodes: FixtureLayer[], step = 1): Omit<TerrainDesign, "inputs"> & Pick<ResolvedDesign, "inputs"> {
     const d = syntheticDesign("empty");
     d.grid.step = step;
     d.geoNodes = nodes.map(n => placeLayer(d, n));

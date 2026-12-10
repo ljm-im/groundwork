@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { type Point } from "../../src/core/design/v5.ts";
 import { geometryPath } from "../../src/core/edit/geoControls.ts";
 import { mixPoint } from "../../src/core/math/geometry.ts";
-import { withNodeSlope, addLayer, literalCurve, openCurve, rect, syntheticDesign } from "../scenarios.ts";
+import { terrainNode, withNodeSlope, addLayer, literalCurve, openCurve, rect, syntheticDesign } from "../scenarios.ts";
 import { withCurveMap } from "./curveMapFixture.ts";
 
 export function checkCurvePlacements(url: string): Promise<void> {
@@ -138,7 +138,7 @@ export function checkCurvePlacements(url: string): Promise<void> {
         const [still, shifted] = await positions(["M", "B"]);
         assert.deepEqual(still, original);
         translated(placed, shifted, dx);
-        const graph = (await authored()).geoNodes.find(n => n.id === "M")!.construction;
+        const graph = terrainNode((await authored()).geoNodes.find(n => n.id === "M")!).construction;
         const source = graph.type === "outline" ? graph.outlines[0] : undefined;
         assert(source && "curve" in source);
         await page.tapLayer(shifted[0], "vertex", "B");
@@ -148,7 +148,7 @@ export function checkCurvePlacements(url: string): Promise<void> {
         assert(Math.abs(changed[0][0] - still[0][0] - dx) < .02);
         assert(Math.abs(reshaped[0][0] - shifted[0][0] - dx) < .02);
         assert.deepEqual(changed.slice(1), still.slice(1));
-        const stored = (await authored()).geoNodes.find(n => n.id === "M")!.construction;
+        const stored = terrainNode((await authored()).geoNodes.find(n => n.id === "M")!).construction;
         assert(stored.type === "outline" && "curve" in stored.outlines[0]);
         assert.deepEqual(stored.outlines[0].offset, source.offset);
 
@@ -188,7 +188,7 @@ export function checkCurvePlacements(url: string): Promise<void> {
         await paint();
         const final = await authored(), fn = page.owner(final, "M").function;
         assert(fn.type === "mountain" && fn.ridges[0].curve.nodes[0].slope === 1.5);
-        const alias = final.geoNodes.find(n => n.id === "R")!.function;
+        const alias = terrainNode(final.geoNodes.find(n => n.id === "R")!).function;
         assert(alias.type === "mountain");
         assert.deepEqual(alias.ridges[0], { ref: "{geo:M.ridges.0}" });
 

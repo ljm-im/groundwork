@@ -380,7 +380,8 @@
         const leaves = [...slots.values()].filter(s => allowed(s.key) && (kind === "field" || !s.field || typeof editor.numberEdits.get(s.key) === "number"));
         if (parent) return [{ title: i18n.render(leaves.find(s => s.owner + ":" + s.id === parent)?.name ?? i18n.t("common.properties")),
             items: leaves.filter(s => s.owner + ":" + s.id === parent).map((s): Option => {
-                const declaration = s.location.kind === "geo" ? fieldSettings(base.fields, base.geoNodes[s.location.index!].field) : undefined;
+                const node = s.location.kind === "geo" ? base.geoNodes[s.location.index!] : undefined;
+                const declaration = node && "field" in node ? fieldSettings(base.fields, node.field) : undefined;
                 const reading = s.output && s.spec ? displayValue(editor.numberEdits.get(s.key) as number,
                     parameterStep(s.spec, declaration), parameterUnit(s.spec, declaration?.unit)) : undefined;
                 return { key: s.key, name: i18n.render(s.label), icon: s.output ? "outputValue" : "property", reading };

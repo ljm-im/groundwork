@@ -67,6 +67,7 @@ export function mapSnapTargets(editor: Editor, move?: SelectionMove): MapSnapTar
     }
 
     for (const node of design.geoNodes) {
+        if (node.construction.type === "road") continue;
         const active = selected.some(root => root.kind === "geoNode" && root.id === node.id);
         const boundaries = active || empty || !node.disabled && (view.layers.geoNodes || node.outline || node.fill);
         const parameters = showsParameterGeometry(view, node);

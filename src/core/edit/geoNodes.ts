@@ -2,7 +2,7 @@ import { curveGraph, curveSlotName, geoHolderSlots, geoPointSlots, geometryAt, g
 import { type Address } from "../design/address.ts";
 import { MessageError, message, qualifiedName, sequence, type Message } from "../message.ts";
 import { quotedLocation, type Location } from "../design/problems.ts";
-import { type Design, type GeoFunction, type GeoNode, type ClosedCurve, type Curve, type CurveHolder, type Point, type PointHolder, type Strip } from "../design/v5.ts";
+import { findRoadBase, isRoadBase, type Design, type GeoFunction, type GeoNode, type TerrainNode, type ClosedCurve, type Curve, type CurveHolder, type Point, type PointHolder, type Strip } from "../design/v5.ts";
 import { declarationLabel, defaultInputRange, heightId, isBuiltin } from "../design/defaults.ts";
 import { canWrite, fillFunctionParameters, functionTable, stripWidths } from "../design/functionTable.ts";
 import { parameters, parameterUsers, readAt, referenceSlots, slotName, writeAt, type Slot } from "../design/parameters.ts";
@@ -37,7 +37,7 @@ export function nodeIds(d: Design) {
 
 export const tenth = (value: number | undefined): number => Math.round((value ?? 0) * 10) / 10;
 
-function insert(d: Design, node: GeoNode, above?: string): GeoNode {
+function insert<N extends GeoNode>(d: Design, node: N, above?: string): N {
     const index = d.geoNodes.findIndex(n => n.id === above);
     d.geoNodes.splice(index < 0 ? d.geoNodes.length : index + 1, 0, node);
     return node;
@@ -46,10 +46,11 @@ export const terrainIds = (d: Design): string[] => [...d.geoNodes, ...d.elements
 const geoId = (d: Design): string => nextId(terrainIds(d), "geo-");
 
 function identity(d: Design, name: IndexedName): { id: string; label: string; } {
-    const id = geoId(d);
-    return { id, label: name(Number(id.slice(4))) };
+    const ordinaryIds = [...d.geoNodes.filter(n => !isRoadBase(n)), ...d.elements].map(n => n.id);
+    const number = Number(nextId(ordinaryIds, "geo-").slice(4));
+    return { id: geoId(d), label: name(number) };
 }
-export function createOutline(d: Design, path: ClosedCurve, name: IndexedName, geometryName: GeometryName, above?: string): GeoNode {
+export function createOutline(d: Design, path: ClosedCurve, name: IndexedName, geometryName: GeometryName, above?: string): TerrainNode {
     return insert(d, { ...identity(d, name), field: heightId, construction: { type: "outline", outlines: [{ curve: addGeometry(d, { curve: path }, geometryName) }] },
         function: defaultFunction(d, "flat", geometryName) }, above);
 }
@@ -63,12 +64,12 @@ export function stripRange(points: readonly string[]): Strip["range"] {
     if (points.length !== 2 || points[0] === points[1]) return;
     return { from: points[0], to: points[1] };
 }
-export function createStrip(d: Design, source: StripSource, name: IndexedName): GeoNode {
+export function createStrip(d: Design, source: StripSource, name: IndexedName): TerrainNode {
     const construction = stripConstruction(source);
     return insert(d, { ...identity(d, name), field: heightId, construction,
         function: { type: source.within === undefined ? "blend" : "split" } }, source.along);
 }
-export function setStripSource(n: GeoNode, source: StripSource): void {
+export function setStripSource(n: TerrainNode, source: StripSource): void {
     if (n.construction.type === "strip") n.construction = { ...stripConstruction(source), widths: n.construction.widths };
 }
 export function mapEditReferences(formula: string, mapKey: (key: string) => string): string {
@@ -79,7 +80,7 @@ export function retargetCopiedReferences(formula: string, from: string, to: stri
     return mapEditReferences(formula, key => key === from || key.startsWith(from + ".") ? remap(key, to + key.slice(from.length)) : key);
 }
 
-export function copyGeo(d: Design, original: GeoNode, name: (label: string) => string, geometryName: GeometryName): GeoNode {
+export function copyGeo(d: Design, original: TerrainNode, name: (label: string) => string, geometryName: GeometryName): TerrainNode {
     const copy = structuredClone(original);
     copy.id = geoId(d);
     copy.label = name(copy.label);
@@ -106,23 +107,35 @@ export function enableGeo(n: GeoNode, enabled: boolean): void {
     if (enabled) delete n.disabled;
     else n.disabled = true;
 }
+export function setRoadGrading(d: Design, id: string, enabled: boolean): void {
+    const base = findRoadBase(d, id);
+    if (base) enableGeo(base, enabled);
+    else if (enabled && d.elements.some(element => element.id === id))
+        d.geoNodes.push({ id: nextId(terrainIds(d), "base"), element: id });
+}
+
+export function removeRoads(d: Design, ids: ReadonlySet<string>): void {
+    d.elements = d.elements.filter(element => !ids.has(element.id));
+    d.geoNodes = d.geoNodes.filter(n => !isRoadBase(n) || !ids.has(n.element));
+}
+
 export function reorderGeo(d: Design, id: string, index: number): void {
     const stack = d.geoNodes.filter(n => n.id !== id);
     stack.splice(index, 0, d.geoNodes.find(n => n.id === id)!);
-    const order = new Map(stack.map((n, i) => [n.id, i]));
-    for (const [i, { construction: c }] of stack.entries()) {
-        if (c.type !== "strip") continue;
-        const along = order.get(c.along), within = c.within === undefined ? undefined : order.get(c.within);
-        if ((along ?? -1) >= i || (within ?? -1) >= i) throw new MessageError("errors.stripOrder");
-        if (along !== undefined && within !== undefined && within > along) throw new MessageError(message("errors.withinAbove",
-            { within: quotedLocation(stack[within].label), along: quotedLocation(stack[along].label) }));
+    const order = new Map(stack.flatMap((n, i) => isRoadBase(n) ? [] : [[n.id, { index: i, label: n.label }] as const]));
+    for (const [i, n] of stack.entries()) {
+        if (isRoadBase(n) || n.construction.type !== "strip") continue;
+        const c = n.construction, along = order.get(c.along), within = c.within === undefined ? undefined : order.get(c.within);
+        if ((along?.index ?? -1) >= i || (within?.index ?? -1) >= i) throw new MessageError("errors.stripOrder");
+        if (along && within && within.index > along.index) throw new MessageError(message("errors.withinAbove",
+            { within: quotedLocation(within.label), along: quotedLocation(along.label) }));
     }
     d.geoNodes = stack;
 }
-type StripNode = GeoNode & { construction: Strip };
+type StripNode = TerrainNode & { construction: Strip };
 
 export function stripUsers(d: Design, id: string): StripNode[] {
-    return d.geoNodes.filter((n): n is StripNode => n.construction.type === "strip" && (n.construction.along === id || n.construction.within === id));
+    return d.geoNodes.filter((n): n is StripNode => !isRoadBase(n) && n.construction.type === "strip" && (n.construction.along === id || n.construction.within === id));
 }
 export function outlineUsers(d: Design, owner: string, index: number): StripNode[] {
     return stripUsers(d, owner).filter(({ construction: c }) => c.along === owner && c.outline === index);
@@ -132,14 +145,14 @@ export function isLastInitializer(d: Design, id: string): boolean {
 }
 
 export function removesLastInitializer(d: Design, ids: ReadonlySet<string>): boolean {
-    const initializers = d.geoNodes.filter(n => functionTable[n.function.type].initial);
+    const initializers = d.geoNodes.filter(n => !isRoadBase(n) && functionTable[n.function.type].initial);
     return !!initializers.length && initializers.every(n => ids.has(n.id));
 }
 
 export const requiredInitializer = "errors.requiredInitializer" as const;
 
 export function deleteGeo(d: Design, id: string): true | undefined {
-    if (!d.geoNodes.some(n => n.id === id)) return;
+    if (!d.geoNodes.some(n => n.id === id && !isRoadBase(n))) return;
     if (isLastInitializer(d, id)) throw new MessageError(requiredInitializer);
     requireUnused(removalUses(d, "geo", id));
     d.geoNodes = d.geoNodes.filter(n => n.id !== id);
@@ -152,8 +165,8 @@ export function rangeUsers(d: Design, owner: string, index: number, nodes: reado
 
 export type RemovalUse = { kind: "parameter"; slot: Slot } | { kind: "curve"; slot: HolderSlot } |
     { kind: "geometry"; slot: GeometryHolderSlot } |
-    { kind: "strip"; node: GeoNode; property: "inspector.stripAlong" | "inspector.stripWithin" } |
-    { kind: "output"; node: GeoNode };
+    { kind: "strip"; node: TerrainNode; property: "inspector.stripAlong" | "inspector.stripWithin" } |
+    { kind: "output"; node: TerrainNode };
 
 export function curveRemovalUses(d: Design, matches: (slot: HolderSlot) => boolean): RemovalUse[] {
     return [...curveGraph(d).references()].flatMap(({ slot, target }) =>
@@ -172,7 +185,7 @@ export function removalUses(d: Design, kind: "geo" | "input" | "field" | "geomet
     if (kind === "geo") return [...uses, ...stripUsers(d, id).map((node): RemovalUse => ({
         kind: "strip", node, property: node.construction.along === id ? "inspector.stripAlong" : "inspector.stripWithin"
     }))];
-    if (kind === "field") return [...uses, ...d.geoNodes.filter(n => n.field === id).map(node => ({ kind: "output" as const, node }))];
+    if (kind === "field") return [...uses, ...d.geoNodes.flatMap(node => !isRoadBase(node) && node.field === id ? [{ kind: "output" as const, node }] : [])];
     return uses;
 }
 
@@ -282,10 +295,10 @@ export function setPointReference(d: Design, path: Address, name: GeometryName, 
     writeAt(d, path, structuredClone(target));
 }
 
-export function allowedFunctions(n: GeoNode): ("split" | "flat" | "erosion" | "blend" | "ground" | "coast" | "mountain" | "cliff" | "islets" | "slope" | "noise" | "batter")[] {
-    return (Object.keys(functionTable) as GeoFunction["type"][]).filter(type => {
+export function allowedFunctions(n: TerrainNode): GeoFunction["type"][] {
+    return (Object.keys(functionTable) as (keyof typeof functionTable)[]).filter((type): type is GeoFunction["type"] => {
         const spec = functionTable[type];
-        return (!spec.construction || n.construction.type === spec.construction) && canWrite(type, n.field);
+        return type !== "road" && (!spec.construction || n.construction.type === spec.construction) && canWrite(type, n.field);
     });
 }
 

@@ -4,9 +4,9 @@ import { test } from "node:test";
 import { newGeometryName } from "../src/app/state/defaultNames.ts";
 import { curveGraph } from "../src/core/design/curveReferences.ts";
 import { parseDesign } from "../src/core/design/model.ts";
-import { type Design, type Point } from "../src/core/design/v5.ts";
-import { addGeometry, removalUseName, removalUses, removeUnusedGeometry } from "../src/core/edit/geoNodes.ts";
-import { holderLayer, placementSelection, type SelectionPath } from "../src/core/edit/selection.ts";
+import { findRoadBase, type Design, type Point } from "../src/core/design/v5.ts";
+import { addGeometry, removalUseName, removalUses, removeUnusedGeometry, setRoadGrading } from "../src/core/edit/geoNodes.ts";
+import { holderLayer, placementSelection, validSelection, validSelectionGroup, type SelectionPath } from "../src/core/edit/selection.ts";
 import { copySelectionGroup } from "../src/core/edit/selectionCopy.ts";
 import { planSelectionRemoval } from "../src/core/edit/selectionRemoval.ts";
 import { bounds, type Box } from "../src/core/math/geometry.ts";
@@ -14,7 +14,7 @@ import { Project } from "../src/core/project.ts";
 import { nextMapHit, ProjectMap } from "../src/render/map.ts";
 import { testProjectModel, testTerrainClient } from "./computeFixture.ts";
 import { renderMessage } from "./localization.ts";
-import { openCurve, syntheticDesign } from "./scenarios.ts";
+import { terrainNode, openCurve, syntheticDesign } from "./scenarios.ts";
 
 function roads(): { design: Design; owned: string; shared: string; independent: string; paths: SelectionPath[] } {
     const design = syntheticDesign();
@@ -51,13 +51,13 @@ test("Road removal honors width references and only prunes unused private geomet
     const use = geometryUses[0];
     assert(use.kind === "geometry");
     assert.equal(renderMessage(removalUseName(use)), "“道路 1”.中心线");
-    design.geoNodes[0].function = { type: "ground", value: "{element:road-1.width}" };
+    terrainNode(design.geoNodes[0]).function = { type: "ground", value: "{element:road-1.width}" };
     const blocked = planSelectionRemoval(design, curveGraph(design), [paths[0]]);
     assert.equal(blocked.uses.length, 1);
     assert.equal(blocked.perform, undefined);
 
     const draft = structuredClone(design);
-    draft.geoNodes[0].function = { type: "ground", value: 4 };
+    terrainNode(draft.geoNodes[0]).function = { type: "ground", value: 4 };
     planSelectionRemoval(draft, curveGraph(draft), [paths[0], paths[1], paths[3]]).perform!(draft);
     removeUnusedGeometry(design, draft);
     assert.equal(draft.geometry[owned], undefined);
@@ -66,10 +66,41 @@ test("Road removal honors width references and only prunes unused private geomet
     assert.deepEqual(parseDesign(draft).elements.map(({ id }) => id), ["road-3"]);
 });
 
+test("Road bases stay at their stack positions, copy and delete with roads, and restore as road selections", () => {
+    const { design, paths } = roads();
+    const [first, second] = design.elements;
+    design.elements[3].id = "base1";
+    setRoadGrading(design, first.id, true);
+    setRoadGrading(design, second.id, true);
+    const a = findRoadBase(design, first.id)!, b = findRoadBase(design, second.id)!;
+    assert.equal(a.id, "base2");
+    assert.deepEqual(design.geoNodes.slice(-2), [a, b]);
+    setRoadGrading(design, second.id, false);
+    assert.equal(b.disabled, true);
+    setRoadGrading(design, second.id, true);
+    assert(!Object.hasOwn(b, "disabled"));
+    setRoadGrading(design, second.id, false);
+
+    const graph = curveGraph(design), stale: SelectionPath = [{ kind: "geoNode", id: b.id }];
+    assert.deepEqual(validSelection(design, graph, stale), paths[1]);
+    assert.deepEqual(validSelectionGroup(design, graph, [paths[0], stale]), paths.slice(0, 2));
+    assert.deepEqual(copySelectionGroup(design, graph, [stale], name => name, newGeometryName), []);
+
+    const copies = copySelectionGroup(design, graph, paths.slice(0, 2), name => name + " 副本", newGeometryName);
+    const aCopy = findRoadBase(design, copies[0][0].id)!, bCopy = findRoadBase(design, copies[1][0].id)!;
+    assert.deepEqual(design.geoNodes.slice(-4), [a, aCopy, b, bCopy]);
+    assert.equal(aCopy.disabled, undefined);
+    assert.equal(bCopy.disabled, true);
+    planSelectionRemoval(design, curveGraph(design), [paths[1], copies[0]]).perform!(design);
+    assert.deepEqual(design.geoNodes.slice(-2), [a, bCopy]);
+    assert.doesNotThrow(() => parseDesign(design));
+});
+
 test("Road bands take precedence over landforms and box hits use the whole painted band", async () => {
     const { Editor } = await import("../src/app/state/session.svelte.ts");
     const { design } = roads(), editor = new Editor(testTerrainClient());
     design.elements.splice(1);
+    setRoadGrading(design, "road-1", true);
     const project = new Project(design);
     const map: ProjectMap = Object.assign(Object.create(ProjectMap.prototype), { width: 1000, height: 800, markBoxes: [] });
     map.fit(project.terrain, false);
@@ -82,6 +113,8 @@ test("Road bands take precedence over landforms and box hits use the whole paint
     const rect = (a: Point, b: Point): Box => bounds([map.screen(a), map.screen(b)]);
     assert.deepEqual(map.hitsInRect(view, rect([-23, -9], [-5, -7]), "road"), []);
     assert.deepEqual(map.hitsInRect(view, rect([-23, -11], [-5, -5]), "road"), [[root]]);
+    assert(!map.hitsInRect(view, rect([-29, -13], [-3, -3]), "geoNode").some(([root]) => root.id === "base1"));
+    assert(![...map.terrainHits(view, [-13, -5])].some(hit => hit.id === "base1"));
     const hidden = { ...view, layers: { ...view.layers, objects: false } };
     assert.equal(nextMapHit(map.objectHits(hidden, point), null)?.path[0].kind, "geoNode");
     assert.deepEqual(nextMapHit(map.objectHits({ ...hidden, selectionPaths: [[root]] }, point), [root])?.path, [root, holder]);

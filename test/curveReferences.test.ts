@@ -6,9 +6,10 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { curveGraph, geometryAt, geometryReferenceCount, geometrySlot, geometryUsers, isHolderRef, placedPoint, pointHolderName, pointSource } from "../src/core/design/curveReferences.ts";
 import { defaultInputRange } from "../src/core/design/defaults.ts";
+import { geoAt as geo } from "../src/app/state/geoTools.ts";
 import { parseDesign, serializeDesign } from "../src/core/design/model.ts";
 import { expressionGraph, resolveDesign } from "../src/core/design/parameters.ts";
-import { type Design, type Held, type Point, type PointHolder, type ResolvedDesign, type GeoNode, type CurveHolder, type NodeRecords, type Curve, type Peak } from "../src/core/design/v5.ts";
+import { type Design, type Held, type Point, type PointHolder, type ResolvedDesign, type TerrainNode, type CurveHolder, type NodeRecords, type Curve, type Peak } from "../src/core/design/v5.ts";
 import { moveHandle, moveSection } from "../src/core/edit/controls.ts";
 import { curveNodeUsers, editCurveSource, setCurveReference } from "../src/core/edit/curveEdits.ts";
 import { commitControl, controlPreview, copyGeometryItem, geometryPath, insertCurveNode, removeCurveNode, removeCurveSegment, removeGeometryItem, type GeoControl } from "../src/core/edit/geoControls.ts";
@@ -25,7 +26,7 @@ const ref = (key: string): { ref: string; } => ({ ref: "{" + key + "}" });
 const selection = (id: string): { kind: "geoNode"; id: string; } => ({ kind: "geoNode" as const, id });
 const body: GeoControl = { role: "body", path: 0, index: 0, point: [0, 0] };
 const vertex = (point: Point, path = 0, index = 0): GeoControl => ({ role: "vertex", path, index, point });
-const geo = <N extends { id: string }>(d: { geoNodes: N[] }, id: string): N => d.geoNodes.find(n => n.id === id)!;
+
 const positions = (d: ResolvedDesign, id: string, path = 0): Point[] => geometryPath(geo(d, id), path)!.nodes.map(n => n.p);
 const shifted = (points: Point[], [x, y]: Point): Point[] => points.map(([a, b]): Point => [a + x, b + y]);
 
@@ -36,7 +37,7 @@ function owned<T extends Held>(holder: T): Exclude<T, { ref: string }> {
 
 type CurveFixture = {
     d: Design;
-    t: GeoNode;
+    t: TerrainNode;
     first: CurveHolder<object>;
     peak: { offset?: Point; } & { point: string; };
     primary: CurveHolder<NodeRecords & { ease?: boolean; }>;
@@ -131,7 +132,7 @@ test("Orphans produce named warnings and unrelated edits keep them", () => {
     d.geometry.orphan = { label: "孤点", point: [12, 3] };
     d.geometry.independent = { label: "收藏点", point: [12, 3], independent: true };
     const next = structuredClone(d);
-    next.geoNodes[0].showLabel = true;
+    geo(next, next.geoNodes[0].id).showLabel = true;
     removeUnusedGeometry(d, next);
     assert.deepEqual(next.geometry, d.geometry);
     const issues = new Project(parseDesign(next)).issues.filter(i => i.kind === "unused-geometry");
@@ -409,8 +410,8 @@ test("Geometry reference count includes the independent reference and prunes one
 
 type PointFixture = {
     d: Omit<Design, "inputs"> & Pick<ResolvedDesign, "inputs">;
-    t: GeoNode;
-    m: GeoNode;
+    t: TerrainNode;
+    m: TerrainNode;
     outline: CurveHolder<object>;
     curve: Curve;
     target: { curve: string; node: string; offset: Point; };

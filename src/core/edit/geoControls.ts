@@ -1,6 +1,6 @@
 import { copyAt } from "../design/address.ts";
 import { parameters, readAt, writeAt, type Address, type Slot } from "../design/parameters.ts";
-import { type Curve, type CurveGeometry, type Design, type GeoNode, type GeometryObject, type PlacedGeoNode, type ResolvedDesign, type Held, type Point, type PointHolder, type CurveHolder, type NodeRecords, type CurveNode } from "../design/v5.ts";
+import { type Curve, type CurveGeometry, type Design, type GeoNode, type TerrainNode, type GeometryObject, type PlacedGeoNode, type ResolvedDesign, type Held, type Point, type PointHolder, type CurveHolder, type NodeRecords, type CurveNode } from "../design/v5.ts";
 import { curveGraph, geoPointSlots, geometryAt, geometryIndex, geometrySlot, geometryUsers, offsetPoint, placedPoint, pointGeometryId, profileGroupsFor, profileIndex, resolvedCurvePath, translateCurve, type CurveSlot, type FunctionMember, type PointSlot, type HolderSlot } from "../design/curveReferences.ts";
 import { editCurve, localPoint } from "./curveEdits.ts";
 import { movePointGeometry, translateHolder } from "./controls.ts";
@@ -38,7 +38,8 @@ export function geometryPath(n: CurveOwner, index: number): Curve | undefined {
     if (f.type === "coast" && index === -1) return f.shore;
 }
 
-export function curveMember(f: PlacedGeoNode["function"] | GeoNode["function"], path: number): { group: "ridges" | "valleys" | "lines"; index: number; } | undefined {
+export function curveMember(f: PlacedGeoNode["function"] | TerrainNode["function"], path: number): { group: "ridges" | "valleys" | "lines"; index: number; } | undefined {
+    if (f.type === "road") return;
     for (const group of profileGroupsFor(f)) {
         const index = profileIndex(f, group, 0) - path;
         const size = f.type === "mountain" ? (group === "valleys" ? f.valleys.length : f.ridges.length) : f.type === "slope" ? f.lines.length : 0;
@@ -150,6 +151,7 @@ function addOffset(a: Point, b: Point): Point {
 }
 
 function parameterHolder(n: GeoNode, path: number): PointHolder | undefined {
+    if ("element" in n) return;
     const f = n.function;
     if (f.type === "mountain") return f.peaks[path - f.ridges.length]?.at;
     if (f.type === "coast") return f.harbor.center;
@@ -300,7 +302,7 @@ export function geometryItemRemovalUses(d: Design, id: string, path: Address, in
     return uses;
 }
 
-export function removeGeometryItem(d: Design, n: GeoNode, path: Address, index: number): void {
+export function removeGeometryItem(d: Design, n: TerrainNode, path: Address, index: number): void {
     const items = readAt(path[0] === "construction" ? n : n.function, path);
     if (!Array.isArray(items) || !items[index]) return;
     requireUnused(geometryItemRemovalUses(d, n.id, path, index));
@@ -310,7 +312,7 @@ export function removeGeometryItem(d: Design, n: GeoNode, path: Address, index: 
         if (c.along === n.id && c.outline !== undefined && c.outline > index && c.outline <= items.length) c.outline--;
     }
 }
-export function copyGeometryItem(d: Design, n: GeoNode, path: [FunctionMember], index: number, name: GeometryName): void {
+export function copyGeometryItem(d: Design, n: TerrainNode, path: [FunctionMember], index: number, name: GeometryName): void {
     const items = readAt(n.function, path);
     if (!Array.isArray(items) || !items[index]) return;
     const { prefix, slots, belongs } = shiftGeometryReferences(d, n, path, index, 1);

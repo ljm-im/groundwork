@@ -3,8 +3,8 @@ import { type IconName } from "../icons.ts";
 import { curveParameterName, geometryAt, type curveGraph } from "../../core/design/curveReferences.ts";
 import { fieldIds, inputIds } from "../../core/design/defaults.ts";
 import { quotedLocation } from "../../core/design/problems.ts";
-import { type Design } from "../../core/design/v5.ts";
-import { selectionLayers, selectionPlacement, type SelectionPath, type SelectionType } from "../../core/edit/selection.ts";
+import { isRoadBase, type Design } from "../../core/design/v5.ts";
+import { selectionLayers, selectionPlacement, selectionRoot, type SelectionPath, type SelectionType } from "../../core/edit/selection.ts";
 import { indexedName, message, qualifiedName, type MessagePart } from "../../core/message.ts";
 import { type TranslationKey } from "../../i18n/i18n.ts";
 import { declarationName } from "./declarations.ts";
@@ -45,8 +45,12 @@ export function selectionText(type: SelectionType, count: number): {
     };
 }
 
-function rootName(d: Design, { kind, id }: SelectionPath[0]): string {
-    if (kind === "geoNode") return d.geoNodes.find(node => node.id === id)?.label ?? id;
+function rootName(d: Design, root: SelectionPath[0]): string {
+    const { kind, id } = selectionRoot(d, root);
+    if (kind === "geoNode") {
+        const node = d.geoNodes.find(n => n.id === id);
+        return node && !isRoadBase(node) ? node.label : id;
+    }
     if (kind === "element") return d.elements.find(element => element.id === id)?.label ?? id;
     if (kind === "mark") return d.marks.find(mark => mark.id === id)?.label ?? id;
     if (kind === "section") return d.sections.find(section => section.id === id)?.label ?? id;

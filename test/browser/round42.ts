@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { type Design, type Point, type CurveHolder } from "../../src/core/design/v5.ts";
 import { mapColors } from "../../src/render/palette.ts";
-import { fixtureMark, literalCurve, syntheticDesign } from "../scenarios.ts";
+import { terrainNode, fixtureMark, literalCurve, syntheticDesign } from "../scenarios.ts";
 import { withCurveMap } from "./curveMapFixture.ts";
 
 export function checkGeometryObjects(url: string): Promise<void> {
@@ -15,7 +15,7 @@ export function checkGeometryObjects(url: string): Promise<void> {
         const list = (id: string): string => "[data-select-geometry=" + JSON.stringify(id) + "]";
         const menu = ".reference-menu[aria-label=引用曲线]";
         const outline = (d: Design, id: string): CurveHolder<object> => {
-            const c = d.geoNodes.find(n => n.id === id)!.construction;
+            const c = terrainNode(d.geoNodes.find(n => n.id === id)!).construction;
             assert(c.type === "outline" && "curve" in c.outlines[0]);
             return c.outlines[0];
         };

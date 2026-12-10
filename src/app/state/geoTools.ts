@@ -1,6 +1,6 @@
 import { newGeometryName, newTerrainName } from "./defaultNames.ts";
 import * as i18n from "../i18n.svelte.ts";
-import { type Design, type NodeRecords, type Point, type ProfileCurve, type CurveNode, type GeoNode } from "../../core/design/v5.ts";
+import { isRoadBase, type Design, type NodeRecords, type Point, type ProfileCurve, type CurveNode, type RoadBase, type TerrainNode } from "../../core/design/v5.ts";
 import { heightId } from "../../core/design/defaults.ts";
 import { fillFunctionParameters } from "../../core/design/functionTable.ts";
 import { movePointGeometry } from "../../core/edit/controls.ts";
@@ -26,7 +26,7 @@ const pointTools: DrawTool[] = ["peak", "center", "geometryPoint"];
 
 export function startDrawing(e: Editor, tool: DrawTool, owner?: string, member?: number): GeoDraft {
     if (tool === "strip") {
-        const c = e.project.design.geoNodes.find(n => n.id === owner)?.construction;
+        const c = owner === undefined ? undefined : geoAt(e.project.design, owner)?.construction;
         const strip: StripDraft = { anchors: [], steps: [] };
         if (c?.type === "strip") {
             strip.along = c.along;
@@ -196,7 +196,7 @@ function pickStripPoint(e: Editor, strip: StripDraft, at: Point, alternate: bool
 function drawingSnap(e: Editor, draft: GeoDraft) {
     const { snap } = mapSnapTargets(e), { tool, owner, member, curve } = draft;
     const design = e.project.design;
-    const f = owner ? design.geoNodes.find(n => n.id === owner)?.function : undefined, group = profileGroupForTool(tool);
+    const f = owner ? geoAt(design, owner)?.function : undefined, group = profileGroupForTool(tool);
     const path = tool === "shore" ? -1 : f && group && member !== undefined ? profileIndex(f, group, member) : undefined;
     const slot = curve ? e.curves.slots.get(curve.key) : owner && path !== undefined ? geometrySlot(design, owner, path) : undefined;
     const source = slot && e.curves.source(slot).slot;
@@ -242,8 +242,8 @@ export function finishCurveDraft(d: Design, draft: GeoDraft, terrain?: Terrain):
     return nodes.at(-1)?.id;
 }
 
-export function finishDraft(d: Design, terrain: Terrain, draft: GeoDraft): GeoNode {
-    const { tool, owner, member, strip } = draft, n = d.geoNodes.find(n => n.id === owner);
+export function finishDraft(d: Design, terrain: Terrain, draft: GeoDraft): TerrainNode {
+    const { tool, owner, member, strip } = draft, n = owner === undefined ? undefined : geoAt(d, owner);
     if (strip) {
         const source = stripDraftSource(strip)!;
         if (n?.construction.type === "strip") {
@@ -407,6 +407,6 @@ export function draftPointer(e: Editor, phase: "down" | "move" | "up", raw: Poin
     if (complete) void e.completeDrawing();
     return true;
 }
-export function geoAt<N extends { id: string }>(d: { geoNodes: N[] }, id: string): N {
-    return d.geoNodes.find(n => n.id === id)!;
+export function geoAt<N extends { id: string }>(d: { geoNodes: N[] }, id: string): Exclude<N, RoadBase> {
+    return d.geoNodes.find((n): n is Exclude<N, RoadBase> => n.id === id && !isRoadBase(n))!;
 }

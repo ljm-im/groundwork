@@ -6,7 +6,7 @@ import { selectionName, selectionRows } from "../src/app/state/selectionText.ts"
 import { curveGraph, geoHolderSlots } from "../src/core/design/curveReferences.ts";
 import { serializeDesign } from "../src/core/design/model.ts";
 import { resolveDesign } from "../src/core/design/parameters.ts";
-import { type Design, type GeoNode } from "../src/core/design/v5.ts";
+import { type Design, type TerrainNode } from "../src/core/design/v5.ts";
 import { History } from "../src/core/edit/history.ts";
 import { addGeometry } from "../src/core/edit/geoNodes.ts";
 import { copySelectionGroup } from "../src/core/edit/selectionCopy.ts";
@@ -17,7 +17,7 @@ import { testTerrainClient } from "./computeFixture.ts";
 import { addLayer, fixtureCurve, fixtureMark, literalCurve, openCurve, polygon, rect, syntheticDesign } from "./scenarios.ts";
 
 const terrain = (id: string): SelectionPath => [{ kind: "geoNode", id }];
-const strip = (d: Design, id: string, along: string, outline?: number): GeoNode =>
+const strip = (d: Design, id: string, along: string, outline?: number): TerrainNode =>
     addLayer(d, id, { type: "strip", along, outline, widths: [2, 2] }, { type: "blend" });
 
 test("Selection properties list landforms in top-to-bottom stack order", () => {

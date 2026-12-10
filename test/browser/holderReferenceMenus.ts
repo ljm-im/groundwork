@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { addLayer, fixtureCurve, openCurve, rect, syntheticDesign, withNodeSlope } from "../scenarios.ts";
+import { terrainNode, addLayer, fixtureCurve, openCurve, rect, syntheticDesign, withNodeSlope } from "../scenarios.ts";
 import { withCurveMap } from "./curveMapFixture.ts";
 
 export function checkHolderMenus(url: string): Promise<void> {
@@ -63,7 +63,7 @@ export function checkHolderMenus(url: string): Promise<void> {
         assert.equal(await focusText(), "T.轮廓 3");
         await key("Enter");
         await saved();
-        const next = (await authored()).geoNodes[1].construction;
+        const next = terrainNode((await authored()).geoNodes[1]).construction;
         assert(next.type === "outline");
         assert.deepEqual(next.outlines[0], { ref: "{geo:T.construction.outlines.2}" });
         assert(await evaluate(sel => document.activeElement === document.querySelector(sel), outline));

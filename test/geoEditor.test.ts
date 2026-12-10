@@ -7,7 +7,7 @@ import { test } from "node:test";
 import { bindField, bindHeight, resolved } from "./expressionHelpers.ts";
 import assert from "node:assert/strict";
 import { fixtureOptions, readFixture } from "../configs/read-fixture.ts";
-import { fixtureCurve, fixtureMark, literalCurve, syntheticDesign, rect, addLayer } from "./scenarios.ts";
+import { terrainNode, terrainDesign, fixtureCurve, fixtureMark, literalCurve, syntheticDesign, rect, addLayer } from "./scenarios.ts";
 import { type Design, type GeoFunction, type Point } from "../src/core/design/v5.ts";
 import { resolveDesign } from "../src/core/design/parameters.ts";
 import { parseDesign, serializeDesign } from "../src/core/design/model.ts";
@@ -311,7 +311,7 @@ for (const construction of ["outline", "strip"] as const) test("Default shore an
     const saved = serializeDesign(d);
     for (const type of ["coast", "slope"] as const) {
         await editor.switchFunction(n, type);
-        const f = editor.project.design.geoNodes.find(v => v.id === n.id)!.function;
+        const f = terrainNode(editor.project.design.geoNodes.find(v => v.id === n.id)!).function;
         assert.equal(editor.tool, "select");
         assert.equal(editor.geoDraft, undefined);
         assert.equal(f.type, type);
@@ -325,7 +325,7 @@ for (const construction of ["outline", "strip"] as const) test("Default shore an
             assert.deepEqual(f.lines, []);
             if (construction === "outline") assert.deepEqual(placedPoint(editor.project.design, f.center), [-14, -8]);
             await editor.switchFunction(n, "slope", "radial");
-            const radial = editor.project.design.geoNodes.find(v => v.id === n.id)!.function;
+            const radial = terrainNode(editor.project.design.geoNodes.find(v => v.id === n.id)!).function;
             assert(radial.type === "slope" && radial.kind === "radial");
             if (construction === "outline") assert.deepEqual(placedPoint(editor.project.design, radial.center), [-14, -8]);
             await editor.navigate(false);
@@ -337,7 +337,7 @@ for (const construction of ["outline", "strip"] as const) test("Default shore an
 });
 
 test("Erosion defaults match the example parameters with unit strength", fixtureOptions("round14-coast.json"), async () => {
-    const d = parseDesign(await readFixture("round14-coast.json"));
+    const d = terrainDesign(parseDesign(await readFixture("round14-coast.json")));
     const { id, function: f } = d.geoNodes.find(n => n.function.type === "erosion")!;
     assert.deepEqual(defaultFunction(d, "erosion", newGeometryName, { id }), { ...f, strength: 1, floor: -1000 });
 });

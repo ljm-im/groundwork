@@ -15,7 +15,7 @@ import { defaultInputRange } from "../src/core/design/defaults.ts";
 import { numberEdits } from "../src/core/design/numberEdit.ts";
 import { TerrainCache } from "../src/core/terrain/cache.ts";
 import { generateTerrain } from "../src/core/terrain/terrain.ts";
-import { fixtureMark, withNodeSlope, literalCurve, addLayer, rect, syntheticDesign, openCurve, fixtureFunction } from "./scenarios.ts";
+import { terrainDesign, type TerrainDesign, fixtureMark, withNodeSlope, literalCurve, addLayer, rect, syntheticDesign, openCurve, fixtureFunction } from "./scenarios.ts";
 
 function referenceUses(d: Design, kind: Owner, id: string): string[] {
     return referenceSlots(d, kind, id).map(s => renderMessage(slotName(s)) + "（" + problemPath(s.location) + "）");
@@ -36,7 +36,7 @@ test("Arithmetic and linear fields observe precedence, signed scalars and undefi
 });
 
 test("Author inputs form one graph across stacks, array parameters and marks", () => {
-    const d: Design = syntheticDesign();
+    const d: TerrainDesign = syntheticDesign();
     d.geoNodes[1].function = { type: "ground", value: "{input:A}" };
     d.geoNodes.push(addLayer(d, "M", rect(-8, -8, 8, 8), { type: "mountain", valleys: [], peaks: [], ridges: [{
         curve: withNodeSlope(openCurve<Expression>([{ p: [0, 0], h: 2 }, { p: [2, 2], h: "{input:b}" }]), "{input:b}")
@@ -59,7 +59,7 @@ test("Author inputs form one graph across stacks, array parameters and marks", (
 });
 
 test("Format and type errors identify the authored slot and cycles name every participant", () => {
-    const d: Design = syntheticDesign(), a = d.geoNodes[0], b = d.geoNodes[1];
+    const d: TerrainDesign = syntheticDesign(), a = d.geoNodes[0], b = d.geoNodes[1];
     a.function = { type: "ground", value: "{geo:T.value} + 1" };
     b.function = { type: "slope", kind: "radial", lines: [], center: holdPoint(d, [0, 0], newGeometryName), radius: 1, value: "{geo:G.value}", rate: 0 };
     assert.throws(() => parseDesign(d), e => hasMessage("errors.cycle")(e) && errorText(e).includes("“G.数值” → “T.增量” → “G.数值”"));
@@ -127,7 +127,7 @@ test("Field parameters can feed numeric slots until their transitive value conta
 });
 
 test("Scale mark lengths are references in both directions of the numeric graph", () => {
-    const d: Design = syntheticDesign();
+    const d: TerrainDesign = syntheticDesign();
     d.marks.push(fixtureMark(d, { id: "M", kind: "scale", label: "M", point: [0, 0], follow: "map", length: "{input:A} + 1" }),
         fixtureMark(d, { id: "S", kind: "scale", label: "S", point: [0, 0], follow: "map", length: "{mark:M.length} + 2" }));
     d.geoNodes[1].function = { type: "flat", amount: "{mark:M.length}", feather: "{mark:S.length}" };
@@ -141,7 +141,7 @@ test("Scale mark lengths are references in both directions of the numeric graph"
 });
 
 test("Rounded per-layer seeds and transitive scalar inputs invalidate only their readers", () => {
-    const d: Design = createDesign(), base = d.geoNodes[0], cache = new TerrainCache();
+    const d = terrainDesign(createDesign()), base = d.geoNodes[0], cache = new TerrainCache();
     d.geoNodes.push(addLayer(d, "N", base.construction, { type: "noise", amplitude: 1, scale: 7, seed: "{input:seed}" }));
     d.inputs.seed.value = 2.6;
     const a = cache.generate(d);
@@ -164,7 +164,7 @@ test("Rounded per-layer seeds and transitive scalar inputs invalidate only their
 });
 
 test("Intermediate mountain slopes interpolate and mandatory endpoint slopes are validated", () => {
-    const d: Design = syntheticDesign(), mountain = { type: "mountain" as const, valleys: [], peaks: [], ridges: [{
+    const d: TerrainDesign = syntheticDesign(), mountain = { type: "mountain" as const, valleys: [], peaks: [], ridges: [{
         curve: openCurve([{ p: [0, 0], h: 2, slope: .5 }, { p: [2.5, 0], h: 2 }, { p: [5, 0], h: 2, slope: 1 }])
     }] };
     const m = fixtureFunction(d, mountain);
@@ -177,7 +177,7 @@ test("Intermediate mountain slopes interpolate and mandatory endpoint slopes are
 });
 
 test("Geometry inputs expose concrete defaults without changing authored height stops", () => {
-    const d: Design = syntheticDesign(), n = d.geoNodes[1];
+    const d: TerrainDesign = syntheticDesign(), n = d.geoNodes[1];
     n.function = fixtureFunction(d, { type: "slope", kind: "path", lines: [{ curve: openCurve([
         { p: [0, 0], h: 2 }, { p: [2, 0] }, { p: [8, 0], h: 10 }
     ]), ease: true }], center: [0, 0], radius: 5, value: 2, rate: -.2 });

@@ -5,11 +5,11 @@ import { isBuiltin } from "../design/defaults.ts";
 import { curveGraph, curveKey, geometryAt } from "../design/curveReferences.ts";
 import { functionTable } from "../design/functionTable.ts";
 import { type Location } from "../design/problems.ts";
-import { type Curve, type Design, type GeoNode } from "../design/v5.ts";
+import { isRoadBase, type Curve, type Design, type TerrainNode } from "../design/v5.ts";
 import { MessageError, message, type Message } from "../message.ts";
 import { curveNodesUsers, editCurveSource } from "./curveEdits.ts";
 import { geometryItemRemovalUses } from "./geoControls.ts";
-import { rangeUsers, removalUses, removesLastInitializer, type RemovalUse } from "./geoNodes.ts";
+import { rangeUsers, removalUses, removesLastInitializer, removeRoads, type RemovalUse } from "./geoNodes.ts";
 import { editSelectedMembers, isFunctionMember, selectedMemberIndices } from "./memberEdits.ts";
 import { cleanHandles, removePathSegment, segmentRemovalIndex } from "./paths.ts";
 import { selectionLayers, selectionPlacement, selectionPrefix, type HolderLayer, type SelectionPath } from "./selection.ts";
@@ -20,7 +20,7 @@ type SelectionRemoval = {
     uses: readonly RemovalUse[];
     restrictions: readonly Restriction[];
     outlines?: readonly SelectionPath[];
-    ranges?: readonly GeoNode[];
+    ranges?: readonly TerrainNode[];
     perform?: (draft: Design) => void;
 };
 
@@ -45,7 +45,7 @@ function removeElements(d: Design, paths: readonly SelectionPath[], leaf: Select
     const idOf = (path: SelectionPath): string => (kind === "geometry" ? selectionLayers(path).geometry! : path[0]).id;
     const ids = new Set(paths.map(idOf)), uses: RemovalUse[] = [], restrictions: Restriction[] = [];
     if (kind === "geo" && removesLastInitializer(d, ids)) {
-        const initializer = d.geoNodes.find(n => ids.has(n.id) && functionTable[n.function.type].initial)!;
+        const initializer = d.geoNodes.find(n => ids.has(n.id) && !isRoadBase(n) && functionTable[n.function.type].initial)!;
         restrictions.push({ path: [{ kind: "geoNode", id: initializer.id }], detail: message("dialogs.requiredInitializer") });
     }
     for (const id of ids) {
@@ -60,8 +60,8 @@ function removeElements(d: Design, paths: readonly SelectionPath[], leaf: Select
         }
     }
     return removalPlan(uses, restrictions, draft => {
-        if (kind === "geo") draft.geoNodes = draft.geoNodes.filter(n => !ids.has(n.id));
-        else if (kind === "element") draft.elements = draft.elements.filter(element => !ids.has(element.id));
+        if (kind === "geo") draft.geoNodes = draft.geoNodes.filter(n => isRoadBase(n) || !ids.has(n.id));
+        else if (kind === "element") removeRoads(draft, ids);
         else if (kind === "mark") draft.marks = draft.marks.filter(mark => !ids.has(mark.id));
         else if (kind === "section") draft.sections = draft.sections.filter(section => !ids.has(section.id));
         else {
@@ -85,7 +85,7 @@ function removeHolders(d: Design, paths: readonly SelectionPath[], group: Holder
     const selected = selectedMemberIndices(paths), address = group === "outlines" ? ["construction", "outlines"] : [group];
     for (const [id, indices] of selected) {
         const node = d.geoNodes.find(n => n.id === id);
-        if (group === "outlines" && node?.construction.type === "outline" && node.construction.outlines.length <= indices.size)
+        if (group === "outlines" && node && !isRoadBase(node) && node.construction.type === "outline" && node.construction.outlines.length <= indices.size)
             restrictions.push({ path: [{ kind: "geoNode", id }], detail: message("selection.keepOutline") });
         for (const index of indices) for (const use of geometryItemRemovalUses(d, id, address, index)) {
             const at = useLocation(use), [kind, name, member] = at.path;
@@ -139,7 +139,7 @@ function removeParts(d: Design, graph: Graph, paths: readonly SelectionPath[], s
         else if (curve.nodes[removed]) edit.nodes.add(curve.nodes[removed].id);
     }
 
-    const affected = new Map<string, GeoNode>();
+    const affected = new Map<string, TerrainNode>();
     const removedValues = new Map<string, { prefix: Location["path"]; nodes: ReadonlySet<string> }[]>();
     for (const [id, { curve, location, nodes }] of edits) {
         const remaining = curve.nodes.length - nodes.size;

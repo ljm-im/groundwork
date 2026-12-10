@@ -5,7 +5,7 @@ import { parseDesign } from "../src/core/design/model.ts";
 import { type Design } from "../src/core/design/v5.ts";
 import { TerrainCache } from "../src/core/terrain/cache.ts";
 import { generateTerrain } from "../src/core/terrain/terrain.ts";
-import { literalCurve, syntheticDesign, rect, addLayer, fixtureConstruction } from "./scenarios.ts";
+import { terrainDesign, literalCurve, syntheticDesign, rect, addLayer, fixtureConstruction } from "./scenarios.ts";
 
 function compare(cache: TerrainCache, d: Design): import("../src/core/design/results.ts").Terrain {
     const actual = cache.generate(d), expected = generateTerrain(d);
@@ -39,7 +39,7 @@ test("Incremental layers match a fresh stack byte for byte after every fixture e
     for (const [name, rule] of Object.entries(rules)) {
         const fixture = fixtures.get(name);
         assert(fixture, "Missing regression fixture " + name);
-        const d = parseDesign(fixture.text), cache = new TerrainCache();
+        const d = terrainDesign(parseDesign(fixture.text)), cache = new TerrainCache();
         const check = (): import("../src/core/design/results.ts").Terrain => compare(cache, d);
         const erosion = d.geoNodes.find(n => n.function.type === "erosion")!;
         check();

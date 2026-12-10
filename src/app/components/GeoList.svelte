@@ -21,15 +21,15 @@
             </ListRow>
         {:else}
             {@const n = row.node}
-            {@const c = n.construction}
             {@const details = row.detail!}
             <ListRow
-                icon="terrain"
-                name={n.label}
+                icon={details.baseOf === undefined ? "terrain" : "road"}
+                name={details.label}
+                description={details.baseOf === undefined ? undefined : details.name}
                 problem={problems.get(n.id)?.join("\n")}
                 {insertion}
                 rowAttributes={{ "data-stack-row": row.key }}
-                attributes={{ "data-geo-node": n.id }}
+                attributes={{ "data-geo-node": n.id, ...(details.baseOf === undefined ? {} : { "data-base-of": details.baseOf }) }}
                 muted={!!n.disabled}
                 outside={!!anchor && stack.indexOf(n) < hiddenCount}
                 referenced={editor.hoverRefs.includes(n.id)}
@@ -41,7 +41,7 @@
                 onmouseenter={() => {
                     if (dragged !== undefined || editor.tool !== "select" || editor.gesture) return;
                     editor.hoverSelection({ kind: "geoNode", id: n.id });
-                    editor.hover(c.type === "strip" ? c.within === undefined ? [c.along] : [c.along, c.within] : []);
+                    editor.hover(details.refs ?? []);
                 }}
                 onmouseleave={() => {
                     editor.hoverSelection();
@@ -49,10 +49,10 @@
                 }}
             >
                 {#snippet detail()}
-                    <small class="list-detail"><Icon name="function" builtin={isBuiltinFunction(n.function.type)} />{details.name}{#if details.amount}<span
+                    {#if details.functionType}<small class="list-detail"><Icon name="function" builtin={isBuiltinFunction(details.functionType)} />{details.name}{#if details.amount}<span
                         class="flat-amount"
                         use:flagOverflow
-                    >{details.amount}</span>{/if}</small>
+                    >{details.amount}</span>{/if}</small>{/if}
                     {#if details.along}<small class="along">{details.along}</small>{/if}
                     {#if details.field}<small class="field-detail"><Icon name="field" />{details.field}</small>{/if}
                 {/snippet}
@@ -101,7 +101,7 @@
     import { flagOverflow, referenceLabel } from "../state/numbers.ts";
     import { displayValue } from "../../core/design/display.ts";
     import { reorderGeo } from "../../core/edit/geoNodes.ts";
-    import { type Expression, type GeoNode } from "../../core/design/v5.ts";
+    import { isRoadBase, type Expression, type GeoFunction, type GeoNode, type TerrainNode } from "../../core/design/v5.ts";
     import { matchesSearch, terrainStack } from "../state/inspector.ts";
     import { designProblemText } from "../state/designMessages.ts";
     import { stripDescription } from "../state/mapText.ts";
@@ -130,29 +130,41 @@
         return result;
     });
     let rows = $derived.by(() => {
-        const matches = order.filter(r => r.node && r.detail && matchesSearch(editor.terrainFilter, r.node.label,
+        const matches = order.filter(r => r.node && r.detail && matchesSearch(editor.terrainFilter, r.detail.label,
             r.detail.name, r.detail.amount, r.detail.along, r.detail.field));
         return matches.length ? order.filter(row => !row.node || matches.includes(row)) : [];
     });
-    let visibleRows = $derived(rows.flatMap(row => row.node ? [{ kind: "geoNode" as const, id: row.node.id }] : []));
+    let visibleRows = $derived(rows.flatMap(row => row.node && !isRoadBase(row.node) ? [{ kind: "geoNode" as const, id: row.node.id }] : []));
     let mark = $state("");
     let dragged: string | null | undefined;
     let insertion: { index: number; viewport: string | null; at: number } | undefined;
     function rowDetail(n: GeoNode): {
+        label: string;
         name: string;
-        amount: string | undefined;
-        along: string | undefined;
-        field: string | undefined;
+        baseOf?: string;
+        functionType?: GeoFunction["type"];
+        refs?: string[];
+        amount?: string;
+        along?: string;
+        field?: string;
     } {
+        if (isRoadBase(n)) return {
+            label: d.elements.find(element => element.id === n.element)?.label ?? n.element,
+            name: i18n.t("objects.roadBase"),
+            baseOf: n.element
+        };
         const c = n.construction, f = n.function;
         return {
+            label: n.label,
             name: i18n.t(functionTable[f.type].name),
+            functionType: f.type,
+            refs: c.type === "strip" ? c.within === undefined ? [c.along] : [c.along, c.within] : [],
             amount: f.type === "flat" ? flatAmount(n, f.amount) : undefined,
             along: c.type === "strip" ? stripDescription(d, c) : undefined,
             field: n.field !== heightId ? declarationName(d, "field", n.field) ?? i18n.t("errors.missingField", { id: n.field }) : undefined
         };
     }
-    function flatAmount(n: GeoNode, authored: Expression | undefined): string {
+    function flatAmount(n: TerrainNode, authored: Expression | undefined): string {
         const p = geoParameter(n, ["function", "amount"]);
         if (!p || p.type === "geometry") return "";
         const value = authored ?? parameterDefault(p, n.id);

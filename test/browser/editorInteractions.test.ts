@@ -13,14 +13,14 @@ import { ProjectMap } from "../../src/render/map.ts";
 import { mapColors } from "../../src/render/palette.ts";
 import { geoLabelPoint } from "../../src/render/labelLayout.ts";
 import { type Point, type GeoFunction } from "../../src/core/design/v5.ts";
-import { fixtureMark, literalCurve, addLayer, rect, syntheticDesign } from "../scenarios.ts";
+import { terrainNode, terrainDesign, fixtureMark, literalCurve, addLayer, rect, syntheticDesign } from "../scenarios.ts";
 import { checkProfilesAndLabels } from "./round41.ts";
 import { checkVisibleSearch } from "./visibleSearch.ts";
 import { createBrowserServer, startChromium } from "./chromium.ts";
 import { installPickers } from "./filePickers.ts";
 import { checkAbout, checkAppearance, checkCompactSave, checkFileMenu } from "./appearance.ts";
 import { checkStripSelection } from "./stripSelection.ts";
-import { checkRoadEditing } from "./roadEditing.ts";
+import { checkRoadEditing, checkRoadGrading } from "./roadEditing.ts";
 import { checkBoxSelection } from "./boxSelection.ts";
 import { checkListSelection } from "./listSelection.ts";
 import { checkSelectionGroups } from "./selectionGroups.ts";
@@ -60,6 +60,7 @@ test("Editor interactions in Chromium", async t => {
         await t.test("Selection groups in Chromium", () => checkSelectionGroups(url));
         await t.test("Box selection in Chromium", () => checkBoxSelection(url));
         await t.test("Road drawing, inspection, map selection and editing in Chromium", () => checkRoadEditing(url));
+        await t.test("Road grading, terrain stack and Worker parity in Chromium", () => checkRoadGrading(url));
         await t.test("List ranges and group disable in Chromium", () => checkListSelection(url));
         await t.test("Map and inspector issues in Chromium", () => checkMapIssues(url));
         await t.test("Curve editing in Chromium", () => checkCurveEditing(url));
@@ -320,18 +321,18 @@ async function checkEditor(url: string): Promise<void> {
         await key("s", 2);
         await saved();
         assert(await evaluate(s => document.activeElement?.matches(s), prompt));
-        assert.equal(parseDesign(await disk(), true).geoNodes.find(n => n.id === "T")?.prompt, "场地描述");
+        assert.equal(terrainDesign(parseDesign(await disk(), true)).geoNodes.find(n => n.id === "T")?.prompt, "场地描述");
         await key("Tab");
         await saved();
-        const renamed = parseDesign(await disk(), true).geoNodes.find(n => n.id === "T");
+        const renamed = terrainDesign(parseDesign(await disk(), true)).geoNodes.find(n => n.id === "T");
         assert.equal(renamed?.label, "新台");
         assert.equal(renamed?.prompt, "场地描述");
         await click("#undo");
         await saved();
-        assert.equal(parseDesign(await disk(), true).geoNodes.find(n => n.id === "T")?.prompt, undefined);
+        assert.equal(terrainDesign(parseDesign(await disk(), true)).geoNodes.find(n => n.id === "T")?.prompt, undefined);
         await click("#redo");
         await saved();
-        assert.equal(parseDesign(await disk(), true).geoNodes.find(n => n.id === "T")?.prompt, "场地描述");
+        assert.equal(terrainDesign(parseDesign(await disk(), true)).geoNodes.find(n => n.id === "T")?.prompt, "场地描述");
 
         console.log("A pending name survives another edit");
         await panel("inputs");
@@ -343,7 +344,7 @@ async function checkEditor(url: string): Promise<void> {
         await idle();
         await saved();
         assert.equal(parseDesign(await disk(), true).inputs.seed.value, 32);
-        assert.equal(parseDesign(await disk(), true).geoNodes.find(n => n.id === "T")?.label, "新台");
+        assert.equal(terrainDesign(parseDesign(await disk(), true)).geoNodes.find(n => n.id === "T")?.label, "新台");
         assert.deepEqual(await evaluate(s => {
             const input = document.querySelector<HTMLInputElement>(s)!;
             return [document.activeElement === input, input.value];
@@ -380,7 +381,7 @@ async function checkEditor(url: string): Promise<void> {
         await key("Enter");
         await idle();
         await saved();
-        const bound = parseDesign(await disk(), true).geoNodes.find(n => n.id === "T")?.function;
+        const bound = terrainDesign(parseDesign(await disk(), true)).geoNodes.find(n => n.id === "T")?.function;
         assert(bound?.type === "flat" && bound.amount === "{input:A}", JSON.stringify(bound) + " " + await text("#properties [role=alert]"));
         await click("#properties .numeric-face [data-ref=\"input:A\"]");
         await wait(() => {
@@ -452,7 +453,7 @@ async function checkEditor(url: string): Promise<void> {
         assert.equal(await text("[data-parameter$=\".function.rate\"] .numeric-face"), "-0.19");
         await choose("坡面形式", "沿路径");
         await saved();
-        const slope = parseDesign(await disk(), true).geoNodes.find(n => n.id === "T")?.function;
+        const slope = terrainDesign(parseDesign(await disk(), true)).geoNodes.find(n => n.id === "T")?.function;
         assert(slope?.type === "slope" && slope.kind === "path");
         assert.deepEqual(slope.lines, []);
 
@@ -792,7 +793,7 @@ async function checkEditor(url: string): Promise<void> {
         await choose("函数", "山脉");
         await compareFinish(() => click("button[aria-label=添加山脊]"), false);
         const originalRidge = await disk();
-        const ridgeOf = (bytes: string): GeoFunction => parseDesign(bytes, true).geoNodes.findLast(node => node.function.type === "mountain")!.function;
+        const ridgeOf = (bytes: string): GeoFunction => terrainDesign(parseDesign(bytes, true)).geoNodes.findLast(node => node.function.type === "mountain")!.function;
         async function actionTip(label: string, member?: number): Promise<string> {
             const subitem = member === undefined ? "" : ".subitem:nth-child(" + member + " of .subitem) > .subitem-heading ";
             const selector = subitem + "button[aria-label=" + JSON.stringify(label) + "]";
@@ -927,7 +928,7 @@ async function checkEditor(url: string): Promise<void> {
         await selected();
         await idle();
         await saved();
-        const circleDesign = parseDesign(await disk());
+        const circleDesign = terrainDesign(parseDesign(await disk()));
         const circle = circleDesign.geoNodes.find(n => !project.design.geoNodes.some(original => original.id === n.id));
         assert(circle?.construction.type === "outline");
         const [circleBoundary] = circle.construction.outlines.map(holder => literalCurve(circleDesign, holder));
@@ -957,7 +958,7 @@ async function checkEditor(url: string): Promise<void> {
         await idle();
         await saved();
         await selected();
-        const strip = parseDesign(await disk()).geoNodes.find(n => n.construction.type === "strip")!.construction;
+        const strip = terrainDesign(parseDesign(await disk())).geoNodes.find(n => n.construction.type === "strip")!.construction;
         assert(strip.type === "strip");
         assert.equal(strip.along, "B");
         assert.equal(strip.within, "A");
@@ -983,7 +984,7 @@ async function checkEditor(url: string): Promise<void> {
         await click(".context-menu [data-option=insert-node]");
         await idle();
         await saved();
-        const nextDesign = parseDesign(await disk()), changed = nextDesign.geoNodes.find(n => n.id === "A")!.construction;
+        const nextDesign = terrainDesign(parseDesign(await disk())), changed = nextDesign.geoNodes.find(n => n.id === "A")!.construction;
         assert(changed.type === "outline" && literalCurve(nextDesign, changed.outlines[0]).nodes.length === 5);
         const inserted = literalCurve(nextDesign, changed.outlines[0]).nodes[1].p;
         assert(Math.abs(inserted[0] + 17) * camera.scale <= 1, JSON.stringify(inserted));
@@ -1037,7 +1038,7 @@ async function checkEditor(url: string): Promise<void> {
         await browser.mouse("mouseReleased", ...to);
         await idle();
         await saved();
-        const afterLabel = await disk(), original = parseDesign(beforeLabel).geoNodes.find(n => n.id === "A")!, moved = parseDesign(afterLabel).geoNodes.find(n => n.id === "A")!;
+        const afterLabel = await disk(), original = terrainDesign(parseDesign(beforeLabel)).geoNodes.find(n => n.id === "A")!, moved = terrainDesign(parseDesign(afterLabel)).geoNodes.find(n => n.id === "A")!;
         assert.deepEqual(moved.construction, original.construction);
         assert(moved.labelOffset && Math.hypot(moved.labelOffset[0] - 9, moved.labelOffset[1] - 4) < .2, JSON.stringify(moved.labelOffset));
         assert.equal(await evaluate(() => document.querySelector("[data-geo-node=A]")?.getAttribute("aria-pressed")), "true");
@@ -1078,7 +1079,7 @@ async function checkEditor(url: string): Promise<void> {
         assert(beforeScroll > 0);
         await keyboardStep("#properties button[aria-label=增大数值]");
         assert.equal(await scroll(), beforeScroll);
-        assert.equal(parseDesign(await disk(), true).geoNodes[0].function.type, "ground");
+        assert.equal(terrainNode(parseDesign(await disk(), true).geoNodes[0]).function.type, "ground");
         assert.equal(await text("#properties button.numeric-face[aria-label=数值]"), "4.1");
     }
     finally {

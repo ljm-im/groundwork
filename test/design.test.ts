@@ -17,7 +17,7 @@ import { declarationName } from "../src/app/state/declarations.ts";
 import { DesignError, quotedLocation } from "../src/core/design/problems.ts";
 import { generateTerrain } from "../src/core/terrain/terrain.ts";
 import { Project } from "../src/core/project.ts";
-import { fixtureMark, fixtureSection, syntheticDesign, rect, addLayer, polygon, literalCurve, fixtureCurve } from "./scenarios.ts";
+import { terrainNode, terrainDesign, type TerrainDesign, fixtureMark, fixtureSection, syntheticDesign, rect, addLayer, polygon, literalCurve, fixtureCurve } from "./scenarios.ts";
 
 test("Version five opens atomically and older formats have a common version error", () => {
     const d = syntheticDesign(), bytes = serializeDesign(d);
@@ -95,7 +95,7 @@ test("Strips validate their sources, outline and range against the stack", () =>
 });
 
 test("Peak height has its own numeric address and its position is a coordinate", () => {
-    const d: Design = syntheticDesign(), n = d.geoNodes[1], at = [-18, -10] satisfies [number, number];
+    const d: TerrainDesign = syntheticDesign(), n = d.geoNodes[1], at = [-18, -10] satisfies [number, number];
     n.function = { type: "mountain", valleys: [], ridges: [], peaks: [{ at: holdPoint(d, at, newGeometryName), height: "{input:A} + 10", radius: 3, scale: 1, noise: 0 }] };
     d.inputs.B = { label: "B", value: "{geo:T.peaks.0.height}", range: [0, 30, 1] };
     const parsed = parseDesign(serializeDesign(d)), resolved = resolveDesign(parsed);
@@ -152,7 +152,7 @@ test("Expressions reject unsupported reference namespaces", () => {
 });
 
 test("Labels omit their defaults and marks round-trip with expressions and anchors", () => {
-    const d: Design = syntheticDesign();
+    const d = syntheticDesign();
     d.sections.push(fixtureSection(d, { id: "S", label: "S", points: [[0, 0], [1, 1]] }));
     d.marks.push(fixtureMark(d, { id: "M", kind: "scale", label: "M", point: [1, 1], follow: "screen", length: "{input:A} + 3" }),
         fixtureMark(d, { id: "T", kind: "text", label: "T", point: [3, 2], follow: "map", showValue: true }));
@@ -164,7 +164,7 @@ test("Labels omit their defaults and marks round-trip with expressions and ancho
     assert.equal(serializeDesign(d), defaults);
     d.geoNodes[0].showLabel = true;
     others.forEach(item => item.showLabel = false);
-    const bytes = serializeDesign(d), saved = parseDesign(bytes), numeric = resolveDesign(saved);
+    const bytes = serializeDesign(d), saved = terrainDesign(parseDesign(bytes)), numeric = resolveDesign(saved);
     assert.equal(serializeDesign(parseDesign(saved)), bytes);
     assert.equal(saved.geoNodes[0].showLabel, true);
     assert.equal(saved.geoNodes[1].showLabel, undefined);
@@ -212,7 +212,7 @@ test("Map names save and validate finite two-coordinate offsets", () => {
     d.geoNodes[0].labelOffset = [2, -3];
     d.sections[0].labelOffset = [.25, .25];
     const reopened = parseDesign(serializeDesign(d));
-    assert.deepEqual(reopened.geoNodes[0].labelOffset, [2, -3]);
+    assert.deepEqual(terrainNode(reopened.geoNodes[0]).labelOffset, [2, -3]);
     assert.deepEqual(reopened.sections[0].labelOffset, [.25, .25]);
     for (const owner of [d.geoNodes[0], d.sections[0]]) {
         for (const invalid of [null, [1], [1, 2, 3], [Infinity, 2], [1, NaN], ["1", 2], Array(2)]) {
@@ -233,7 +233,7 @@ test("Built-in seed and ranges materialize while zero-radius harbor parameters s
     const raw = JSON.parse(serializeDesign(d));
     delete raw.inputs.seed;
     delete raw.inputs.A.range;
-    const hydrated = parseDesign(raw), f = hydrated.geoNodes.at(-1)!.function;
+    const hydrated = parseDesign(raw), f = terrainNode(hydrated.geoNodes.at(-1)!).function;
     assert.deepEqual(hydrated.inputs.seed, { value: 1, range: [-10000, 10000, 1] });
     assert.deepEqual(hydrated.inputs.A.range, [-10000, 10000, .1]);
     assert(f.type === "coast");
@@ -275,7 +275,7 @@ test("Built-in declaration metadata comes from the editor without entering the d
     assert.equal(declarationName(parsed, "input", "seed"), "种子");
     assert.equal(declarationName(parsed, "field", "height"), "高度");
     assert.deepEqual(fieldSettings(parsed.fields, "height"), { unit: "m", precision: .1 });
-    assert.equal(parsed.geoNodes[0].field, "height");
+    assert.equal(terrainNode(parsed.geoNodes[0]).field, "height");
     assert.throws(() => parseDesign({ ...d, fields: { height: { label: "高度", unit: "m" } } }), /fields.height/);
     assert.throws(() => parseDesign({ ...d, fields: { A: { unit: "m" } } }), /fields.A.label/);
     assert.throws(() => removeDeclaration(parsed, "field", "height"), hasMessage("errors.builtinField", { name: message("builtin.field.height") }));

@@ -1,11 +1,11 @@
 import assert from "node:assert/strict";
-import { type GeoNode, type Point } from "../../src/core/design/v5.ts";
+import { type TerrainNode, type Point } from "../../src/core/design/v5.ts";
 import { type StripHit } from "../../src/core/edit/types.ts";
 import { distance } from "../../src/core/math/geometry.ts";
 import { shapePath } from "../../src/core/edit/paths.ts";
 import { Project } from "../../src/core/project.ts";
 import { mapColors } from "../../src/render/palette.ts";
-import { addLayer, rect, syntheticDesign } from "../scenarios.ts";
+import { terrainNode, addLayer, rect, syntheticDesign } from "../scenarios.ts";
 import { withCurveMap, type Stroke } from "./curveMapFixture.ts";
 import { withLayeredMap } from "./layeredMapFixture.ts";
 
@@ -30,8 +30,8 @@ export async function checkStripSelection(url: string): Promise<void> {
         }
         async function assertStrip(along: string, within?: string): Promise<void> {
             const doc = await authored();
-            const node = doc.geoNodes.find(n => n.construction.type === "strip")!;
-            assert(node.construction.type === "strip");
+            const node = doc.geoNodes.find(n => "construction" in n && n.construction.type === "strip")!;
+            assert("construction" in node && node.construction.type === "strip");
             assert.equal(node.construction.along, along);
             assert.equal(node.construction.within, within);
             assert.equal(node.construction.outline, undefined);
@@ -116,7 +116,7 @@ async function checkStripOutlines(url: string): Promise<void> {
             const hit = window.curveMapProbe.editor!.geoDraft?.strip?.hovered;
             return hit && { ...hit };
         });
-        const readStrip = async (): Promise<GeoNode> => (await authored()).geoNodes.find(n => n.id === "B")!;
+        const readStrip = async (): Promise<TerrainNode> => terrainNode((await authored()).geoNodes.find(n => n.id === "B")!);
         async function region(id: string): Promise<void> {
             await click("[data-geo-node=" + id + "]");
             await click("[data-property-tab=region]");

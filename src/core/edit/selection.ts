@@ -2,7 +2,7 @@ import { fieldSettings } from "../design/defaults.ts";
 import { type Address } from "../design/address.ts";
 import { curveGraph, geoPointSlots, geometryAt, markPointSlot, pointGeometryId, profileIndex, sectionPointSlot, type CurveSlot, type PointSlot } from "../design/curveReferences.ts";
 import { neighbor, pathHandle } from "../design/path.ts";
-import { type Curve, type Design, type GeoNode, type PlacedGeoNode, type PointHolder } from "../design/v5.ts";
+import { isRoadBase, type Curve, type Design, type GeoNode, type PlacedGeoNode, type PointHolder } from "../design/v5.ts";
 import { arcHandle } from "./paths.ts";
 import { controlOwner, curveMember, type GeoControl, type GeometryTarget } from "./geoControls.ts";
 import { type HolderGroup, type HolderLayer, type PointTarget, type Selection } from "./types.ts";
@@ -81,6 +81,7 @@ export function geometrySelectionPath(path: SelectionPath): SelectionPath {
 type TerrainObject = GeoNode | PlacedGeoNode;
 
 export function holderForTarget(n: TerrainObject, { kind, index }: GeometryTarget): HolderLayer | undefined {
+    if ("element" in n || n.construction.type === "road") return;
     if (kind === "outline") return holderLayer("outlines", index);
     const f = n.function;
     if (kind === "parameter") {
@@ -95,6 +96,7 @@ export function holderForTarget(n: TerrainObject, { kind, index }: GeometryTarge
 }
 
 export function holderTarget(n: TerrainObject, { group, index }: HolderLayer): GeometryTarget | undefined {
+    if ("element" in n) return;
     const f = n.function;
     switch (group) {
         case "outlines": return n.construction.type === "outline" && n.construction.outlines[index] ? { kind: "outline", index } : undefined;
@@ -171,9 +173,15 @@ export function placementSelection(design: Design, graph: ReturnType<typeof curv
     return holder ? [root, holder, layer] : [root, layer];
 }
 
+export function selectionRoot(design: Design, root: Selection): Selection {
+    if (root.kind !== "geoNode") return root;
+    const node = design.geoNodes.find(n => n.id === root.id);
+    return node && isRoadBase(node) ? { kind: "element", id: node.element } : root;
+}
+
 export function existsSelection(design: Design, root: Selection): boolean {
     switch (root.kind) {
-        case "geoNode": return design.geoNodes.some(n => n.id === root.id);
+        case "geoNode": return design.geoNodes.some(n => n.id === root.id && !isRoadBase(n));
         case "element": return design.elements.some(element => element.id === root.id);
         case "section": return design.sections.some(s => s.id === root.id);
         case "mark": return design.marks.some(m => m.id === root.id);
@@ -185,7 +193,10 @@ export function existsSelection(design: Design, root: Selection): boolean {
 
 export function validSelection(design: Design, graph: ReturnType<typeof curveGraph>, path: SelectionPath | null): SelectionPath | null {
     const { root, holder, geometry, part } = selectionLayers(path);
-    if (!path || !root || !existsSelection(design, root)) return null;
+    if (!path || !root) return null;
+    const target = selectionRoot(design, root);
+    if (!existsSelection(design, target)) return null;
+    if (target !== root) return [target];
     const placement = root.kind !== "geometry" && (holder || geometry || part) ? selectionPlacement(design, graph, root, holder) : undefined;
     if (holder && !placement) return selectionPrefix(path, 1);
     if (!geometry) {
@@ -203,13 +214,15 @@ export function validSelection(design: Design, graph: ReturnType<typeof curveGra
 export function validSelectionGroup(design: Design, graph: ReturnType<typeof curveGraph>, paths: readonly SelectionPath[]): readonly SelectionPath[] {
     const kept: SelectionPath[] = [];
     let type: SelectionType | undefined;
-    for (const path of paths.toReversed()) {
+    for (const original of paths.toReversed()) {
+        const root = selectionRoot(design, original[0]), path: SelectionPath = root === original[0] ? original : [root];
         if (validSelection(design, graph, path) !== path) continue;
         const candidate = selectionType(design, path);
         type ??= candidate;
         if (candidate && candidate === type && !kept.some(other => sameSelection(path, other))) kept.push(path);
     }
-    return kept.length === paths.length ? paths : kept.reverse();
+    kept.reverse();
+    return kept.length === paths.length && kept.every((path, index) => path === paths[index]) ? paths : kept;
 }
 
 export function selectionParents(paths: readonly SelectionPath[]): SelectionPath[] {

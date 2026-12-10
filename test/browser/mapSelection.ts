@@ -1,9 +1,10 @@
+import { terrainNode } from "../scenarios.ts";
 import { resolveDesign } from "../../src/core/design/parameters.ts";
 import assert from "node:assert/strict";
 import { type Design, type Point } from "../../src/core/design/v5.ts";
 import { distance, mixPoint } from "../../src/core/math/geometry.ts";
 import { type Chromium } from "./chromium.ts";
-import { type Curve, type GeoNode, type Section } from "../../src/core/design/v5.ts";
+import { type Curve, type TerrainNode, type Section } from "../../src/core/design/v5.ts";
 import { pathBezier, splitBezier } from "../../src/core/design/path.ts";
 import { withLayeredMap } from "./layeredMapFixture.ts";
 import { withCurveMap } from "./curveMapFixture.ts";
@@ -35,7 +36,7 @@ export async function checkMapSelection(url: string): Promise<void> {
         }
         await mouse("mouseReleased", ...await at([-31 + 7 * .13, 24]));
         await saved();
-        const offset = (await authored()).geoNodes.find(n => n.id === "A")!.labelOffset;
+        const offset = terrainNode((await authored()).geoNodes.find(n => n.id === "A")!).labelOffset;
         assert(offset && Math.abs(nameAnchor[1] + offset[1] - 24) < .2);
         assert(distance((await frame()).labels.find(n => n.id === "A")!.point, positions.at(-1)!) < .2);
         await undo();
@@ -220,7 +221,7 @@ type LineDragFixture = Pick<Chromium, "click"> & {
     authored: () => Promise<Design>;
     drag: (a: Point, b: Point, preview?: () => Promise<void>) => Promise<void>;
     frame: () => Promise<{ scale: number; section?: Section<"resolved">["points"]; selected?: string; vertex?: unknown; ridgePreview?: Curve }>;
-    mountain: GeoNode;
+    mountain: TerrainNode;
     paint: () => Promise<void>;
     ridge: () => Promise<Curve>;
     saved: () => Promise<void>;
@@ -275,7 +276,7 @@ export async function checkLineDragging({ click, authored, drag, frame, mountain
         assert(distance(actual, [p[0] + dx, p[1]]) < .02);
         assert.deepEqual(attributes, node);
     }
-    const owner = (await authored()).geoNodes.find(n => n.id === "M")!;
+    const owner = terrainNode((await authored()).geoNodes.find(n => n.id === "M")!);
     assert(owner.construction.type === "outline" && mountain.construction.type === "outline" && "offset" in owner.construction.outlines[0]);
     assert(distance(owner.construction.outlines[0].offset!, [dx, 0]) < .02);
     await undo();

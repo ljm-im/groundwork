@@ -163,7 +163,7 @@ export async function checkRound31Fix(url: string): Promise<void> {
         await click("#remove-dialog [value=remove]");
         await wait(() => {
             const owner = window.curveMapProbe.editor!.project.design.geoNodes.find(n => n.id === "A")!;
-            return owner.construction.type === "outline" && owner.construction.outlines.length === 2;
+            return "construction" in owner && owner.construction.type === "outline" && owner.construction.outlines.length === 2;
         });
         await saved();
         await paint();

@@ -13,7 +13,7 @@ import { copyGeometryItem, insertCurveNode, removeCurveNode, removeCurveSegment 
 import { arcHandle, editWholeCurve, insertPathNode, moveHandle, penNode, penPath, removePathSegment, retractHandle, segmentRemovalIndex,
     setNodeMode, setSegment } from "../src/core/edit/paths.ts";
 import { distance, mixPoint, spline, stations } from "../src/core/math/geometry.ts";
-import { fixtureCurve, fixtureFunction, withNodeSlope, literalCurve, openCurve, syntheticDesign } from "./scenarios.ts";
+import { terrainNode, fixtureCurve, fixtureFunction, withNodeSlope, literalCurve, openCurve, syntheticDesign } from "./scenarios.ts";
 
 const at = (curve: Bezier, t: number): Point => splitBezier(curve, t)[0][3];
 const points: Point[] = [[1, 2], [5, 8], [10, 0], [14, 4], [22, 1]];
@@ -165,7 +165,7 @@ test("Closed segment removal uses the length midpoint and keeps the types of the
     assert.deepEqual(removePathSegment(path, 0), { id: a.id, p: [-14, -14], mode: "corner" });
     assert.deepEqual(path.nodes.map(n => n.id), [a.id, c.id, last.id]);
     assert.deepEqual(path.nodes.map((_, i) => segmentType(path, i)), ["line", "line", "line"]);
-    const reopened = parseDesign(serializeDesign(d)).geoNodes[1].construction;
+    const reopened = terrainNode(parseDesign(serializeDesign(d)).geoNodes[1]).construction;
     assert(reopened.type === "outline");
     assert.deepEqual(literalCurve(parseDesign(serializeDesign(d)), reopened.outlines[0]), path);
     assert.equal(removePathSegment(path, 0), undefined);

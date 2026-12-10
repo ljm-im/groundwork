@@ -25,7 +25,7 @@ import { makeShape, rasterRegion, regionMaskAt, type RegionShape } from "../src/
 import { clampMarkPoint, dragMapHit, mapControlDrag, mapHoverHit, nextMapHit, ProjectMap, type MapHit, type CurveChoice } from "../src/render/map.ts";
 import { testProjectModel, testTerrainClient } from "./computeFixture.ts";
 import { render } from "svelte/server";
-import { fixtureConstruction, fixtureFunction, fixtureMark, fixtureSection, withNodeSlope, coveredLandformPoints, addLayer, openCurve, overlappingLandforms, polygon, rect, resolvedRect, syntheticDesign } from "./scenarios.ts";
+import { terrainNode, type TerrainDesign, fixtureConstruction, fixtureFunction, fixtureMark, fixtureSection, withNodeSlope, coveredLandformPoints, addLayer, openCurve, overlappingLandforms, polygon, rect, resolvedRect, syntheticDesign } from "./scenarios.ts";
 
 test("Hit branches follow the paint order, with parameters ahead of the containing outline", async () => {
     const { Editor } = await import("../src/app/state/session.svelte.ts");
@@ -405,11 +405,11 @@ test("A committed prompt, undo and redo preserve all terrain references", async 
     editor.describe(target, "第一行\n第二行", focus);
     editor.describe(target, "第一行\n第二行", focus);
     assert.equal(editor.history.states.length, 2);
-    assert.equal(editor.project.design.geoNodes[0].prompt, "第一行\n第二行");
+    assert.equal(terrainNode(editor.project.design.geoNodes[0]).prompt, "第一行\n第二行");
     editor.navigate(false);
     assert(!Object.hasOwn(editor.project.design.geoNodes[0], "prompt"));
     editor.navigate(true);
-    assert.equal(editor.project.design.geoNodes[0].prompt, "第一行\n第二行");
+    assert.equal(terrainNode(editor.project.design.geoNodes[0]).prompt, "第一行\n第二行");
     editor.describe(target, "");
     assert(!Object.hasOwn(editor.project.design.geoNodes[0], "prompt"));
     editor.navigate(false);
@@ -457,7 +457,7 @@ test("Terrain edits and history commit when the worker replies", async t => {
     }
     const region = editor.project.terrain.regions.get("G");
     const rename = editor.edit(d => {
-        d.geoNodes[0].label = "A";
+        terrainNode(d.geoNodes[0]).label = "A";
     });
     editor.select({ kind: "geoNode", id: "T" });
     await finish(rename, null, 0);
@@ -786,7 +786,7 @@ test("Selected segments follow their starting node through edits, undo and redo"
     assert.deepEqual(selected(), ["vertex", 2, "2"]);
 });
 
-function islandDesign(): Omit<Design, "inputs"> & Pick<ResolvedDesign, "inputs"> {
+function islandDesign(): Omit<TerrainDesign, "inputs"> & Pick<ResolvedDesign, "inputs"> {
     const d = syntheticDesign(), n = d.geoNodes[1], c = rect(-30, -30, 10, 10);
     for (const [prefix, shape] of [["hole", rect(-22, -22, 4, 4)], ["island", rect(-15, -15, -2, -2)]] as const) {
         const outline = shape.outlines[0];
@@ -949,7 +949,7 @@ test("Map drags follow the current layer, preserving offsets and shared coordina
     };
     assert.deepEqual(dragMapHit(map.objectHits(editor.mapView!, map.screen(p)), null)?.path, [root]);
     const whole = drag(p, [root]);
-    const wholeLand = whole.next.geoNodes[1];
+    const wholeLand = terrainNode(whole.next.geoNodes[1]);
     assert(wholeLand.construction.type === "outline" && wholeLand.function.type === "mountain");
     assert.deepEqual(wholeLand.construction.outlines.map(holder => "offset" in holder && holder.offset), [delta, delta, [5, 5]]);
     assert.deepEqual(wholeLand.function.peaks[0].at.offset, delta);
@@ -958,11 +958,11 @@ test("Map drags follow the current layer, preserving offsets and shared coordina
 
     const placed = drag(p, [root, holder]).next;
     assert.deepEqual(placed.geometry, d.geometry);
-    const placement = placed.geoNodes[1].construction;
+    const placedLand = terrainNode(placed.geoNodes[1]), placement = placedLand.construction;
     assert(placement.type === "outline");
     assert.deepEqual(placement.outlines[2], { curve: outline.curve, offset: [5, 5] });
     assert.deepEqual(placement.outlines.slice(0, 2), owner.construction.outlines.slice(0, 2));
-    assert.deepEqual(placed.geoNodes[1].function, owner.function);
+    assert.deepEqual(placedLand.function, owner.function);
     assert.deepEqual(placed.geoNodes[2], d.geoNodes[2]);
 
     const shape = drag(p, branch);
@@ -1094,7 +1094,7 @@ test("Escape and history preserve hierarchy, dropping a missing holder and block
 
     editor.selectPath(path);
     await editor.edit(doc => {
-        doc.geoNodes.find(n => n.id === root.id)!.label = "山岭";
+        terrainNode(doc.geoNodes.find(n => n.id === root.id)!).label = "山岭";
     });
     editor.select(null);
     await editor.navigate(false);

@@ -10,7 +10,7 @@ import { Project } from "../src/core/project.ts";
 import { bounds, type Box } from "../src/core/math/geometry.ts";
 import { newGeometryName } from "../src/app/state/defaultNames.ts";
 import { testProjectModel, testTerrainClient } from "./computeFixture.ts";
-import { addLayer, fixtureCurve, fixtureMark, fixtureSection, openCurve, rect, syntheticDesign } from "./scenarios.ts";
+import { terrainNode, addLayer, fixtureCurve, fixtureMark, fixtureSection, openCurve, rect, syntheticDesign } from "./scenarios.ts";
 
 test("Selection type follows the leaf across object hierarchies", () => {
     const d = syntheticDesign();
@@ -74,7 +74,7 @@ test("Esc retains unique parents of the last remaining type and history restores
     assert.equal(editor.vertex, undefined);
 
     await editor.edit(draft => {
-        draft.geoNodes.at(-1)!.label = "B2";
+        terrainNode(draft.geoNodes.at(-1)!).label = "B2";
     });
     editor.stepSelectionOut();
     assert.deepEqual(editor.selectionPaths, outlines.toReversed());

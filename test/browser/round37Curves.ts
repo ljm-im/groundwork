@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import { pathHandle } from "../../src/core/design/path.ts";
-import { type Design, type Point, type Curve, type GeoNode } from "../../src/core/design/v5.ts";
+import { type Design, type Point, type Curve, type TerrainNode } from "../../src/core/design/v5.ts";
 import { evaluateStack } from "../../src/core/terrain/terrain.ts";
 import { distance } from "../../src/core/math/geometry.ts";
-import { withNodeSlope, addLayer, fixtureCurve, literalCurve, openCurve, rect, syntheticDesign, fixtureConstruction } from "../scenarios.ts";
+import { terrainNode, withNodeSlope, addLayer, fixtureCurve, literalCurve, openCurve, rect, syntheticDesign, fixtureConstruction } from "../scenarios.ts";
 import { withCurveMap } from "./curveMapFixture.ts";
 
 const zoomFace = "#zoom-value .numeric-face";
@@ -180,7 +180,7 @@ export function checkSharedCurves(url: string): Promise<void> {
     return withCurveMap(url, "round37-shared", async page => {
         const { click, evaluate, key, saved, authored, frame, tap, drag, paint, text, undo, wait } = page;
         const menu = ".reference-menu[aria-label=引用曲线]";
-        const owner = (d: Design, id: string): GeoNode => d.geoNodes.find(node => node.id === id)!;
+        const owner = (d: Design, id: string): TerrainNode => terrainNode(d.geoNodes.find(node => node.id === id)!);
         const option = (id: string): string => menu + " [data-option=" + JSON.stringify(id) + "]";
         const region = async (id: string): Promise<void> => {
             await click("[data-geo-node=" + id + "]");

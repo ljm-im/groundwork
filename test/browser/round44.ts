@@ -3,7 +3,7 @@ import { placedPoint } from "../../src/core/design/curveReferences.ts";
 import { type Design, type Point, type PointHolder } from "../../src/core/design/v5.ts";
 import { distance } from "../../src/core/math/geometry.ts";
 import { mapColors } from "../../src/render/palette.ts";
-import { addLayer, fixtureMark, fixtureSection, literalCurve, rect, syntheticDesign } from "../scenarios.ts";
+import { terrainNode, addLayer, fixtureMark, fixtureSection, literalCurve, rect, syntheticDesign } from "../scenarios.ts";
 import { withCurveMap } from "./curveMapFixture.ts";
 
 export function checkPointReferences(url: string): Promise<void> {
@@ -42,7 +42,7 @@ export function checkPointReferences(url: string): Promise<void> {
         const menu = ".reference-menu[aria-label=\"引用点\"]";
         const root = (id: string): string => "#properties [aria-label=" + id + "]";
         const peak = (design: Design): PointHolder => {
-            const f = design.geoNodes.find(n => n.id === "M")!.function;
+            const f = terrainNode(design.geoNodes.find(n => n.id === "M")!).function;
             assert(f.type === "mountain");
             return f.peaks[0].at;
         };
@@ -259,7 +259,7 @@ export function checkMarkFollowPlacements(url: string): Promise<void> {
             assert(!await evaluate(() => document.querySelector<HTMLDialogElement>("#remove-dialog")?.open));
         };
         const peakPosition = (design: Design): Point => {
-            const node = design.geoNodes.find(item => item.id === "M")!;
+            const node = terrainNode(design.geoNodes.find(item => item.id === "M")!);
             assert(node.function.type === "mountain");
             return placedPoint(design, node.function.peaks[0].at);
         };

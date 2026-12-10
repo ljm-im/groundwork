@@ -131,8 +131,8 @@
                 </Part>
             {:else if c.type === "strip"}
                 {@const strip = c}
-                {@const below = d.geoNodes.slice(0, d.geoNodes.indexOf(n))}
-                {@const along = d.geoNodes.find(node => node.id === strip.along)}
+                {@const below = d.geoNodes.slice(0, d.geoNodes.indexOf(n)).filter(isTerrainNode)}
+                {@const along = geoAt(d, strip.along)}
                 {@const alongIndex = below.findIndex(node => node.id === strip.along)}
                 {@const target = along && stripSelection(along, strip.outline)}
                 <Part title={i18n.t("common.region")}>
@@ -179,7 +179,7 @@
                         value={strip.within ?? ""}
                         options={[{ id: "", name: i18n.t("inspector.unrestricted") },
                             ...below.slice(0, Math.max(0, alongIndex)).toReversed().map(({ id, label }) => ({ id, name: label }))]}
-                        fallback={d.geoNodes.find(node => node.id === strip.within)?.label ?? strip.within}
+                        fallback={strip.within === undefined ? undefined : geoAt(d, strip.within)?.label ?? strip.within}
                         choose={id => editStrip({ ...strip, within: id || undefined })}
                     />
                     {#each [0, 1] as i (i)}
@@ -280,7 +280,7 @@
     import * as session from "../state/session.svelte.ts";
     import { allowedFunctions, setStripSource, type StripSource } from "../../core/edit/geoNodes.ts";
     import { geometrySlot, memberLabel, profileGroups, profileIndex, type FunctionMember, type ProfileGroup } from "../../core/design/curveReferences.ts";
-    import { type ProfileCurve, type GeoFunction, type GeoNode, type Strip } from "../../core/design/v5.ts";
+    import { isRoadBase, type GeoNode, type ProfileCurve, type GeoFunction, type TerrainNode, type Strip } from "../../core/design/v5.ts";
     import { fieldIds, isBuiltin } from "../../core/design/defaults.ts";
     import { canWrite, functionParameters, functionTable, isBuiltinFunction, smoothIncrement } from "../../core/design/functionTable.ts";
     import { geoAt } from "../state/geoTools.ts";
@@ -320,7 +320,8 @@
     function outlineName(index: number): string {
         return i18n.t("common.indexedName", { name: i18n.t("common.outline"), index: index + 1 });
     }
-    function stripSelection(node: GeoNode, index?: number): SelectionPath {
+    const isTerrainNode = (node: GeoNode): node is TerrainNode => !isRoadBase(node);
+    function stripSelection(node: TerrainNode, index?: number): SelectionPath {
         const root = { kind: "geoNode", id: node.id } as const;
         return index !== undefined && node.construction.type === "outline" && node.construction.outlines[index] ?
             [root, holderLayer("outlines", index)] : [root];

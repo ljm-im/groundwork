@@ -5,7 +5,7 @@ import { setSegment } from "../../src/core/edit/paths.ts";
 import { holderLayer } from "../../src/core/edit/selection.ts";
 import { mapColors, overlay } from "../../src/render/palette.ts";
 import { distance } from "../../src/core/math/geometry.ts";
-import { addLayer, fixtureCurve, fixtureMark, literalCurve, openCurve, rect, syntheticDesign, withNodeSlope } from "../scenarios.ts";
+import { terrainNode, addLayer, fixtureCurve, fixtureMark, literalCurve, openCurve, rect, syntheticDesign, withNodeSlope } from "../scenarios.ts";
 import { withCurveMap, type Stroke } from "./curveMapFixture.ts";
 
 export function checkClosedCurveMenus(url: string): Promise<void> {
@@ -109,7 +109,7 @@ export function checkDeepMapMenus(url: string): Promise<void> {
 }
 
 export function checkSelectionHierarchy(url: string): Promise<void> {
-    const design: Design = syntheticDesign(), landform = design.geoNodes[1];
+    const design = syntheticDesign(), landform = design.geoNodes[1];
     assert(landform.construction.type === "outline");
     const secondOutline = rect(1, -32, 11, -20).outlines[0];
     landform.construction.outlines.push(fixtureCurve(design, secondOutline));
@@ -122,7 +122,7 @@ export function checkSelectionHierarchy(url: string): Promise<void> {
     );
     design.marks.push(fixtureMark(design, { id: "P", label: "标记 A", kind: "text", point: [32, -12], follow: "map" }));
     const curveId = (d: Design, id: string): string => {
-        const { construction } = d.geoNodes.find(n => n.id === id)!;
+        const { construction } = terrainNode(d.geoNodes.find(n => n.id === id)!);
         assert(construction.type === "outline" && "curve" in construction.outlines[0]);
         return construction.outlines[0].curve;
     };
@@ -549,7 +549,7 @@ export function checkVisibleCurvePicker(url: string): Promise<void> {
         await tap(freePoint);
         await saved();
         await paint();
-        const selected = (await authored()).geoNodes.find(n => n.id === "T")!.construction;
+        const selected = terrainNode((await authored()).geoNodes.find(n => n.id === "T")!).construction;
         assert(selected.type === "outline" && "curve" in selected.outlines[0]);
         assert.equal(selected.outlines[0].curve, "freeClosed");
     }, design);
