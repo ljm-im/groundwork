@@ -3,7 +3,7 @@ import { type ResolvedDesign as Design, type Construction, type GeoNode, type Cl
 import { bounds, clamp, createGrid, distance, mixPoint, projection, gridSpec, type Box, type Grid, type GridFrame, type GridSpec } from "../math/geometry.ts";
 import { functionTable } from "./functionTable.ts";
 import { insidePolygon, polygonArea } from "../math/polygon.ts";
-import { indexSegments, segmentProjection, type IndexedSegment } from "../math/segmentIndex.ts";
+import { indexSegments, segmentProjection, segmentSquaredDistance, type IndexedSegment } from "../math/segmentIndex.ts";
 import { flattenPath, type Segment } from "./path.ts";
 import { measureWork, parallelThreshold, runBlocks, workBuffer, type WorkPool } from "../math/work.ts";
 
@@ -20,6 +20,7 @@ export type RegionShape = {
     contains: (p: Point) => boolean;
     boundary: () => Segment[][];
     containingOutlines?: (p: Point) => number[];
+    apronDistance?: (p: Point) => number | undefined;
     spine?: Segment[];
     reach?: number;
     spineIndex?: Pick<ReturnType<typeof indexSegments>, "forRow" | "nearest">;
@@ -37,8 +38,10 @@ export type Region = {
 };
 
 type OrientedEdge = Segment & { normal: Point };
+type OutlineData = { type: "outline"; box: Box; polygons: { points: Point[] }[]; outlines: Segment[][] };
 export type ShapeData =
-    { type: "outline"; box: Box; polygons: { points: Point[] }[]; outlines: Segment[][] } |
+    OutlineData |
+    { type: "building"; box: Box; footprint: OutlineData; apron: number; contour?: Segment[][] } |
     { type: "strip"; box: Box; edges: OrientedEdge[]; widths: [number, number]; firstInside: boolean;
         upperId?: string; lowerId?: string; reach: number; contour?: Segment[][] } |
     { type: "road"; box: Box; spine: Segment[]; reach: number; contour?: Segment[][] };
@@ -305,12 +308,26 @@ export function nearbyBoundary(shape: RegionShape, p: Point, radius: number, tol
     return trace(shape, tolerance, expand([p[0], p[1], p[0], p[1]], radius + tolerance));
 }
 
+export function outlineData(curves: readonly ClosedCurve[], tolerance: number): OutlineData {
+    const outlines = curves.map(p => flattenPath(p, tolerance));
+    const polygons = outlines.map(path => ({ points: path.map(s => s.a) }));
+    return { type: "outline", outlines, polygons, box: bounds(polygons.flatMap(p => p.points)) };
+}
+
+export function footprintArea({ polygons }: OutlineData): number {
+    const areas = polygons.map(({ points }) => polygonArea(points));
+    return polygons.reduce((sum, { points }, i) => {
+        const depth = polygons.filter((ring, j) => areas[j] > areas[i] && insidePolygon(ring, points[0])).length;
+        return sum + (depth % 2 ? -areas[i] : areas[i]);
+    }, 0);
+}
+
 export function makeShapeData(node: GeoNode<number, "resolved">, below: ReadonlyMap<string, RegionShape>, tolerance: number): ShapeData {
     const c = node.construction;
-    if (c.type === "outline") {
-        const outlines = c.outlines.map(p => flattenPath(p, tolerance));
-        const polygons = outlines.map(path => ({ points: path.map(s => s.a) }));
-        return { type: "outline", outlines, polygons, box: bounds(polygons.flatMap(p => p.points)) };
+    if (c.type === "outline") return outlineData(c.outlines, tolerance);
+    if (c.type === "building") {
+        const footprint = outlineData(c.outlines, tolerance);
+        return { type: "building", footprint, apron: c.apron, box: expand(footprint.box, c.apron) };
     }
     if (c.type === "road") {
         const spine = flattenPath(c.centerline, tolerance), reach = c.width / 2 + c.shoulder;
@@ -398,14 +415,37 @@ function fromRoad(data: Extract<ShapeData, { type: "road" }>, tolerance: number,
     return shape;
 }
 
+function fromBuilding(data: Extract<ShapeData, { type: "building" }>, tolerance: number, pool?: WorkPool): RegionShape {
+    const { footprint, apron, box } = data, outline = fromOutlines(footprint);
+    const index = apron ? indexSegments(footprint.outlines.flat(), apron) : undefined;
+    const apronSquared = apron * apron;
+    function apronDistance(p: Point): number | undefined {
+        if (outline.contains(p)) return;
+        if (!index) return Infinity;
+        const [x, y] = p, edge = index.nearest(x, y, apronSquared);
+        return edge ? Math.sqrt(segmentSquaredDistance(x, y, edge)) : Infinity;
+    }
+    const shape: RegionShape = {
+        box, apronDistance,
+        contains: p => (apronDistance(p) ?? 0) <= apron,
+        boundary: () => apron ? data.contour ??= trace(shape, tolerance, undefined, pool) : footprint.outlines
+    };
+    return shape;
+}
+
 export function rebuildShape(data: ShapeData, below: ReadonlyMap<string, RegionShape>, tolerance: number, pool?: WorkPool): RegionShape {
     const ids = data.type === "strip" ? [data.upperId, data.lowerId] : [];
     const parents = ids.flatMap(id => {
         const parent = id === undefined ? undefined : below.get(id);
         return parent ? [{ id: id!, parent, revision: geometry.get(parent)?.reference.revision }] : [];
     });
-    const shape = data.type === "outline" ? fromOutlines(data) : data.type === "road" ? fromRoad(data, tolerance, pool) :
-        fromStrip(data, below.get(data.upperId!), below.get(data.lowerId!), tolerance, pool);
+    let shape: RegionShape;
+    switch (data.type) {
+        case "outline": shape = fromOutlines(data); break;
+        case "road": shape = fromRoad(data, tolerance, pool); break;
+        case "building": shape = fromBuilding(data, tolerance, pool); break;
+        case "strip": shape = fromStrip(data, below.get(data.upperId!), below.get(data.lowerId!), tolerance, pool); break;
+    }
     if (parents.every(({ revision }) => revision !== undefined)) {
         geometry.set(shape, {
             reference: { revision: ++shapeRevision, data, tolerance, below: parents.map(({ id, revision }) => [id, revision!]) },

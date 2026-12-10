@@ -2,7 +2,7 @@ import { readAt, writeAt } from "../design/address.ts";
 import { geoHolderSlots, geoPointSlots, isHolderRef, refKey, type curveGraph } from "../design/curveReferences.ts";
 import { parameters } from "../design/parameters.ts";
 import { type Location } from "../design/problems.ts";
-import { isRoadBase, type CurveHolder, type Design, type PointHolder, type RoadBase, type TerrainNode } from "../design/v5.ts";
+import { isElementBase, type CurveHolder, type Design, type PointHolder, type ElementBase, type TerrainNode } from "../design/v5.ts";
 import { copyGeometry, copyHeldGeometry, mapEditReferences, nextId, nextSectionId, terrainIds, type GeometryName } from "./geoNodes.ts";
 import { editSelectedMembers, isFunctionMember, selectedMemberIndices } from "./memberEdits.ts";
 import { holderLayer, selectionLayers, type SelectionPath, type SelectionType } from "./selection.ts";
@@ -79,8 +79,8 @@ export function copySelectionGroup(d: Design, graph: Graph, paths: readonly Sele
         });
     const inside = (kind: Location["kind"], at: Location): boolean => at.kind !== "project" && at.kind === kind && ids.has(at.id);
     if (leaf.kind === "geoNode") {
-        const nodes = d.geoNodes.filter((n): n is TerrainNode => !isRoadBase(n));
-        const copies = rootCopies(nodes, ids, used => nextId(used, "geo-"), name, [...d.elements, ...d.geoNodes.filter(isRoadBase)]);
+        const nodes = d.geoNodes.filter((n): n is TerrainNode => !isElementBase(n));
+        const copies = rootCopies(nodes, ids, used => nextId(used, "geo-"), name, [...d.elements, ...d.geoNodes.filter(isElementBase)]);
         const held: (PointHolder | CurveHolder)[] = [];
         for (const copy of copies.values()) {
             const c = copy.construction;
@@ -111,9 +111,9 @@ export function copySelectionGroup(d: Design, graph: Graph, paths: readonly Sele
             copyHeldGeometry(d, [copy.object.centerline], at => at.kind === "element" && at.id === id, geometryName, graph);
         numericCopies(d, graph, "element", copies);
         d.elements = insertCopies(d.elements, copies);
-        const used = new Set(terrainIds(d)), bases = new Map<string, RoadBase>();
+        const used = new Set(terrainIds(d)), bases = new Map<string, ElementBase>();
         for (const n of d.geoNodes) {
-            const copy = isRoadBase(n) && copies.get(n.element);
+            const copy = isElementBase(n) && copies.get(n.element);
             if (!copy) continue;
             const id = nextId(used, "base");
             used.add(id);

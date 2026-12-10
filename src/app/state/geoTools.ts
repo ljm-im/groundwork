@@ -1,6 +1,6 @@
 import { newGeometryName, newTerrainName } from "./defaultNames.ts";
 import * as i18n from "../i18n.svelte.ts";
-import { isRoadBase, type Design, type NodeRecords, type Point, type ProfileCurve, type CurveNode, type RoadBase, type TerrainNode } from "../../core/design/v5.ts";
+import { isElementBase, type Design, type NodeRecords, type Point, type ProfileCurve, type CurveNode, type ElementBase, type TerrainNode } from "../../core/design/v5.ts";
 import { heightId } from "../../core/design/defaults.ts";
 import { fillFunctionParameters } from "../../core/design/functionTable.ts";
 import { movePointGeometry } from "../../core/edit/controls.ts";
@@ -407,6 +407,6 @@ export function draftPointer(e: Editor, phase: "down" | "move" | "up", raw: Poin
     if (complete) void e.completeDrawing();
     return true;
 }
-export function geoAt<N extends { id: string }>(d: { geoNodes: N[] }, id: string): Exclude<N, RoadBase> {
-    return d.geoNodes.find((n): n is Exclude<N, RoadBase> => n.id === id && !isRoadBase(n))!;
+export function geoAt<N extends { id: string }>(d: { geoNodes: N[] }, id: string): Exclude<N, ElementBase> {
+    return d.geoNodes.find((n): n is Exclude<N, ElementBase> => n.id === id && !isElementBase(n))!;
 }

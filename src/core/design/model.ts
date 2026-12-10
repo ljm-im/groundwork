@@ -1,8 +1,8 @@
 import { message } from "../message.ts";
-import { defaultFollow, isRoadBase, type TerrainNode, type Design } from "./v5.ts";
+import { defaultFollow, isElementBase, type TerrainNode, type Design } from "./v5.ts";
 import { defaultFieldPrecision, defaultInputRange, heightId, reserved, seedId } from "./defaults.ts";
 import { distance } from "../math/geometry.ts";
-import { point, record, validateCurves, validateGeo, validateGeometry, validatePointHolder, validateProfileEndpoints } from "./validateGeo.ts";
+import { point, record, validateCurves, validateGeo, validateGeometry, validateOutlines, validatePointHolder, validateProfileEndpoints } from "./validateGeo.ts";
 import { check, type Location } from "./problems.ts";
 import { fillFunctionParameters, gridStep, markParameters, numericValid, objectParameters } from "./functionTable.ts";
 import { curveGraph, geometryUsers } from "./curveReferences.ts";
@@ -29,9 +29,9 @@ export function parseDesign(text: unknown, allowBrokenReferences = false): Desig
             const at: Location = { kind, id: item?.id, index, path: [] };
             check(item && typeof item.id === "string" && item.id && !seen.has(item.id), "errors.missingOrDuplicate", { ...at, path: ["id"] });
             seen.add(item.id);
-            if (key === "geoNodes" && isRoadBase(item)) {
+            if (key === "geoNodes" && isElementBase(item)) {
                 for (const key of Object.keys(item))
-                    check(key === "id" || key === "element" || key === "disabled", "errors.roadBaseKeys", { ...at, path: [key] });
+                    check(key === "id" || key === "element" || key === "disabled", "errors.elementBaseKeys", { ...at, path: [key] });
                 return;
             }
             check("label" in item && typeof item.label === "string", "errors.invalid", { ...at, path: ["label"] });
@@ -42,16 +42,22 @@ export function parseDesign(text: unknown, allowBrokenReferences = false): Desig
         });
     }
     for (const [index, element] of d.elements.entries()) {
-        const at = (path: string[]): Location => ({ kind: "element", id: element.id, index, path });
+        const at = (path: (string | number)[]): Location => ({ kind: "element", id: element.id, index, path });
         const object = element.object;
-        check(record(object) && object.type === "road", "errors.invalid", at(["object", "type"]));
-        const line = object.centerline, path = ["object", "centerline"];
-        check(record(line), "errors.centerlineOpen", at(path));
-        check(!Object.hasOwn(line, "ref"), "errors.centerlineReference", at(path));
-        check(typeof line.curve === "string" && line.curve && Object.keys(line).every(key => key === "curve" || key === "offset"),
-            "errors.centerlineOpen", at(path));
-        if (Object.hasOwn(line, "offset")) check(point(line.offset), "errors.pair", at([...path, "offset"]));
-        if (object.width === undefined) object.width = objectParameters.road.width.default;
+        check(record(object) && (object.type === "road" || object.type === "building"), "errors.invalid", at(["object", "type"]));
+        if (object.type === "road") {
+            const line = object.centerline, path = ["object", "centerline"];
+            check(record(line), "errors.centerlineOpen", at(path));
+            check(!Object.hasOwn(line, "ref"), "errors.centerlineReference", at(path));
+            check(typeof line.curve === "string" && line.curve && Object.keys(line).every(key => key === "curve" || key === "offset"),
+                "errors.centerlineOpen", at(path));
+            if (Object.hasOwn(line, "offset")) check(point(line.offset), "errors.pair", at([...path, "offset"]));
+            if (object.width === undefined) object.width = objectParameters.road.width.default;
+        }
+        else {
+            validateOutlines(object.outlines, at, ["object", "outlines"], false, false);
+            check(typeof object.floor === "string" || Number.isFinite(object.floor), "errors.invalid", at(["object", "floor"]));
+        }
         check(!Object.hasOwn(element, "prompt") || typeof element.prompt === "string", "errors.promptType", at(["prompt"]));
         if (element.prompt === "") delete element.prompt;
     }
@@ -83,13 +89,14 @@ export function parseDesign(text: unknown, allowBrokenReferences = false): Desig
         if (input.range === undefined) input.range = defaultInputRange(id);
     }
 
-    const roads = new Set(d.elements.map(element => element.id)), bases = new Set<string>();
+    const elements = new Map(d.elements.map(element => [element.id, element.object.type])), bases = new Set<string>();
     for (const [index, node] of d.geoNodes.entries()) {
         const at = (path: (string | number)[]): Location => ({ kind: "geo", id: node.id, index, path });
-        if (isRoadBase(node)) {
+        if (isElementBase(node)) {
             check(!Object.hasOwn(node, "disabled") || node.disabled === true, "errors.invalid", at(["disabled"]));
-            check(typeof node.element === "string" && roads.has(node.element), message("errors.missingRoad", { id: String(node.element) }), at(["element"]));
-            check(!bases.has(node.element), "errors.duplicateRoadBase", at(["element"]));
+            const type = elements.get(node.element);
+            check(type, message("errors.missingElement", { id: String(node.element) }), at(["element"]));
+            check(!bases.has(node.element), type === "road" ? "errors.duplicateRoadBase" : "errors.duplicateBuildingBase", at(["element"]));
             bases.add(node.element);
             continue;
         }
@@ -130,7 +137,7 @@ export function parseDesign(text: unknown, allowBrokenReferences = false): Desig
         const spec = markParameters.scale;
         check(numericValid(spec, mark.length), "errors.invalid", { kind: "mark", id: mark.id, index, path: spec.key });
     }
-    for (const object of [d, ...d.geoNodes.filter((node): node is TerrainNode => !isRoadBase(node)), ...d.sections]) {
+    for (const object of [d, ...d.geoNodes.filter((node): node is TerrainNode => !isElementBase(node)), ...d.sections]) {
         check(!Object.hasOwn(object, "prompt") || typeof object.prompt === "string", "errors.promptType");
         if (object.prompt === "") delete object.prompt;
     }
@@ -147,16 +154,22 @@ export function serializeDesign(d: Design | null): string {
     const fields = new Set<object>(Object.values(d?.fields ?? {}));
     const marks = new Map<object, Design["marks"][number]["kind"]>(d?.marks.map(mark => [mark, mark.kind]));
     const ranges = new Map<object, number[]>(Object.entries(d?.inputs ?? {}).map(([id, input]) => [input, defaultInputRange(id)]));
-    const lines = new Set<object>(d?.geoNodes.flatMap(node => !isRoadBase(node) && node.function.type === "slope" ? node.function.lines : []));
+    const lines = new Set<object>(d?.geoNodes.flatMap(node => !isElementBase(node) && node.function.type === "slope" ? node.function.lines : []));
     const root = d && Object.fromEntries(Object.entries(d).flatMap(([key, value]) =>
         key === "geoNodes" ? [[key, value], ["elements", d.elements]] : key === "elements" ? [] : [[key, value]]));
     return JSON.stringify(root, function (this: object, key: string, value: unknown) {
         if (this === root && key === "elements") return d!.elements.map(({ id, label, showLabel, labelOffset, prompt, object }) => ({
             id, label, showLabel: showLabel === false ? false : undefined, labelOffset: labelOffset?.some(Boolean) ? labelOffset : undefined,
             prompt: prompt || undefined,
-            object: { type: object.type, centerline: object.centerline, width: object.width,
+            object: object.type === "road" ? {
+                type: object.type, centerline: object.centerline, width: object.width,
                 shoulder: object.shoulder === objectParameters.road.shoulder.default ? undefined : object.shoulder,
-                smoothing: object.smoothing === objectParameters.road.smoothing.default ? undefined : object.smoothing }
+                smoothing: object.smoothing === objectParameters.road.smoothing.default ? undefined : object.smoothing
+            } : {
+                type: object.type, outlines: object.outlines, floor: object.floor,
+                height: object.height === objectParameters.building.height.default ? undefined : object.height,
+                apron: object.apron === objectParameters.building.apron.default ? undefined : object.apron
+            }
         }));
         if (key === "prompt" && value === "" || key === "disabled" && value === false ||
             key === "showLabel" && value === !terrain.has(this)) return undefined;

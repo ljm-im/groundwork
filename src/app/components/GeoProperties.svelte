@@ -280,7 +280,7 @@
     import * as session from "../state/session.svelte.ts";
     import { allowedFunctions, setStripSource, type StripSource } from "../../core/edit/geoNodes.ts";
     import { geometrySlot, memberLabel, profileGroups, profileIndex, type FunctionMember, type ProfileGroup } from "../../core/design/curveReferences.ts";
-    import { isRoadBase, type GeoNode, type ProfileCurve, type GeoFunction, type TerrainNode, type Strip } from "../../core/design/v5.ts";
+    import { isElementBase, type GeoNode, type ProfileCurve, type GeoFunction, type TerrainNode, type Strip } from "../../core/design/v5.ts";
     import { fieldIds, isBuiltin } from "../../core/design/defaults.ts";
     import { canWrite, functionParameters, functionTable, isBuiltinFunction, smoothIncrement } from "../../core/design/functionTable.ts";
     import { geoAt } from "../state/geoTools.ts";
@@ -320,7 +320,7 @@
     function outlineName(index: number): string {
         return i18n.t("common.indexedName", { name: i18n.t("common.outline"), index: index + 1 });
     }
-    const isTerrainNode = (node: GeoNode): node is TerrainNode => !isRoadBase(node);
+    const isTerrainNode = (node: GeoNode): node is TerrainNode => !isElementBase(node);
     function stripSelection(node: TerrainNode, index?: number): SelectionPath {
         const root = { kind: "geoNode", id: node.id } as const;
         return index !== undefined && node.construction.type === "outline" && node.construction.outlines[index] ?

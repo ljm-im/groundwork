@@ -50,7 +50,7 @@
 
 <script lang="ts">
     import * as i18n from "../i18n.svelte.ts";
-    import { isRoadBase, type Curve, type GeometryObject } from "../../core/design/v5.ts";
+    import { isElementBase, type Curve, type GeometryObject } from "../../core/design/v5.ts";
     import { geometryPath, type GeoControl } from "../../core/edit/geoControls.ts";
     import { curveKey, memberLabel, nodeQuantities, nodeQuantityPath, profileGroups } from "../../core/design/curveReferences.ts";
     import { interpolates, needsNodeValue } from "../../core/design/polyline.ts";
@@ -83,7 +83,7 @@
         const node = editor.project.design.geoNodes.find(n => n.id === owner);
         const placed = editor.project.resolved.geoNodes.find(n => n.id === node?.id);
         const curve = placed && geometryPath(placed, path);
-        if (node && !isRoadBase(node) && curve)
+        if (node && !isElementBase(node) && curve)
             return { node, curve, holder: { ...holder, group: holder.group }, name: i18n.t("common.indexedName", { name: i18n.render(memberLabel(holder.group)), index: holder.index + 1 }) };
     });
     let nodeId = $state<string>(), segmentId = $state<string>();

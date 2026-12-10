@@ -1,4 +1,4 @@
-import { findRoadBase, type PlacedGeoNode, type ResolvedGeoNode, type Curve, type Design, type Element, type Mark, type TextMark, type Point, type Section } from "../core/design/v5.ts";
+import { findElementBase, type PlacedGeoNode, type ResolvedGeoNode, type Curve, type Design, type Element, type Mark, type TextMark, type Point, type Section } from "../core/design/v5.ts";
 import { geometryAt, samePointSource, type curveGraph } from "../core/design/curveReferences.ts";
 import { displaySteps, markParameters } from "../core/design/functionTable.ts";
 import { fieldPrecision, fieldSettings, heightId } from "../core/design/defaults.ts";
@@ -1032,7 +1032,7 @@ export class ProjectMap {
         ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
         for (const [root] of view.selectionPaths) {
             if (root.kind !== "element") continue;
-            const base = findRoadBase(view.authored, root.id);
+            const base = findElementBase(view.authored, root.id);
             const shape = base && !base.disabled ? regions.get(base.id)?.shape : undefined;
             if (!shape) continue;
             let outline = this.roadBaseOutlines.get(shape);

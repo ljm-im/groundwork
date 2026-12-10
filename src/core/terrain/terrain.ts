@@ -32,14 +32,16 @@ export function evaluateStack(source: Design): TerrainStack {
 function resolvedStack(d: ResolvedDesign): TerrainStack {
     const { grid, regions } = layout(d), state = initialFields(d, grid);
     const batterResiduals: Terrain["batterResiduals"] = new Map(), roadProfiles: Terrain["roadProfiles"] = new Map();
+    const buildingGrades: Terrain["buildingGrades"] = new Map();
     for (const n of d.geoNodes) {
         if (n.disabled) continue;
         const result = evaluateLayer(n, regions.get(n.id)!, state);
         applyLayer(result, n, state);
         if (result.residual) batterResiduals.set(n.id, result.residual);
         if (result.road) roadProfiles.set(n.id, result.road);
+        if (result.building) buildingGrades.set(n.id, result.building);
     }
-    return { ...state, regions, batterResiduals, roadProfiles };
+    return { ...state, regions, batterResiduals, roadProfiles, buildingGrades };
 }
 
 export function finishTerrain(stack: TerrainStack, pool?: WorkPool): Terrain {

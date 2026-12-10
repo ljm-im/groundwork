@@ -4,7 +4,7 @@ import { test } from "node:test";
 import { newGeometryName } from "../src/app/state/defaultNames.ts";
 import { curveGraph } from "../src/core/design/curveReferences.ts";
 import { parseDesign } from "../src/core/design/model.ts";
-import { findRoadBase, type Design, type Point } from "../src/core/design/v5.ts";
+import { findElementBase, type Design, type Point } from "../src/core/design/v5.ts";
 import { addGeometry, removalUseName, removalUses, removeUnusedGeometry, setRoadGrading } from "../src/core/edit/geoNodes.ts";
 import { holderLayer, placementSelection, validSelection, validSelectionGroup, type SelectionPath } from "../src/core/edit/selection.ts";
 import { copySelectionGroup } from "../src/core/edit/selectionCopy.ts";
@@ -72,7 +72,7 @@ test("Road bases stay at their stack positions, copy and delete with roads, and 
     design.elements[3].id = "base1";
     setRoadGrading(design, first.id, true);
     setRoadGrading(design, second.id, true);
-    const a = findRoadBase(design, first.id)!, b = findRoadBase(design, second.id)!;
+    const a = findElementBase(design, first.id)!, b = findElementBase(design, second.id)!;
     assert.equal(a.id, "base2");
     assert.deepEqual(design.geoNodes.slice(-2), [a, b]);
     setRoadGrading(design, second.id, false);
@@ -87,7 +87,7 @@ test("Road bases stay at their stack positions, copy and delete with roads, and 
     assert.deepEqual(copySelectionGroup(design, graph, [stale], name => name, newGeometryName), []);
 
     const copies = copySelectionGroup(design, graph, paths.slice(0, 2), name => name + " 副本", newGeometryName);
-    const aCopy = findRoadBase(design, copies[0][0].id)!, bCopy = findRoadBase(design, copies[1][0].id)!;
+    const aCopy = findElementBase(design, copies[0][0].id)!, bCopy = findElementBase(design, copies[1][0].id)!;
     assert.deepEqual(design.geoNodes.slice(-4), [a, aCopy, b, bCopy]);
     assert.equal(aCopy.disabled, undefined);
     assert.equal(bCopy.disabled, true);

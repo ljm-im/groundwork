@@ -75,7 +75,8 @@ export function gradeRoad(spine: readonly Segment[], step: number, smoothing: nu
         if (height === undefined) return { missing: point };
         heights.push(height);
     }
-    return { profile: summarize(samples, windowAverage(samples.distances, heights, smoothing)) };
+    const groundProfile = summarize(samples, heights);
+    return { profile: smoothing ? summarize(samples, windowAverage(samples.distances, heights, smoothing)) : groundProfile, groundProfile };
 }
 
 export function roadHeightAt({ length, points }: RoadProfile<number>, step: number, s: number): number {

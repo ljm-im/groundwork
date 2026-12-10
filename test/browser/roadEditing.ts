@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { displayReading } from "../../src/core/design/display.ts";
-import { findRoadBase, type Point } from "../../src/core/design/v5.ts";
+import { findElementBase, type Point } from "../../src/core/design/v5.ts";
 import { Project } from "../../src/core/project.ts";
 import { mapColors, overlay } from "../../src/render/palette.ts";
 import { addLayer, openCurve, rect, syntheticDesign } from "../scenarios.ts";
@@ -191,7 +191,7 @@ export function checkRoadGrading(url: string): Promise<void> {
         await key("Enter");
         await saved();
         await paint();
-        const graded = await authored(), base = findRoadBase(graded, road.id)!;
+        const graded = await authored(), base = findElementBase(graded, road.id)!;
         assert.deepEqual(graded.geoNodes.at(-1), base);
         assert.deepEqual((await frame()).selectionPath, [road]);
         const on = await fields(), onReadings = await readings(), onPixels = await relief();

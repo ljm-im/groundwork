@@ -4,7 +4,7 @@ import { geoParameterName, type Address } from "../../core/design/parameters.ts"
 import { curveParameterName } from "../../core/design/curveReferences.ts";
 import { DesignError, quotedLocation, type DesignProblem } from "../../core/design/problems.ts";
 import { gridStep, markParameters, objectParameters } from "../../core/design/functionTable.ts";
-import { isRoadBase, type Design } from "../../core/design/v5.ts";
+import { isElementBase, type Design } from "../../core/design/v5.ts";
 import { errorText } from "../types.ts";
 
 function geoProperty(path: Address): string | undefined {
@@ -34,7 +34,7 @@ export function designProblemText({ location, message: detail }: DesignProblem, 
     let label: string | undefined, property: string | undefined;
     if (kind === "geo") {
         const n = d.geoNodes.find(n => n.id === id);
-        label = n && (isRoadBase(n) ? d.elements.find(element => element.id === n.element)?.label : n.label);
+        label = n && (isElementBase(n) ? d.elements.find(element => element.id === n.element)?.label : n.label);
         let curve = path;
         if (path.at(-2) === "h" || path.at(-2) === "slope" || path.at(-2) === "interpolate") curve = path.slice(0, -2);
         else if (path.at(-1) === "ref" || path.at(-1) === "offset" || path.at(-1) === "point") curve = path.slice(0, -1);
@@ -49,11 +49,13 @@ export function designProblemText({ location, message: detail }: DesignProblem, 
         else if (key === "follow") property = i18n.t("marks.follow");
     }
     else if (kind === "element") {
-        label = d.elements.find(element => element.id === id)?.label;
-        if (key === "object") {
-            if (path[1] === "centerline") property = i18n.t("objects.centerline");
-            const parameter = Object.values(objectParameters.road).find(spec => spec.key[0] === path[1]);
-            if (parameter) property = i18n.t(parameter.label);
+        const element = d.elements.find(item => item.id === id);
+        label = element?.label;
+        if (key === "object" && element) {
+            const parameter = Object.values(objectParameters[element.object.type]).find(spec => spec.key[0] === path[1]);
+            const curve = curveParameterName(path) ?? curveParameterName(path.slice(0, -1));
+            property = parameter ? i18n.t(parameter.label) : curve ? i18n.render(curve) :
+                path[1] === "outlines" ? i18n.t("common.outline") : undefined;
         }
     }
     else if (kind === "geometry") label = d.geometry[id]?.label;

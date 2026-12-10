@@ -116,9 +116,9 @@ test("Road bases resolve from their owner and reject authored terrain properties
     d.geoNodes.push(base);
     for (const key of ["label", "showLabel", "labelOffset", "prompt", "field", "construction", "function", "fill", "outline", "extra"])
         assert.throws(() => parseDesign({ ...d, geoNodes: [d.geoNodes[0], { ...base, [key]: true }] }),
-            new RegExp("geoNodes\\[1\\]\\." + key + " errors.roadBaseKeys"));
+            new RegExp("geoNodes\\[1\\]\\." + key + " errors.elementBaseKeys"));
     assert.throws(() => parseDesign({ ...d, geoNodes: [d.geoNodes[0], { ...base, element: "missing" }] }),
-        /geoNodes\[1\]\.element errors.missingRoad/);
+        /geoNodes\[1\]\.element errors.missingElement/);
     assert.throws(() => parseDesign({ ...d, geoNodes: [...d.geoNodes, { ...base, id: "base2", disabled: true }] }),
         /geoNodes\[2\]\.element errors.duplicateRoadBase/);
     assert.throws(() => parseDesign({ ...d, geoNodes: [d.geoNodes[0], { ...base, disabled: false }] }), /geoNodes\[1\]\.disabled/);

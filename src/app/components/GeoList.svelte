@@ -101,7 +101,7 @@
     import { flagOverflow, referenceLabel } from "../state/numbers.ts";
     import { displayValue } from "../../core/design/display.ts";
     import { reorderGeo } from "../../core/edit/geoNodes.ts";
-    import { isRoadBase, type Expression, type GeoFunction, type GeoNode, type TerrainNode } from "../../core/design/v5.ts";
+    import { isElementBase, type Expression, type GeoFunction, type GeoNode, type TerrainNode } from "../../core/design/v5.ts";
     import { matchesSearch, terrainStack } from "../state/inspector.ts";
     import { designProblemText } from "../state/designMessages.ts";
     import { stripDescription } from "../state/mapText.ts";
@@ -134,7 +134,7 @@
             r.detail.name, r.detail.amount, r.detail.along, r.detail.field));
         return matches.length ? order.filter(row => !row.node || matches.includes(row)) : [];
     });
-    let visibleRows = $derived(rows.flatMap(row => row.node && !isRoadBase(row.node) ? [{ kind: "geoNode" as const, id: row.node.id }] : []));
+    let visibleRows = $derived(rows.flatMap(row => row.node && !isElementBase(row.node) ? [{ kind: "geoNode" as const, id: row.node.id }] : []));
     let mark = $state("");
     let dragged: string | null | undefined;
     let insertion: { index: number; viewport: string | null; at: number } | undefined;
@@ -148,7 +148,7 @@
         along?: string;
         field?: string;
     } {
-        if (isRoadBase(n)) return {
+        if (isElementBase(n)) return {
             label: d.elements.find(element => element.id === n.element)?.label ?? n.element,
             name: i18n.t("objects.roadBase"),
             baseOf: n.element

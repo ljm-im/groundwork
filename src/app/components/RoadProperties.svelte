@@ -71,7 +71,7 @@
     import { displayReading } from "../../core/design/display.ts";
     import { fieldPrecision, fieldSettings, heightId } from "../../core/design/defaults.ts";
     import { displaySteps, objectParameters } from "../../core/design/functionTable.ts";
-    import { findRoadBase } from "../../core/design/v5.ts";
+    import { findElementBase } from "../../core/design/v5.ts";
     import CheckboxRow from "./CheckboxRow.svelte";
     import FieldRow from "./FieldRow.svelte";
     import GeometryInput from "./GeometryInput.svelte";
@@ -88,7 +88,7 @@
     let index = $derived(editor.project.design.elements.findIndex(element => element.id === editor.selection?.id));
     let element = $derived(editor.project.design.elements[index]);
     let slot = $derived(editor.curves.slots.get("element:" + element.id + ".centerline.curve")!);
-    let base = $derived(findRoadBase(editor.project.design, element.id));
+    let base = $derived(findElementBase(editor.project.design, element.id));
     let graded = $derived(!!base && !base.disabled);
     let profile = $derived(editor.roadResult(element.id));
     let grade = $derived(profile?.maxGrade);

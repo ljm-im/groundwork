@@ -1,6 +1,6 @@
 import { newGeometryName } from "../src/app/state/defaultNames.ts";
 import assert from "node:assert/strict";
-import { isRoadBase, type TerrainNode, type ClosedCurve, type Construction, type Curve, type Design, type Expression, type GeoFunction, type GeoNode,
+import { isElementBase, type TerrainNode, type ClosedCurve, type Construction, type Curve, type Design, type Expression, type GeoFunction, type GeoNode,
     type Held, type Mark, type NodeQuantity, type NodeRecords, type Point, type PointHolder, type ProfileCurve, type ProfileNode,
     type ResolvedDesign, type ScaleMark, type Section, type TextMark } from "../src/core/design/v5.ts";
 import { defaultInputRange, heightId } from "../src/core/design/defaults.ts";
@@ -127,12 +127,12 @@ export const erosion = { type: "erosion" as const, droplets: 300, inertia: .2, c
 export type TerrainDesign = Omit<Design, "geoNodes"> & { geoNodes: TerrainNode[] };
 
 export function terrainNode(node: GeoNode): TerrainNode {
-    assert(!isRoadBase(node), "Expected a terrain node in the fixture");
+    assert(!isElementBase(node), "Expected a terrain node in the fixture");
     return node;
 }
 
 export function terrainDesign(design: Design): TerrainDesign {
-    assert(design.geoNodes.every(node => !isRoadBase(node)), "Expected a fixture without road bases");
+    assert(design.geoNodes.every(node => !isElementBase(node)), "Expected a fixture without road bases");
     return design as TerrainDesign;
 }
 

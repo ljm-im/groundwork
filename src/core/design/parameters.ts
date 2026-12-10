@@ -6,7 +6,7 @@ import { curveGraph, curveParameterName, nodeQuantityPath, placedPoint, pointHol
 import { interpolates, lineProfile, profileMix } from "./polyline.ts";
 import { evaluate, fieldValue, references, type Value } from "./expression.ts";
 import { check, DesignError, quotedLocation, type DesignProblem, type Location } from "./problems.ts";
-import { isRoadBase, type Design, type Expression, type GeoNode, type NodeQuantity, type ResolvedDesign } from "./v5.ts";
+import { isElementBase, type Design, type Expression, type GeoNode, type NodeQuantity, type ResolvedDesign } from "./v5.ts";
 
 export { readAt, writeAt, type Address } from "./address.ts";
 export type Owner = "input" | "geo" | "mark" | "element";
@@ -15,7 +15,7 @@ export type Slot = { key: string; owner: Owner; id: string; name: MessagePart; l
     path: Address; resolvedPath: Address; aliases?: Address[]; location: Location; value: Expression; output?: Interpolation | true; spec?: NumericParameter };
 
 export function geoParameter(node: GeoNode, path: Address): ReturnType<typeof functionParameters>[number] | undefined {
-    if (isRoadBase(node)) return;
+    if (isElementBase(node)) return;
     const [group, ...key] = path;
     const c = node.construction;
     if (group === "construction" && c.type === "strip") return stripWidths(c.within !== undefined).find(p => matchesKey(p.key, key));
@@ -24,7 +24,7 @@ export function geoParameter(node: GeoNode, path: Address): ReturnType<typeof fu
 }
 
 export function geoParameterName(d: Design, node: GeoNode, path: Address, context = true): MessagePart | undefined {
-    if (isRoadBase(node)) return;
+    if (isElementBase(node)) return;
     const curve = curveParameterName(path);
     if (curve) return curve;
     const spec = geoParameter(node, path);
@@ -33,7 +33,7 @@ export function geoParameterName(d: Design, node: GeoNode, path: Address, contex
     if (path[0] === "construction" && c.type === "strip" && c.within !== undefined && typeof path[2] === "number") {
         const id = path[2] === 0 ? c.along : c.within;
         const source = d.geoNodes.find(n => n.id === id);
-        const label = source && !isRoadBase(source) ? source.label : id;
+        const label = source && !isElementBase(source) ? source.label : id;
         return message("common.side", { name: context ? label : quotedLocation(label) });
     }
     const prefix: MessagePart[] = [];
@@ -61,10 +61,10 @@ export function parameters(d: Design, geoIndex?: number, curves = curveGraph(d),
             ["inputs", id], [], message("common.currentValue"), "number", 0);
     const nodes: Iterable<[number, GeoNode]> = geoIndex === undefined ? d.geoNodes.entries() : [[geoIndex, d.geoNodes[geoIndex]]];
     for (const [index, n] of nodes) {
-        if (isRoadBase(n)) continue;
+        if (isElementBase(n)) continue;
         const f = n.function, c = n.construction;
         const at = (path: Address): Location & { kind: "geo" } => ({ kind: "geo", id: n.id, index, path });
-        check(f && (f.type as string) !== "road" && Object.hasOwn(functionTable, f.type), "errors.invalid", at(["function", "type"]));
+        check(f && Object.hasOwn(functionTable, f.type) && !["road", "building"].includes(f.type), "errors.invalid", at(["function", "type"]));
         const addGeo = (path: Address, property: Address, p: NumericParameter, fallback = parameterDefault(p, n.id), output?: Slot["output"], resolvedAt = path, holder?: HolderSlot, labelAt = path): void => {
             const aliases = holder && curves.holderPlacements(holder).filter(item => item !== holder && item.active)
                 .map(item => [...item.path, ...resolvedAt.slice(holder.location.path.length)]);
@@ -111,12 +111,13 @@ export function parameters(d: Design, geoIndex?: number, curves = curveGraph(d),
         add({ kind: "mark", id: m.id, index, path: p.key }, m.label, ["marks", index], p.key, message(p.label), p.type, p.default, undefined, p);
     });
     if (geoIndex === undefined) {
-        const bases = new Map(d.geoNodes.flatMap((n, i) => isRoadBase(n) ? [[n.element, i] as const] : []));
+        const bases = new Map(d.geoNodes.flatMap((n, i) => isElementBase(n) ? [[n.element, i] as const] : []));
         d.elements.forEach((element, index) => {
             const base = bases.get(element.id), specs = objectParameters[element.object.type];
             for (const [key, p] of Object.entries(specs)) {
                 const path = ["object", ...p.key];
-                const aliases = base === undefined ? undefined : [["geoNodes", base, key === "smoothing" ? "function" : "construction", key]];
+                const group = key === "smoothing" || key === "floor" ? "function" : "construction";
+                const aliases = base === undefined || key === "height" ? undefined : [["geoNodes", base, group, key]];
                 add({ kind: "element", id: element.id, index, path }, element.label,
                     ["elements", index], p.key, message(p.label), p.type, p.default, undefined, p, path, aliases);
             }
@@ -266,12 +267,18 @@ export function resolveDesign(source: Design, slots?: Map<string, Slot>, curves 
     }
     const elements = new Map(design.elements.map(element => [element.id, element]));
     for (const [i, node] of source.geoNodes.entries()) {
-        if (isRoadBase(node)) {
+        if (isElementBase(node)) {
             const element = elements.get(node.element);
-            check(element, message("errors.missingRoad", { id: node.element }), { kind: "geo", id: node.id, index: i, path: ["element"] });
-            const { centerline, width, shoulder, smoothing } = element.object;
-            replace(["geoNodes", i], { id: node.id, ...(node.disabled && { disabled: node.disabled }), label: element.label, field: heightId,
-                construction: { type: "road", centerline, width, shoulder }, function: { type: "road", smoothing } });
+            check(element, message("errors.missingElement", { id: node.element }), { kind: "geo", id: node.id, index: i, path: ["element"] });
+            const { object } = element;
+            const base = object.type === "road" ? {
+                construction: { type: "road", centerline: object.centerline, width: object.width, shoulder: object.shoulder },
+                function: { type: "road", smoothing: object.smoothing }
+            } : {
+                construction: { type: "building", outlines: object.outlines, apron: object.apron },
+                function: { type: "building", floor: object.floor }
+            };
+            replace(["geoNodes", i], { id: node.id, ...(node.disabled && { disabled: node.disabled }), label: element.label, field: heightId, ...base });
             continue;
         }
         const f = node.function;

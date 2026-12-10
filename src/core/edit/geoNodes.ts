@@ -2,7 +2,7 @@ import { curveGraph, curveSlotName, geoHolderSlots, geoPointSlots, geometryAt, g
 import { type Address } from "../design/address.ts";
 import { MessageError, message, qualifiedName, sequence, type Message } from "../message.ts";
 import { quotedLocation, type Location } from "../design/problems.ts";
-import { findRoadBase, isRoadBase, type Design, type GeoFunction, type GeoNode, type TerrainNode, type ClosedCurve, type Curve, type CurveHolder, type Point, type PointHolder, type Strip } from "../design/v5.ts";
+import { findElementBase, isElementBase, type Design, type GeoFunction, type GeoNode, type TerrainNode, type ClosedCurve, type Curve, type CurveHolder, type Point, type PointHolder, type Strip } from "../design/v5.ts";
 import { declarationLabel, defaultInputRange, heightId, isBuiltin } from "../design/defaults.ts";
 import { canWrite, fillFunctionParameters, functionTable, stripWidths } from "../design/functionTable.ts";
 import { parameters, parameterUsers, readAt, referenceSlots, slotName, writeAt, type Slot } from "../design/parameters.ts";
@@ -46,7 +46,7 @@ export const terrainIds = (d: Design): string[] => [...d.geoNodes, ...d.elements
 const geoId = (d: Design): string => nextId(terrainIds(d), "geo-");
 
 function identity(d: Design, name: IndexedName): { id: string; label: string; } {
-    const ordinaryIds = [...d.geoNodes.filter(n => !isRoadBase(n)), ...d.elements].map(n => n.id);
+    const ordinaryIds = [...d.geoNodes.filter(n => !isElementBase(n)), ...d.elements].map(n => n.id);
     const number = Number(nextId(ordinaryIds, "geo-").slice(4));
     return { id: geoId(d), label: name(number) };
 }
@@ -108,7 +108,7 @@ export function enableGeo(n: GeoNode, enabled: boolean): void {
     else n.disabled = true;
 }
 export function setRoadGrading(d: Design, id: string, enabled: boolean): void {
-    const base = findRoadBase(d, id);
+    const base = findElementBase(d, id);
     if (base) enableGeo(base, enabled);
     else if (enabled && d.elements.some(element => element.id === id))
         d.geoNodes.push({ id: nextId(terrainIds(d), "base"), element: id });
@@ -116,15 +116,15 @@ export function setRoadGrading(d: Design, id: string, enabled: boolean): void {
 
 export function removeRoads(d: Design, ids: ReadonlySet<string>): void {
     d.elements = d.elements.filter(element => !ids.has(element.id));
-    d.geoNodes = d.geoNodes.filter(n => !isRoadBase(n) || !ids.has(n.element));
+    d.geoNodes = d.geoNodes.filter(n => !isElementBase(n) || !ids.has(n.element));
 }
 
 export function reorderGeo(d: Design, id: string, index: number): void {
     const stack = d.geoNodes.filter(n => n.id !== id);
     stack.splice(index, 0, d.geoNodes.find(n => n.id === id)!);
-    const order = new Map(stack.flatMap((n, i) => isRoadBase(n) ? [] : [[n.id, { index: i, label: n.label }] as const]));
+    const order = new Map(stack.flatMap((n, i) => isElementBase(n) ? [] : [[n.id, { index: i, label: n.label }] as const]));
     for (const [i, n] of stack.entries()) {
-        if (isRoadBase(n) || n.construction.type !== "strip") continue;
+        if (isElementBase(n) || n.construction.type !== "strip") continue;
         const c = n.construction, along = order.get(c.along), within = c.within === undefined ? undefined : order.get(c.within);
         if ((along?.index ?? -1) >= i || (within?.index ?? -1) >= i) throw new MessageError("errors.stripOrder");
         if (along && within && within.index > along.index) throw new MessageError(message("errors.withinAbove",
@@ -135,7 +135,7 @@ export function reorderGeo(d: Design, id: string, index: number): void {
 type StripNode = TerrainNode & { construction: Strip };
 
 export function stripUsers(d: Design, id: string): StripNode[] {
-    return d.geoNodes.filter((n): n is StripNode => !isRoadBase(n) && n.construction.type === "strip" && (n.construction.along === id || n.construction.within === id));
+    return d.geoNodes.filter((n): n is StripNode => !isElementBase(n) && n.construction.type === "strip" && (n.construction.along === id || n.construction.within === id));
 }
 export function outlineUsers(d: Design, owner: string, index: number): StripNode[] {
     return stripUsers(d, owner).filter(({ construction: c }) => c.along === owner && c.outline === index);
@@ -145,14 +145,14 @@ export function isLastInitializer(d: Design, id: string): boolean {
 }
 
 export function removesLastInitializer(d: Design, ids: ReadonlySet<string>): boolean {
-    const initializers = d.geoNodes.filter(n => !isRoadBase(n) && functionTable[n.function.type].initial);
+    const initializers = d.geoNodes.filter(n => !isElementBase(n) && functionTable[n.function.type].initial);
     return !!initializers.length && initializers.every(n => ids.has(n.id));
 }
 
 export const requiredInitializer = "errors.requiredInitializer" as const;
 
 export function deleteGeo(d: Design, id: string): true | undefined {
-    if (!d.geoNodes.some(n => n.id === id && !isRoadBase(n))) return;
+    if (!d.geoNodes.some(n => n.id === id && !isElementBase(n))) return;
     if (isLastInitializer(d, id)) throw new MessageError(requiredInitializer);
     requireUnused(removalUses(d, "geo", id));
     d.geoNodes = d.geoNodes.filter(n => n.id !== id);
@@ -185,7 +185,7 @@ export function removalUses(d: Design, kind: "geo" | "input" | "field" | "geomet
     if (kind === "geo") return [...uses, ...stripUsers(d, id).map((node): RemovalUse => ({
         kind: "strip", node, property: node.construction.along === id ? "inspector.stripAlong" : "inspector.stripWithin"
     }))];
-    if (kind === "field") return [...uses, ...d.geoNodes.flatMap(node => !isRoadBase(node) && node.field === id ? [{ kind: "output" as const, node }] : [])];
+    if (kind === "field") return [...uses, ...d.geoNodes.flatMap(node => !isElementBase(node) && node.field === id ? [{ kind: "output" as const, node }] : [])];
     return uses;
 }
 
@@ -298,7 +298,7 @@ export function setPointReference(d: Design, path: Address, name: GeometryName, 
 export function allowedFunctions(n: TerrainNode): GeoFunction["type"][] {
     return (Object.keys(functionTable) as (keyof typeof functionTable)[]).filter((type): type is GeoFunction["type"] => {
         const spec = functionTable[type];
-        return type !== "road" && (!spec.construction || n.construction.type === spec.construction) && canWrite(type, n.field);
+        return type !== "road" && type !== "building" && (!spec.construction || n.construction.type === spec.construction) && canWrite(type, n.field);
     });
 }
 

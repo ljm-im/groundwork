@@ -39,7 +39,7 @@ type FunctionSpec = {
     writes: "any" | "height";
     reading: "none" | "point" | "neighborhood";
     readArea?: "canvas";
-    construction?: "strip" | "road";
+    construction?: "strip" | "road" | "building";
     parameters: readonly ParameterSpec[];
 };
 
@@ -135,7 +135,8 @@ export const functionTable: Record<GeoFunction<number, "resolved">["type"], Func
     batter: { name: "functions.batter", initial: false, writes: "height", reading: "neighborhood", construction: "strip", parameters: [
         number("grade", "parameters.batterGrade", "m/m", .01, .5, { constraint: "positive" })
     ] },
-    road: { name: "objects.roadBase", initial: false, writes: "height", reading: "neighborhood", construction: "road", parameters: [] }
+    road: { name: "objects.roadBase", initial: false, writes: "height", reading: "neighborhood", construction: "road", parameters: [] },
+    building: { name: "objects.buildingBase", initial: false, writes: "height", reading: "point", construction: "building", parameters: [] }
 };
 
 export function isBuiltinFunction(id: string): boolean {
@@ -150,6 +151,11 @@ export const objectParameters = {
         width: number("width", "objects.width", "m", .1, 3, { constraint: "positive" }),
         shoulder: number("shoulder", "objects.shoulder", "m", .1, 2, { constraint: "nonnegative" }),
         smoothing: number("smoothing", "objects.smoothing", "m", 1, 20, { constraint: "nonnegative" })
+    },
+    building: {
+        floor: number("floor", "objects.floor", "m", "field", 0),
+        height: number("height", "objects.buildingHeight", "m", .1, 6, { constraint: "positive" }),
+        apron: number("apron", "objects.apron", "m", .1, 2, { constraint: "nonnegative" })
     }
 };
 export const gridStep = number("grid.step", "parameters.sampleSpacing", "m", .25, 1, { constraint: "positive" });

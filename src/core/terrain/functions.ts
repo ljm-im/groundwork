@@ -1,7 +1,7 @@
 import { type Expression, type ResolvedGeoNode, type Point } from "../design/v5.ts";
 import { numericProfile } from "../design/polyline.ts";
 import { fieldExpressions, functionTable } from "../design/functionTable.ts";
-import { type FieldSamples, type GradedCells, type RoadGrade, type RoadGrading } from "../design/results.ts";
+import { type BuildingGrading, type FieldSamples, type GradedCells, type RoadGrade, type RoadGrading } from "../design/results.ts";
 import { evaluate, fieldValue, sampleValue } from "../design/expression.ts";
 import { type CrossSection, type Region, type RegionShape, type Segment, shapeWork, regionMaskAt, regionMaskIndex, signedBoundaryDistance } from "../design/regions.ts";
 import { clamp, normalProjection, polygonField, createGrid, sampleDefined, smooth, gridSpec, type Grid, type GridFrame, type GridSpec } from "../math/geometry.ts";
@@ -28,6 +28,7 @@ export type LayerOutput = {
     values: Float32Array;
     residual?: { height: number; point: Point };
     road?: RoadGrading;
+    building?: BuildingGrading;
 };
 
 type RegionCells = Omit<Region, "shape">;
@@ -288,6 +289,21 @@ export function evaluateLayerCells(context: LayerCells, grid: Grid, shape: Regio
                     return z + (source[k] - z) * smooth((d - halfWidth) / shoulder);
                 };
             }
+            case "building": {
+                const c = n.construction;
+                if (c.type !== "building") throw Error("Building grading requires a building region");
+                const p: Point = [0, 0], { floor } = f;
+                return (k, x, y, at) => {
+                    p[0] = x;
+                    p[1] = y;
+                    const d = shape.apronDistance!(p);
+                    if (d === undefined) {
+                        levelled![at] = 1;
+                        return floor;
+                    }
+                    return d >= c.apron ? source[k] : floor + (source[k] - floor) * smooth(d / c.apron);
+                };
+            }
             case "flat": {
                 const weight = featherWeight(f.feather);
                 return (k, x, y) => source[k] + input(f.amount, k) * weight(x, y);
@@ -432,6 +448,39 @@ function gradedCells(cells: Int32Array, values: Float32Array, levelled: Uint8Arr
     return { indices, values: heights };
 }
 
+function firstOutsideCell(grid: Grid, shape: RegionShape): Point | undefined {
+    const [west, south, east, north] = shape.box, { step, width, height } = grid;
+    if (west >= grid.xMin && east <= grid.xMax && south >= grid.yMin && north <= grid.yMax) return;
+    const col = (x: number): number => (x - grid.x(0)) / step;
+    const row = (y: number): number => (grid.y(0) - y) / step;
+    const left = Math.ceil(col(west)), right = Math.floor(col(east)), top = Math.ceil(row(north)), bottom = Math.floor(row(south));
+    if (![left, right, top, bottom].every(Number.isSafeInteger)) return;
+    for (let j = top; j <= bottom; j++) {
+        const insideRow = j >= 0 && j < height, y = grid.y(j);
+        for (let i = left; i <= right; i++) {
+            if (insideRow && i >= 0 && i < width) {
+                i = width - 1;
+                continue;
+            }
+            const p: Point = [grid.x(i), y];
+            if (shape.contains(p)) return p;
+        }
+    }
+}
+
+function buildingGrading(footprint: GradedCells, floor: number, region: RegionCells, shape: RegionShape, state: FieldState, field: string): BuildingGrading {
+    const { grid, fields } = state, { values, defined } = fields[field];
+    let maxCut = 0, maxFill = 0;
+    for (const k of footprint.indices) {
+        const delta = values[k] - floor;
+        maxCut = Math.max(delta, maxCut);
+        maxFill = Math.max(-delta, maxFill);
+    }
+    const missing = region.cells.find(k => !defined[k]);
+    const point = missing === undefined ? firstOutsideCell(grid, shape) : grid.point(missing);
+    return { footprint, maxCut, maxFill, ...(point && { missing: point }) };
+}
+
 export function evaluateLayer(n: ResolvedGeoNode, { shape, ...region }: Region, state: FieldState, frameFor = shoreFrame, pool?: WorkPool): LayerOutput {
     const { grid, fields } = state, length = region.cells.length, type = n.function.type;
     const samplesStrip = type === "blend" || type === "split" || type === "batter";
@@ -453,15 +502,20 @@ export function evaluateLayer(n: ResolvedGeoNode, { shape, ...region }: Region, 
         const output: CellOutput = {
             cells: dense ? undefined : new Int32Array(workBuffer(length * 4, shared)), values: new Float32Array(workBuffer(length * 4, shared)),
             counts: new Int32Array(workBuffer(blocks * 4, shared)), residuals: new Float64Array(workBuffer(blocks * 24, shared)),
-            levelled: data.road ? new Uint8Array(workBuffer(length, shared)) : undefined
+            levelled: data.road || type === "building" ? new Uint8Array(workBuffer(length, shared)) : undefined
         };
         const input = { ...context, data, output, blockSize };
         runBlocks(ref ? pool : undefined, length, blocks, evaluateLayerCells(input, grid, shape),
             (): LayerTask => ({ kind: "layer", shape: ref!.revision, ...input }), ref?.references, minimum);
         const { cells, values, counts, residuals, levelled } = output;
         const finish = (indices: Int32Array, heights: Float32Array, residual?: LayerOutput["residual"]): LayerOutput => {
-            const road = data.road && { ...data.road, surface: gradedCells(indices, heights, levelled!.subarray(0, indices.length)) };
-            return { cells: indices, values: heights, residual, road };
+            const layer = { cells: indices, values: heights, residual };
+            if (!levelled) return layer;
+            const graded = gradedCells(indices, heights, levelled.subarray(0, indices.length));
+            if (data.road?.profile) return { ...layer, road: { ...data.road, surface: graded } };
+            if (n.function.type === "building")
+                return { ...layer, building: buildingGrading(graded, n.function.floor, region, shape, state, n.field) };
+            return layer;
         };
         if (!cells) return finish(region.cells, values);
         let count = 0, residual: LayerOutput["residual"];

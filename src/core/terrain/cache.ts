@@ -143,6 +143,7 @@ export class TerrainCache {
         }
         const state = initialFields(d, grid, !!pool?.size), writers: Writer[] = [], layers = new Map<string, Layer>();
         const batterResiduals: Terrain["batterResiduals"] = new Map(), roadProfiles: Terrain["roadProfiles"] = new Map();
+        const buildingGrades: Terrain["buildingGrades"] = new Map();
         const recomputed: string[] = [];
         for (const n of d.geoNodes) {
             if (n.disabled) continue;
@@ -161,13 +162,14 @@ export class TerrainCache {
             applyLayer(layer.output, n, state);
             if (layer.output.residual) batterResiduals.set(n.id, layer.output.residual);
             if (layer.output.road) roadProfiles.set(n.id, layer.output.road);
+            if (layer.output.building) buildingGrades.set(n.id, layer.output.building);
             writers.push({ id: n.id, field, box: g.shape.box, revision: layer.revision });
             layers.set(n.id, layer);
             const elapsed = performance.now() - start;
             layerTimes.set(n.id, elapsed);
             times.set(n.id, times.get(n.id)! + elapsed);
         }
-        const terrain = finishTerrain({ ...state, regions, batterResiduals, roadProfiles }, pool);
+        const terrain = finishTerrain({ ...state, regions, batterResiduals, roadProfiles, buildingGrades }, pool);
         this.layers = layers;
         this.geometry = current;
         this.gridKey = gridKey;

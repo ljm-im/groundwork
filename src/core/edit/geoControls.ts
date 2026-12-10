@@ -39,7 +39,7 @@ export function geometryPath(n: CurveOwner, index: number): Curve | undefined {
 }
 
 export function curveMember(f: PlacedGeoNode["function"] | TerrainNode["function"], path: number): { group: "ridges" | "valleys" | "lines"; index: number; } | undefined {
-    if (f.type === "road") return;
+    if (f.type === "road" || f.type === "building") return;
     for (const group of profileGroupsFor(f)) {
         const index = profileIndex(f, group, 0) - path;
         const size = f.type === "mountain" ? (group === "valleys" ? f.valleys.length : f.ridges.length) : f.type === "slope" ? f.lines.length : 0;

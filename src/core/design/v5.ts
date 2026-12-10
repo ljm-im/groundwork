@@ -87,7 +87,12 @@ export type RoadObject<N, State extends GeometryState> = {
     centerline: State extends "resolved" ? Curve : CurveHolder;
     width: N;
 } & (State extends "resolved" ? { shoulder: N; smoothing: N } : { shoulder?: N; smoothing?: N });
-export type DesignObject<N, State extends GeometryState> = RoadObject<N, State>;
+export type BuildingObject<N, State extends GeometryState> = {
+    type: "building";
+    outlines: (State extends "resolved" ? ClosedCurve : CurveHolder)[];
+    floor: N;
+} & (State extends "resolved" ? { height: N; apron: N } : { height?: N; apron?: N });
+export type DesignObject<N, State extends GeometryState> = RoadObject<N, State> | BuildingObject<N, State>;
 export type Element<N = Expression, State extends GeometryState = "authored"> = MapLabel & {
     prompt?: string;
     object: DesignObject<N, State>;
@@ -103,7 +108,12 @@ export type Strip<N = Expression> = {
 };
 export type Construction<N = Expression, State extends GeometryState = "authored"> =
     { type: "outline"; outlines: Geometry<ClosedCurve, State>[] } | Strip<N> |
-    (State extends "resolved" ? { type: "road"; centerline: Curve; width: N; shoulder: N } : never);
+    (State extends "resolved" ? { type: "road"; centerline: Curve; width: N; shoulder: N } |
+        { type: "building"; outlines: ClosedCurve[]; apron: N } : never);
+
+export function isBaseConstruction<C extends { type: string }>(c: C): c is Extract<C, { type: "road" | "building" }> {
+    return c.type === "road" || c.type === "building";
+}
 type ProfileLine<N, State, Extra = object> = State extends "resolved" ? { curve: ProfileCurve<N> } & Extra : Held<NodeRecords<N> & Extra>;
 export type Peak<N, State extends GeometryState = "authored"> = {
     at: Position<State>;
@@ -147,7 +157,7 @@ export type GeoFunction<N = Expression, State extends GeometryState = "authored"
     { type: "noise"; amplitude: Expression; scale: N; octaves?: N; feather?: N; warp?: N; warpScale?: N; carve?: N } |
     { type: "blend" | "split" } |
     { type: "batter"; grade: N } |
-    (State extends "resolved" ? { type: "road"; smoothing: N } : never)
+    (State extends "resolved" ? { type: "road"; smoothing: N } | { type: "building"; floor: N } : never)
 ) & { seed?: N };
 export type TerrainNode<N = Expression, State extends GeometryState = "authored"> = MapLabel & {
     disabled?: true;
@@ -158,18 +168,18 @@ export type TerrainNode<N = Expression, State extends GeometryState = "authored"
     fill?: string;
     outline?: boolean;
 };
-export type RoadBase = {
+export type ElementBase = {
     id: string;
     element: string;
     disabled?: true;
 };
 export type GeoNode<N = Expression, State extends GeometryState = "authored"> = TerrainNode<N, State> |
-    (State extends "authored" ? RoadBase : never);
+    (State extends "authored" ? ElementBase : never);
 
-export const isRoadBase = (node: { id: string }): node is RoadBase => "element" in node;
+export const isElementBase = (node: { id: string }): node is ElementBase => "element" in node;
 
-export function findRoadBase(d: Design, id: string): RoadBase | undefined {
-    return d.geoNodes.find((node): node is RoadBase => isRoadBase(node) && node.element === id);
+export function findElementBase(d: Design, id: string): ElementBase | undefined {
+    return d.geoNodes.find((node): node is ElementBase => isElementBase(node) && node.element === id);
 }
 
 export type PlacedGeoNode = TerrainNode<Expression, "resolved">;

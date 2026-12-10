@@ -34,13 +34,35 @@ export type GradedCells = {
 
 export type RoadGrade = {
     profile: RoadProfile<number>;
+    groundProfile: RoadProfile<number>;
     missing?: never;
 } | {
     missing: Point;
     profile?: never;
+    groundProfile?: never;
 };
 
-export type RoadGrading = RoadGrade & { surface?: GradedCells };
+export type RoadGrading = (Extract<RoadGrade, { profile: RoadProfile<number> }> & { surface: GradedCells }) |
+    (Extract<RoadGrade, { missing: Point }> & { surface?: never });
+
+export type BuildingGrading = {
+    footprint: GradedCells;
+    maxCut: number;
+    maxFill: number;
+    missing?: Point;
+};
+
+export type ObjectResult = ({
+    type: "road";
+    groundProfile?: RoadProfile<number>;
+} & RoadProfile) | {
+    type: "building";
+    area: number;
+    maxCut?: number;
+    maxFill?: number;
+};
+
+export type ElementResult = ObjectResult & { id: string; graded: boolean };
 
 export type Terrain = {
     grid: Grid;
@@ -49,6 +71,7 @@ export type Terrain = {
     regions: Map<string, Region>;
     batterResiduals: Map<string, { height: number; point: Point }>;
     roadProfiles: Map<string, RoadGrading>;
+    buildingGrades: Map<string, BuildingGrading>;
 };
 export type SurfaceCell = {
     type: 0 | 1 | 2 | 3;

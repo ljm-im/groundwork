@@ -1,5 +1,5 @@
 import { message, type Message } from "../message.ts";
-import { type TerrainNode, type Point, type ResolvedDesign, type ResolvedGeoNode, type Design, type NodeQuantity, type ProfileCurve, type NodeRecords, type PointHolder } from "./v5.ts";
+import { isBaseConstruction, type TerrainNode, type Point, type ResolvedDesign, type ResolvedGeoNode, type Design, type NodeQuantity, type ProfileCurve, type NodeRecords, type PointHolder } from "./v5.ts";
 import { fieldSettings, heightId, seedId } from "./defaults.ts";
 import { canWrite, expandKeys, functionParameters, functionTable, numericValid } from "./functionTable.ts";
 import { readAt, type Address } from "./address.ts";
@@ -103,39 +103,45 @@ export function validatePointHolder(value: unknown, at: Location): asserts value
     if (Object.hasOwn(holder, "offset")) check(point(holder.offset), "errors.pair", { ...at, path: [...at.path, "offset"] });
 }
 
+function validateHeldCurve(value: unknown, at: (path: Address) => Location, key: Address,
+    resolved: boolean, group?: ProfileGroup, allowReference = true): void {
+    const allowed = group ? nodeQuantities(profileGroups[group].kind) : [];
+    const curveAt = [...key, ...(!resolved || group ? ["curve"] : [])];
+    if (resolved) {
+        validateCurve(group ? readAt(value as object, ["curve"]) : value, at, curveAt, !group, allowed);
+        return;
+    }
+    check(record(value), "errors.invalid", at(key));
+    const holder = value as Record<string, unknown>;
+    if (Object.hasOwn(holder, "ref")) {
+        check(allowReference, "errors.buildingOutlineReference", at(key));
+        check(Object.keys(holder).length === 1 && typeof holder.ref === "string", "errors.invalid", at(key));
+        return;
+    }
+    if (Object.hasOwn(holder, "offset")) check(point(holder.offset), "errors.pair", at([...key, "offset"]));
+    if (group === "lines") check(holder.ease === undefined || typeof holder.ease === "boolean", "errors.invalid", at([...key, "ease"]));
+    check(!record(holder.curve), "errors.retiredCurve", at(curveAt));
+    check(typeof holder.curve === "string" && holder.curve, "errors.invalid", at(curveAt));
+    const values = holder as NodeRecords;
+    for (const q of quantities) if (Object.hasOwn(values, q)) {
+        check(allowed.includes(q), q === "h" ? "errors.nodeHeight" : "errors.nodeSlope", at([...key, q]));
+        check(record(values[q]) && Object.values(values[q]!).every(authoredNumber), "errors.invalid", at([...key, q]));
+    }
+    if (Object.hasOwn(values, "interpolate"))
+        check(allowed.length && record(values.interpolate) && Object.values(values.interpolate!).every(v => validInterpolation(v, allowed)), "errors.invalid", at([...key, "interpolate"]));
+}
+
+export function validateOutlines(value: unknown, at: (path: Address) => Location, path: Address, resolved: boolean, allowReference = true): void {
+    check(Array.isArray(value) && value.length, "errors.invalid", at(path));
+    value.forEach((holder, i) => validateHeldCurve(holder, at, [...path, i], resolved, undefined, allowReference));
+}
+
 export function validateCurves(n: TerrainNode | ResolvedGeoNode, index: number, resolved = false): void {
     const at = (path: Address): Location => ({ kind: "geo", id: n.id, index, path });
-    function held(value: unknown, key: Address, group?: ProfileGroup): void {
-        const allowed = group ? nodeQuantities(profileGroups[group].kind) : [];
-        const curveAt = [...key, ...(!resolved || group ? ["curve"] : [])];
-        if (resolved) {
-            validateCurve(group ? readAt(value as object, ["curve"]) : value, at, curveAt, !group, allowed);
-            return;
-        }
-        check(record(value), "errors.invalid", at(key));
-        const holder = value as Record<string, unknown>;
-        if (Object.hasOwn(holder, "ref")) {
-            check(Object.keys(holder).length === 1 && typeof holder.ref === "string", "errors.invalid", at(key));
-            return;
-        }
-        if (Object.hasOwn(holder, "offset")) check(point(holder.offset), "errors.pair", at([...key, "offset"]));
-        if (group === "lines") check(holder.ease === undefined || typeof holder.ease === "boolean", "errors.invalid", at([...key, "ease"]));
-        check(!record(holder.curve), "errors.retiredCurve", at(curveAt));
-        check(typeof holder.curve === "string" && holder.curve, "errors.invalid", at(curveAt));
-        const values = holder as NodeRecords;
-        for (const q of quantities) if (Object.hasOwn(values, q)) {
-            check(allowed.includes(q), q === "h" ? "errors.nodeHeight" : "errors.nodeSlope", at([...key, q]));
-            check(record(values[q]) && Object.values(values[q]!).every(authoredNumber), "errors.invalid", at([...key, q]));
-        }
-        if (Object.hasOwn(values, "interpolate"))
-            check(allowed.length && record(values.interpolate) && Object.values(values.interpolate!).every(v => validInterpolation(v, allowed)), "errors.invalid", at([...key, "interpolate"]));
-    }
+    const held = (value: unknown, key: Address, group?: ProfileGroup): void => validateHeldCurve(value, at, key, resolved, group);
     const c = n.construction;
-    check(c?.type === "outline" || c?.type === "strip" || resolved && c?.type === "road", "errors.unknownValue", at(["construction", "type"]));
-    if (c.type === "outline") {
-        check(Array.isArray(c.outlines) && c.outlines.length, "errors.invalid", at(["construction", "outlines"]));
-        c.outlines.forEach((value, i) => held(value, ["construction", "outlines", i]));
-    }
+    check(c && (c.type === "outline" || c.type === "strip" || resolved && isBaseConstruction(c)), "errors.unknownValue", at(["construction", "type"]));
+    if (c.type === "outline" || c.type === "building") validateOutlines(c.outlines, at, ["construction", "outlines"], resolved);
     const f = n.function;
     if (f?.type === "coast") held(f.shore, ["function", "shore"]);
     if (f?.type === "slope") {
@@ -188,7 +194,7 @@ export function validateGeo(d: ResolvedDesign, allowBrokenReferences = false): D
     }
     const problems: DesignProblem[] = [];
     const below = new Map<string, { node: ResolvedGeoNode; index: number }>();
-    const bases = new Set(d.geoNodes.filter(n => n.construction.type === "road").map(n => n.id));
+    const bases = new Set(d.geoNodes.filter(n => isBaseConstruction(n.construction)).map(n => n.id));
     for (const [index, n] of d.geoNodes.entries()) {
         const at = (path: Address): { kind: "geo"; id: string; index: number; path: Address; } => ({ kind: "geo" as const, id: n.id, index, path });
         const valid = (ok: unknown, path: Address): void => check(ok, "errors.invalid", at(path));

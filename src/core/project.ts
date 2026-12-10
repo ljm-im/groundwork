@@ -4,9 +4,10 @@ import { copyAt, type Address } from "./design/address.ts";
 import { geometryReferenceCount, geometryUsers } from "./design/curveReferences.ts";
 import { resolveDesign } from "./design/parameters.ts";
 import { validateGeo } from "./design/validateGeo.ts";
-import { isRoadBase, type Design, type ResolvedDesign, type Point } from "./design/v5.ts";
+import { isElementBase, type Design, type ResolvedDesign, type Point } from "./design/v5.ts";
 import { type Location } from "./design/problems.ts";
-import { type Terrain, type Issue, type RoadProfile, type GradedCells } from "./design/results.ts";
+import { type Terrain, type Issue, type ElementResult, type GradedCells } from "./design/results.ts";
+import { footprintArea, outlineData, shapeData } from "./design/regions.ts";
 import { roadProfile } from "./terrain/roadProfile.ts";
 import { triangulatedGround } from "./terrain/ground.ts";
 import { TerrainCache } from "./terrain/cache.ts";
@@ -36,7 +37,7 @@ export class Project {
     declare resolved: ResolvedDesign;
     declare terrain: Terrain;
     declare issues: Issue[];
-    declare objects: (RoadProfile & { id: string; graded: boolean })[];
+    declare objects: ElementResult[];
 
     private readonly cache: TerrainCache;
     private readonly pool?: WorkPool;
@@ -71,37 +72,50 @@ export class Project {
             kind: "unused-geometry", severity: "warning", label: literal(item.label), message: message("problems.unusedGeometry"),
             location: { kind: "geometry", id, path: [] }, point: "point" in item ? item.point : item.curve.nodes[0].p
         }]);
-        const ground = triangulatedGround(this.terrain), roads: Issue[] = [];
-        const bases = new Map(this.design.geoNodes.flatMap(n => isRoadBase(n) ? [[n.element, n.id] as const] : []));
+        const ground = triangulatedGround(this.terrain), objectIssues: Issue[] = [];
+        const bases = new Map(this.design.geoNodes.flatMap(n => isElementBase(n) ? [[n.element, n.id] as const] : []));
         const owners = new Map<string, Location & { kind: "element"; id: string }>();
         const precision = fieldPrecision(fieldSettings(this.design.fields, heightId));
-        this.objects = this.resolved.elements.map(({ id, label, object }, index) => {
-            const location = { kind: "element" as const, id, index, path: ["object", "centerline"] };
-            const geoNode = bases.get(id), base = geoNode === undefined ? undefined : this.terrain.roadProfiles.get(geoNode);
+        this.objects = this.resolved.elements.map(({ id, label, object }, index): ElementResult => {
+            const type = object.type, geoNode = bases.get(id);
+            const location = { kind: "element" as const, id, index, path: ["object", type === "road" ? "centerline" : "outlines"] };
             if (geoNode !== undefined) owners.set(geoNode, location);
-            const warn = (kind: string, point: Point, detail: Issue["message"]): void => {
-                roads.push({ kind, severity: "warning", label: literal(label), element: id, ...(base && { geoNode }), point, message: detail, location });
+            const warn = (kind: string, point: Point, detail: Issue["message"], fromBase = true): void => {
+                objectIssues.push({ kind, severity: "warning", label: literal(label), element: id,
+                    ...(fromBase && { geoNode }), point, message: detail, location });
             };
-            const profile = base?.profile;
-            if (profile) {
-                const changed = changedGrade(this.terrain, base.surface!);
+            if (type === "building") {
+                const region = geoNode === undefined ? undefined : this.terrain.regions.get(geoNode);
+                const shape = region && shapeData(region.shape);
+                const area = footprintArea(shape?.type === "building" ? shape.footprint : outlineData(object.outlines, this.terrain.grid.step / 8));
+                const grade = geoNode === undefined ? undefined : this.terrain.buildingGrades.get(geoNode);
+                if (!grade) return { id, type, area, graded: false };
+                if (grade.missing) warn("building-base-undefined", grade.missing, message("problems.buildingBaseUndefined"));
+                const changed = changedGrade(this.terrain, grade.footprint);
+                if (changed) warn("building-floor-changed", changed.point,
+                    message("problems.buildingFloorChanged", { value: displayReading(changed.difference, precision, "m") }));
+                return { id, type, area, graded: !grade.missing, maxCut: grade.maxCut, maxFill: grade.maxFill };
+            }
+            const base = geoNode === undefined ? undefined : this.terrain.roadProfiles.get(geoNode);
+            if (base?.profile) {
+                const changed = changedGrade(this.terrain, base.surface);
                 if (changed) warn("road-surface-changed", changed.point,
                     message("problems.roadSurfaceChanged", { value: displayReading(changed.difference, precision, "m") }));
-                return { id, graded: true, ...profile };
+                return { id, type, graded: true, ...base.profile, groundProfile: base.groundProfile };
             }
             const sampled = roadProfile(object.centerline, this.terrain.grid.step, ground);
             if (base?.missing) warn("road-base-undefined", base.missing, message("problems.roadBaseUndefined"));
             else {
                 const missing = sampled.points.find(([, , z]) => z === undefined);
-                if (missing) warn("road-undefined-height", [missing[0], missing[1]], message("problems.roadUndefinedHeight"));
+                if (missing) warn("road-undefined-height", [missing[0], missing[1]], message("problems.roadUndefinedHeight"), false);
             }
-            return { id, graded: false, ...sampled };
+            return { id, type, graded: false, ...sampled };
         });
         const checks = terrainIssues(this.resolved, this.terrain).filter(i => !broken.has(i.geoNode)).map(issue => {
             const location = issue.geoNode === undefined ? undefined : owners.get(issue.geoNode);
             return location ? { ...issue, element: location.id, location } : issue;
         });
-        this.issues = [...this.structural, ...checks, ...roads, ...unused];
+        this.issues = [...this.structural, ...checks, ...objectIssues, ...unused];
     }
 
     terrainWithSamples(): Terrain {

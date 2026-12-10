@@ -2,7 +2,7 @@ import { fieldSettings } from "../design/defaults.ts";
 import { type Address } from "../design/address.ts";
 import { curveGraph, geoPointSlots, geometryAt, markPointSlot, pointGeometryId, profileIndex, sectionPointSlot, type CurveSlot, type PointSlot } from "../design/curveReferences.ts";
 import { neighbor, pathHandle } from "../design/path.ts";
-import { isRoadBase, type Curve, type Design, type GeoNode, type PlacedGeoNode, type PointHolder } from "../design/v5.ts";
+import { isElementBase, type Curve, type Design, type GeoNode, type PlacedGeoNode, type PointHolder } from "../design/v5.ts";
 import { arcHandle } from "./paths.ts";
 import { controlOwner, curveMember, type GeoControl, type GeometryTarget } from "./geoControls.ts";
 import { type HolderGroup, type HolderLayer, type PointTarget, type Selection } from "./types.ts";
@@ -176,12 +176,12 @@ export function placementSelection(design: Design, graph: ReturnType<typeof curv
 export function selectionRoot(design: Design, root: Selection): Selection {
     if (root.kind !== "geoNode") return root;
     const node = design.geoNodes.find(n => n.id === root.id);
-    return node && isRoadBase(node) ? { kind: "element", id: node.element } : root;
+    return node && isElementBase(node) ? { kind: "element", id: node.element } : root;
 }
 
 export function existsSelection(design: Design, root: Selection): boolean {
     switch (root.kind) {
-        case "geoNode": return design.geoNodes.some(n => n.id === root.id && !isRoadBase(n));
+        case "geoNode": return design.geoNodes.some(n => n.id === root.id && !isElementBase(n));
         case "element": return design.elements.some(element => element.id === root.id);
         case "section": return design.sections.some(s => s.id === root.id);
         case "mark": return design.marks.some(m => m.id === root.id);
