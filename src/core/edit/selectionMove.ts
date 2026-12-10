@@ -20,10 +20,12 @@ export function selectionMove(d: Design, graph: CurveGraph, paths: readonly Sele
     for (const path of paths) {
         const { root, leaf, holder, geometry, part } = selectionLayers(path);
         if (!root || !leaf) continue;
-        if (leaf.kind === "geoNode") {
+        if (leaf.kind === "geoNode" || leaf.kind === "element") {
             for (const slot of graph.holders.values()) if (slot.location.id === root.id) curveHolders.add(graph.holder(slot).key);
-            const index = d.geoNodes.findIndex(n => n.id === root.id);
-            for (const slot of geoPointSlots(d.geoNodes[index], index)) pointHolders.set(slot.value, slot.path);
+            if (leaf.kind === "geoNode") {
+                const index = d.geoNodes.findIndex(n => n.id === root.id);
+                for (const slot of geoPointSlots(d.geoNodes[index], index)) pointHolders.set(slot.value, slot.path);
+            }
         }
         else if (leaf.kind === "section") {
             for (const index of [0, 1]) {
@@ -31,12 +33,12 @@ export function selectionMove(d: Design, graph: CurveGraph, paths: readonly Sele
                 if (slot) pointHolders.set(slot.value, slot.path);
             }
         }
-        else if (leaf.kind === "holder" || leaf.kind === "mark" || leaf.kind === "element") {
+        else if (leaf.kind === "holder" || leaf.kind === "mark") {
             const slot = pointSlotForSelection(d, { root, holder });
             if (slot) pointHolders.set(slot.value, slot.path);
             else if (leaf.kind === "mark") screenMarks.add(root.id);
             else {
-                const curve = selectionPlacement(d, graph, root, leaf.kind === "element" ? { kind: "holder", group: "centerline", index: 0 } : holder)?.slot?.holder;
+                const curve = selectionPlacement(d, graph, root, holder)?.slot?.holder;
                 if (curve) curveHolders.add(graph.holder(curve).key);
             }
         }
@@ -84,11 +86,11 @@ export function previewSelectionMove(d: Design, resolved: ResolvedDesign, graph:
     const geoPoints = d.geoNodes.flatMap(geoPointSlots).filter(slot => selectionPointMoves(move, slot.value));
     const marks = d.marks.filter(mark => move.screenMarks.has(mark.id));
     return (delta: Point, pixels: Point): ControlPreview => {
-        const { nodes, roadCurves, update, placeCurve } = previewNodes(resolved);
+        const { nodes, elements, update, placeCurve } = previewNodes(resolved);
         const geometries = new Map([...move.shapes].map(([id, indices]) => [id, movedGeometry(d.geometry[id], indices, delta)]));
         const heldPoints = new Map([...move.pointHolders.keys()].map(holder => [holder, offsetPoint(placedPoint(d, holder), delta)]));
         const screenMarks = new Map(marks.map(mark => [mark.id, offsetPoint(mark.screen, pixels)]));
-        const preview = { nodes, geometries, roadCurves, heldPoints, screenMarks };
+        const preview = { nodes, geometries, elements, heldPoints, screenMarks };
         for (const slot of geoPoints) {
             const point = previewPoint(slot.value, preview);
             if (point && slot.location.kind === "geo") update(slot.location.index!, slot.location.path, point);

@@ -9,15 +9,16 @@ const issues = ["issues", i18n.t("issues.title"), "issues"] as const;
 const single = [["general", "", "project"]] as const;
 const tabs = {
     geoNode: [label, ["region", i18n.t("common.region"), "region"], ["function", i18n.t("common.function"), "function"], issues],
-    element: [label, ["road", i18n.t("objects.road"), "road"], issues],
+    road: [label, ["road", i18n.t("objects.road"), "road"], issues],
+    building: [label, ["building", i18n.t("objects.building"), "building"], issues],
     section: [label, ["section", i18n.t("common.section"), "section"]]
 } as const;
 
 export type PropertyTab = (typeof tabs)[keyof typeof tabs][number][0] | "general";
 export type SubitemGroup = FunctionMember | "outlines" | "advanced";
 
-export function holderPropertyTab(group: HolderGroup): PropertyTab {
-    if (group === "outlines") return "region";
+export function holderPropertyTab(group: HolderGroup, owner?: Selection["kind"]): PropertyTab {
+    if (group === "outlines") return owner === "element" ? "building" : "region";
     if (group === "centerline") return "road";
     if (group === "endpoints") return "section";
     return "function";
@@ -25,18 +26,19 @@ export function holderPropertyTab(group: HolderGroup): PropertyTab {
 
 type PropertyTabs = (typeof tabs)[keyof typeof tabs] | typeof single | readonly [readonly ["general", string, "textMark" | "scaleMark"]];
 
-export function propertyTabs(selection: Selection | null, mark?: "scale" | "text"): PropertyTabs {
+export function propertyTabs(selection: Selection | null, type?: "scale" | "text" | "building" | "road"): PropertyTabs {
     switch (selection?.kind) {
         case "geoNode": return tabs.geoNode;
-        case "element": return tabs.element;
+        case "element": return type === "building" ? tabs.building : tabs.road;
         case "section": return tabs.section;
-        case "mark": return mark ? [["general", mark === "scale" ? i18n.t("marks.scale") : i18n.t("marks.text"), mark === "scale" ? "scaleMark" : "textMark"]] as const : single;
+        case "mark": return type === "text" || type === "scale" ?
+            [["general", i18n.t(type === "scale" ? "marks.scale" : "marks.text"), type === "scale" ? "scaleMark" : "textMark"]] as const : single;
         default: return single;
     }
 }
 
-export function tabForSelection(selection: Selection | null, current: PropertyTab): PropertyTab {
-    const available = propertyTabs(selection);
+export function tabForSelection(selection: Selection | null, current: PropertyTab, type?: "building" | "road"): PropertyTab {
+    const available = propertyTabs(selection, type);
     return available.some(([tab]) => tab === current) ? current : available[0][0];
 }
 

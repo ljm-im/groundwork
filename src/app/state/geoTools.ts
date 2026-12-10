@@ -19,8 +19,8 @@ import { sampleField, type Terrain } from "../../core/design/results.ts";
 import { mapSnapTargets, modifiedSnapPoint, parameterSnapGroup, type SnapModifiers } from "./mapSnaps.ts";
 type Editor = import("./session.svelte.ts").Editor;
 
-export const drawingTools: DrawTool[] = ["pen", "rect", "circle", "sector", "strip", "addOutline", "shore", "ridge", "valley", "peak", "slopeLine", "center", "section", "road", "geometryPoint", "geometryCurve", "geometryClosed", "redrawCurve", "continueCurve"];
-const closedTools: DrawTool[] = ["pen", "addOutline", "shore", "geometryClosed"];
+export const drawingTools: DrawTool[] = ["pen", "rect", "circle", "sector", "strip", "addOutline", "shore", "ridge", "valley", "peak", "slopeLine", "center", "section", "road", "buildingRect", "buildingPen", "geometryPoint", "geometryCurve", "geometryClosed", "redrawCurve", "continueCurve"];
+const closedTools: DrawTool[] = ["pen", "buildingPen", "addOutline", "shore", "geometryClosed"];
 export const doubleClickTools: DrawTool[] = [...closedTools, "ridge", "valley", "slopeLine", "geometryCurve", "road", "redrawCurve", "continueCurve"];
 const pointTools: DrawTool[] = ["peak", "center", "geometryPoint"];
 
@@ -42,7 +42,7 @@ export function startDrawing(e: Editor, tool: DrawTool, owner?: string, member?:
 
 export function startCurveDrawing(e: Editor, tool: "redrawCurve" | "continueCurve", key: string, endpoint?: number, geometryPage = false): GeoDraft {
     const graph = e.curves, slot = graph.slots.get(key)!;
-    const owner = slot.location.kind === "geo" ? slot.location.id : undefined;
+    const owner = slot.holder?.location.id;
     const draft = startDrawing(e, tool, owner);
     const kind = slot.holder?.kind;
     const curveName = kind === "valley" ? i18n.t("drawing.valleyLine") : kind === "line" ? i18n.t("drawing.slopeLine") : undefined;
@@ -52,11 +52,13 @@ export function startCurveDrawing(e: Editor, tool: "redrawCurve" | "continueCurv
     const label = curveName ?? (kind === "ridge" ? i18n.t("drawing.ridgeLine") : part && i18n.render(part));
     const redrawTitle = ownPage ? i18n.t("geometry.redrawNamed", { name: source.slot.name }) : i18n.t("geometry.redrawPart", { name: slot.name, part: label });
     draft.curve = { key, endpoint, name, redrawTitle, original: graph.materialize(slot),
-        pen: kind !== "centerline" && (ownPage || slot.location.path[0] === "construction") ? "boundary" : "terrain",
+        pen: kind !== "centerline" && (ownPage || kind === "outline") ? "boundary" : "terrain",
         requiredClosed: ownPage ? source.curve.closed : graph.needsClosed(source.slot),
         ...((graph.needsOpen(source.slot) || ownPage && tool === "redrawCurve" && !source.curve.closed) && { openOnly: true as const }) };
     return draft;
 }
+
+export const drawingTool = (tool: DrawTool): DrawTool => tool === "buildingRect" ? "rect" : tool;
 
 export function drawingReady(draft: GeoDraft): boolean {
     const { tool, nodes, strip } = draft;
@@ -76,7 +78,7 @@ function stripPreview(e: Editor, source: StripSource): Segment[] | undefined {
     return makeShape({ id: "", label: "", field: heightId, construction: c, function: { type: "blend" } }, shapes, d.grid.step / 8).spine;
 }
 export function updatePreview(e: Editor, draft: GeoDraft, alternate = false): void {
-    const { tool, cursor, start, radius, nodes, strip } = draft;
+    const { cursor, start, radius, nodes, strip } = draft, tool = drawingTool(draft.tool);
     draft.path = undefined;
     if (strip) {
         const source = stripDraftSource(strip), key = JSON.stringify(source);
@@ -208,7 +210,7 @@ function drawingSnap(e: Editor, draft: GeoDraft) {
 
 const draftSnaps = new WeakMap<GeoDraft, ReturnType<typeof drawingSnap>>();
 function snapDraft(e: Editor, draft: GeoDraft, raw: Point, draggingHandle: boolean, ev: SnapModifiers): import("../../core/edit/snapping.ts").SnapResult {
-    const { tool, down, nodes, curve, start } = draft;
+    const { down, nodes, curve, start } = draft, tool = drawingTool(draft.tool);
     if (tool === "strip") return { point: raw };
     const pen = doubleClickTools.includes(tool);
     const extending = curve?.endpoint !== undefined;
@@ -288,10 +290,7 @@ export function finishDraft(d: Design, terrain: Terrain, draft: GeoDraft): Terra
         }
         return n!;
     }
-    const nextId = nodeIds(d);
-    const path = (tool === "rect" || tool === "circle" || tool === "sector") ?
-        shapePath(tool, draft.start!, draft.radius ?? draft.cursor!, nextId, draft.cursor) :
-        closedPen(draft.nodes.map(v => ({ ...v, id: nextId() })));
+    const path = outlineDraftPath(d, draft);
     if (tool === "shore" && n) {
         if (n.function.type === "coast") editCurveSource(d, geometrySlot(d, n.id, -1)!.key, (curve, local) => {
             for (const v of path.nodes) v.p = local(v.p);
@@ -307,6 +306,13 @@ export function finishDraft(d: Design, terrain: Terrain, draft: GeoDraft): Terra
     }
     return createOutline(d, path, newTerrainName, newGeometryName, draft.above);
 }
+export function outlineDraftPath(d: Design, draft: GeoDraft): import("../../core/design/v5.ts").ClosedCurve {
+    const tool = drawingTool(draft.tool), nextId = nodeIds(d);
+    return tool === "rect" || tool === "circle" || tool === "sector" ?
+        shapePath(tool, draft.start!, draft.radius ?? draft.cursor!, nextId, draft.cursor) :
+        closedPen(draft.nodes.map(v => ({ ...v, id: nextId() })));
+}
+
 function closingPoint(draft: GeoDraft, at: Point, scale: number): boolean {
     const { curve, nodes } = draft;
     if (draft.tool === "geometryCurve" || draft.tool === "road" || curve?.openOnly) return false;
@@ -351,7 +357,7 @@ export function draftPointer(e: Editor, phase: "down" | "move" | "up", raw: Poin
         if (e.blockCurveRedraw(draft.curve!.key)) return true;
         delete draft.curve!.pick;
     }
-    const { tool, downRaw } = draft;
+    const { downRaw } = draft, tool = drawingTool(draft.tool);
     const pen = doubleClickTools.includes(tool);
     const dragged = phase !== "down" && !!downRaw && distance(downRaw, raw) * e.map.scale > 8;
     const result = snapDraft(e, draft, raw, pen && dragged, ev), at = result.point;

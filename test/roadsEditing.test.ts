@@ -5,7 +5,7 @@ import { newGeometryName } from "../src/app/state/defaultNames.ts";
 import { curveGraph } from "../src/core/design/curveReferences.ts";
 import { parseDesign } from "../src/core/design/model.ts";
 import { findElementBase, type Design, type Point } from "../src/core/design/v5.ts";
-import { addGeometry, removalUseName, removalUses, removeUnusedGeometry, setRoadGrading } from "../src/core/edit/geoNodes.ts";
+import { addGeometry, removalUseName, removalUses, removeUnusedGeometry, setElementGrading } from "../src/core/edit/geoNodes.ts";
 import { holderLayer, placementSelection, validSelection, validSelectionGroup, type SelectionPath } from "../src/core/edit/selection.ts";
 import { copySelectionGroup } from "../src/core/edit/selectionCopy.ts";
 import { planSelectionRemoval } from "../src/core/edit/selectionRemoval.ts";
@@ -14,7 +14,7 @@ import { Project } from "../src/core/project.ts";
 import { nextMapHit, ProjectMap } from "../src/render/map.ts";
 import { testProjectModel, testTerrainClient } from "./computeFixture.ts";
 import { renderMessage } from "./localization.ts";
-import { terrainNode, openCurve, syntheticDesign } from "./scenarios.ts";
+import { fixtureRoad, terrainNode, openCurve, syntheticDesign } from "./scenarios.ts";
 
 function roads(): { design: Design; owned: string; shared: string; independent: string; paths: SelectionPath[] } {
     const design = syntheticDesign();
@@ -30,18 +30,18 @@ function roads(): { design: Design; owned: string; shared: string; independent: 
 
 test("Road copies retarget numeric references and keep shared or independent centerlines", () => {
     const { design, owned, shared, independent, paths } = roads();
-    design.elements[0].object.width = "{element:road-1.width}";
+    fixtureRoad(design.elements[0].object).width = "{element:road-1.width}";
     const copies = copySelectionGroup(design, curveGraph(design), paths, name => name + " 副本", newGeometryName);
     assert.deepEqual(design.elements.map(({ id }) => id), ["road-1", "road-5", "road-2", "road-6", "road-3", "road-7", "road-4", "road-8"]);
     assert.equal(copies.length, 4);
-    assert.notEqual(design.elements[1].object.centerline.curve, owned);
-    const copiedCurve = design.geometry[design.elements[1].object.centerline.curve];
+    assert.notEqual(fixtureRoad(design.elements[1].object).centerline.curve, owned);
+    const copiedCurve = design.geometry[fixtureRoad(design.elements[1].object).centerline.curve];
     assert("curve" in copiedCurve && "curve" in design.geometry[owned]);
     assert.deepEqual(copiedCurve.curve, design.geometry[owned].curve);
-    assert.equal(design.elements[1].object.width, "{element:road-5.width}");
-    assert.equal(design.elements[3].object.centerline.curve, shared);
-    assert.equal(design.elements[5].object.centerline.curve, shared);
-    assert.equal(design.elements[7].object.centerline.curve, independent);
+    assert.equal(fixtureRoad(design.elements[1].object).width, "{element:road-5.width}");
+    assert.equal(fixtureRoad(design.elements[3].object).centerline.curve, shared);
+    assert.equal(fixtureRoad(design.elements[5].object).centerline.curve, shared);
+    assert.equal(fixtureRoad(design.elements[7].object).centerline.curve, independent);
 });
 
 test("Road removal honors width references and only prunes unused private geometry", () => {
@@ -70,16 +70,16 @@ test("Road bases stay at their stack positions, copy and delete with roads, and 
     const { design, paths } = roads();
     const [first, second] = design.elements;
     design.elements[3].id = "base1";
-    setRoadGrading(design, first.id, true);
-    setRoadGrading(design, second.id, true);
+    setElementGrading(design, first.id, true);
+    setElementGrading(design, second.id, true);
     const a = findElementBase(design, first.id)!, b = findElementBase(design, second.id)!;
     assert.equal(a.id, "base2");
     assert.deepEqual(design.geoNodes.slice(-2), [a, b]);
-    setRoadGrading(design, second.id, false);
+    setElementGrading(design, second.id, false);
     assert.equal(b.disabled, true);
-    setRoadGrading(design, second.id, true);
+    setElementGrading(design, second.id, true);
     assert(!Object.hasOwn(b, "disabled"));
-    setRoadGrading(design, second.id, false);
+    setElementGrading(design, second.id, false);
 
     const graph = curveGraph(design), stale: SelectionPath = [{ kind: "geoNode", id: b.id }];
     assert.deepEqual(validSelection(design, graph, stale), paths[1]);
@@ -100,7 +100,7 @@ test("Road bands take precedence over landforms and box hits use the whole paint
     const { Editor } = await import("../src/app/state/session.svelte.ts");
     const { design } = roads(), editor = new Editor(testTerrainClient());
     design.elements.splice(1);
-    setRoadGrading(design, "road-1", true);
+    setElementGrading(design, "road-1", true);
     const project = new Project(design);
     const map: ProjectMap = Object.assign(Object.create(ProjectMap.prototype), { width: 1000, height: 800, markBoxes: [] });
     map.fit(project.terrain, false);

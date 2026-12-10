@@ -8,7 +8,7 @@ import { type Handle, type Selection } from "../../core/edit/types.ts";
 import { directionRay, indexSnapTargets, projectToRay, snapPixels, squareCorner, type SnapLine, type SnapPoint, type SnapResult } from "../../core/edit/snapping.ts";
 import { distance } from "../../core/math/geometry.ts";
 import { showsParameterGeometry } from "../../render/geoOverlay.ts";
-import { hasSamples, showsRoad } from "../../render/map.ts";
+import { hasSamples, showsObject } from "../../render/map.ts";
 type Editor = import("./session.svelte.ts").Editor;
 
 export type SnapModifiers = Pick<PointerEvent, "ctrlKey" | "shiftKey">;
@@ -67,7 +67,7 @@ export function mapSnapTargets(editor: Editor, move?: SelectionMove): MapSnapTar
     }
 
     for (const node of design.geoNodes) {
-        if (node.construction.type === "road") continue;
+        if (node.construction.type === "road" || node.construction.type === "building") continue;
         const active = selected.some(root => root.kind === "geoNode" && root.id === node.id);
         const boundaries = active || empty || !node.disabled && (view.layers.geoNodes || node.outline || node.fill);
         const parameters = showsParameterGeometry(view, node);
@@ -83,7 +83,8 @@ export function mapSnapTargets(editor: Editor, move?: SelectionMove): MapSnapTar
             pointInView(point, parameterSnapGroup(node.id), i);
         }
     }
-    for (const { id, object } of design.elements) if (showsRoad(view, id)) addCurve(object.centerline, "element", id, -1);
+    for (const element of design.elements) if (showsObject(view, element.id))
+        for (const [index, curve] of pathEntries(element)) addCurve(curve, "element", element.id, index);
     const standalone = new Set(selected.filter(root => root.kind === "geometry").map(root => root.id));
     for (const id of standalone) {
         const item = geometryAt(design, id);

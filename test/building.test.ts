@@ -5,9 +5,14 @@ import { curveGraph, geometrySlot } from "../src/core/design/curveReferences.ts"
 import { parseDesign, serializeDesign } from "../src/core/design/model.ts";
 import { numberEdits } from "../src/core/design/numberEdit.ts";
 import { resolveDesign } from "../src/core/design/parameters.ts";
-import { type CurveHolder, type Design, type Point } from "../src/core/design/v5.ts";
+import { findElementBase, type CurveHolder, type Design, type Point } from "../src/core/design/v5.ts";
+import { createBuilding } from "../src/core/edit/geoNodes.ts";
+import { History } from "../src/core/edit/history.ts";
+import { copySelectionGroup } from "../src/core/edit/selectionCopy.ts";
+import { planSelectionRemoval } from "../src/core/edit/selectionRemoval.ts";
 import { Project } from "../src/core/project.ts";
 import { TerrainCache } from "../src/core/terrain/cache.ts";
+import { triangulatedGround } from "../src/core/terrain/ground.ts";
 import { generateTerrain } from "../src/core/terrain/terrain.ts";
 import { addLayer, fixtureCurve, rect, syntheticDesign, terrainNode } from "./scenarios.ts";
 
@@ -15,7 +20,7 @@ const base = { id: "base1", element: "building-1" };
 const selection = { kind: "element" as const, id: base.element };
 
 function buildingDesign(hole = false): Design {
-    const d = syntheticDesign("ground");
+    const d: Design = syntheticDesign("ground");
     const outline = (a: number, b: number): CurveHolder => {
         const holder = fixtureCurve(d, rect(a, a, b, b).outlines[0]);
         assert("curve" in holder);
@@ -166,4 +171,37 @@ test("The building cache matches a full evaluation and ignores name and height e
     d.elements[0].label = "新建筑";
     object.height = 8;
     compare([]);
+});
+
+test("Creating, copying and deleting a building keep its base in the same edit", () => {
+    const d = buildingDesign();
+    d.elements = [];
+    d.geoNodes.pop();
+    const history = new History(d);
+    const path = rect(-9, -16, 4, -7).outlines[0].curve, ground = triangulatedGround(new Project(d).terrain);
+    const name = (n: number): string => "建筑 " + n;
+    const geometryName = (_kind: string, n: number): string => "曲线 " + n;
+    const building = createBuilding(d, path, ground, name, geometryName);
+    assert.equal(building.object.type, "building");
+    assert.equal(building.object.floor, Number(ground([-2.5, -11.5])!.toFixed(1)));
+    const base = findElementBase(d, building.id)!;
+    assert.equal(d.geoNodes.at(-1), base);
+    assert(history.record(d));
+    assert.deepEqual(history.step(false)?.elements, []);
+    assert.equal(history.peek(true)?.geoNodes.length, 3);
+
+    const paths = [[{ kind: "element", id: building.id }]] as const;
+    const copies = copySelectionGroup(d, curveGraph(d), paths, label => label + " 副本", geometryName);
+    assert.equal(copies.length, 1);
+    const copyBase = findElementBase(d, copies[0][0].id);
+    assert.equal(d.geoNodes.at(-2), base);
+    assert.equal(d.geoNodes.at(-1), copyBase);
+    planSelectionRemoval(d, curveGraph(d), [...paths, ...copies]).perform!(d);
+    assert.equal(d.elements.length, 0);
+    assert.equal(d.geoNodes.length, 2);
+
+    const fallback = createBuilding(d, path, point => point === path.nodes[0].p ? 1.24 : undefined, name, geometryName);
+    assert(fallback.object.type === "building" && fallback.object.floor === 1.2);
+    const zero = createBuilding(d, path, () => undefined, name, geometryName);
+    assert(zero.object.type === "building" && zero.object.floor === 0);
 });

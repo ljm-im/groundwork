@@ -4,7 +4,7 @@ import { geometrySelectionPath, holderLayer, holderTarget, includesSelection, pa
 import { type MapView, type ProjectMap, type CurvePlacement } from "./map.ts";
 import { displayCurveTolerance, geoControls, geometryPath, parameterPoints, pathEntries, type GeometryTarget } from "../core/edit/geoControls.ts";
 import { flattenPath, flattenSegment } from "../core/design/path.ts";
-import { type Curve, type Point, type PlacedGeoNode } from "../core/design/v5.ts";
+import { isBaseConstruction, type Curve, type Element, type Point, type PlacedGeoNode } from "../core/design/v5.ts";
 import { type Segment } from "../core/design/regions.ts";
 import { overlay, type MapColors } from "./palette.ts";
 import { type SnapGuide } from "../core/edit/snapping.ts";
@@ -102,7 +102,7 @@ export function strokeHighlight(ctx: CanvasRenderingContext2D, colors: MapColors
 }
 
 export function showsParameterGeometry(view: Pick<MapView, "layers" | "selectionPaths">, node: PlacedGeoNode): boolean {
-    return node.construction.type !== "road" && (view.layers.geoNodes && !node.disabled ||
+    return !isBaseConstruction(node.construction) && (view.layers.geoNodes && !node.disabled ||
         view.selectionPaths.some(([root]) => root.kind === "geoNode" && root.id === node.id));
 }
 
@@ -214,6 +214,10 @@ function placedNode(view: MapView, id: string, preview: boolean): PlacedGeoNode 
     return (preview ? view.dragNodes?.get(id)?.node : undefined) ?? view.project.design.geoNodes.find(n => n.id === id);
 }
 
+function placedElement(view: MapView, id: string, preview: boolean): Element<number, "resolved"> | undefined {
+    return (preview ? view.dragElements?.get(id) : undefined) ?? view.project.design.elements.find(element => element.id === id);
+}
+
 function shapeAt(view: MapView, path: SelectionPath, preview: boolean): ({ index: number } & ({ curve: Curve; pointPlacement?: { id: string; nodeId: string; offset?: Point } } | { point: Point })) | undefined {
     const { root, holder, part, geometry } = selectionLayers(path);
     if (root && part?.kind === "vertex" && !geometry) {
@@ -231,9 +235,10 @@ function shapeAt(view: MapView, path: SelectionPath, preview: boolean): ({ index
         if (item) return "curve" in item ? { index: -1, curve: item.curve } : { index: -1, point: item.point };
     }
     if (root?.kind === "element") {
-        const curve = (preview ? view.dragRoadCurves?.get(root.id) : undefined) ??
-            view.project.design.elements.find(element => element.id === root.id)?.object.centerline;
-        if (curve) return { index: -1, curve };
+        const element = placedElement(view, root.id, preview);
+        const index = holder?.group === "outlines" ? holder.index : -1;
+        const curve = element && geometryPath(element, index);
+        if (curve) return { index, curve };
     }
     if (root?.kind !== "geoNode" || !holder) return;
     const n = placedNode(view, root.id, preview);
@@ -266,10 +271,17 @@ export function visibleControlCurves(view: MapView, preview = false, paths = vie
                 targets.push({ curve, index, path: placementSelection(view.authored, view.curves, root, holderLayer("outlines", index)) });
             });
         }
+        else if (root?.kind === "element" && !holder) {
+            const element = placedElement(view, root.id, preview);
+            if (!element) continue;
+            for (const [index, curve] of pathEntries(element)) {
+                const layer = index < 0 ? holderLayer("centerline") : holderLayer("outlines", index);
+                targets.push({ index, curve, path: placementSelection(view.authored, view.curves, root, layer) });
+            }
+        }
         else {
             const shape = shapeAt(view, path, preview);
-            const parent = root && geometrySelectionPath(placementSelection(view.authored, view.curves, root,
-                root.kind === "element" ? holderLayer("centerline") : holder));
+            const parent = root && geometrySelectionPath(placementSelection(view.authored, view.curves, root, holder));
             if (parent && shape && "curve" in shape && !targets.some(target => sameSelection(target.path, parent))) targets.push({ ...shape, path: parent });
         }
     }
@@ -286,7 +298,7 @@ function drawSelection(map: ProjectMap, view: MapView, path: SelectionPath, colo
         return;
     }
     const { curve, index } = shape, parameter = root?.kind === "geoNode" && index < 0;
-    if (selected && (view.dragGeometries?.size || view.dragNodes?.size || view.dragRoadCurves?.size) && !view.dragCommitting) {
+    if (selected && (view.dragGeometries?.size || view.dragNodes?.size || view.dragElements?.size) && !view.dragCommitting) {
         const origin = shapeAt(view, path, false);
         if (origin && "curve" in origin && origin.curve !== curve)
             strokeEdges(map, flattenPath(origin.curve, tolerance), colors.dragOrigin, overlay.parameterWidth, leaf.kind === "holder" && parameter);
@@ -357,9 +369,10 @@ export function drawGeoOverlay(map: ProjectMap, view: MapView, colors: MapColors
     ctx.save();
     const active = view.selectionPaths, hover = view.hoverPath;
     if (draft?.owner) {
-        const owner = d.geoNodes.find(n => n.id === draft.owner);
-        if (owner?.construction.type === "outline") for (const path of owner.construction.outlines)
-            strokeEdges(map, flattenPath(path, .6 / scale), colors.accent, overlay.selectedWidth);
+        const owner = d.geoNodes.find(n => n.id === draft.owner)?.construction;
+        const building = d.elements.find(item => item.id === draft.owner)?.object;
+        const outlines = building?.type === "building" ? building.outlines : owner?.type === "outline" ? owner.outlines : [];
+        for (const path of outlines) strokeEdges(map, flattenPath(path, .6 / scale), colors.accent, overlay.selectedWidth);
     }
     if (!draft) {
         const tolerance = displayCurveTolerance(d.grid.step / 8, scale);

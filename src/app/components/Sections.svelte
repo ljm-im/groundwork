@@ -1,12 +1,36 @@
 <section class="sections" aria-label={i18n.t("map.terrainSection")}>
     <div id="plots" class="plots">
-        {#each editor.plotSections as section (section.id)}
-            <div class="plot">
-                <div class="plot-title">{section.label}</div>
-                <canvas use:plot={{ section, terrain: editor.mapProject.terrain, field: editor.displayField, precision, unit: field?.unit, theme,
-                    range: editor.sectionRanges.get(section.id), reading: editor.sectionReading?.section === section.id ? editor.sectionReading.s : undefined }}></canvas>
-            </div>
-        {/each}
+        {#if editor.bottomTab === "profiles"}
+            {#if editor.plotRoad}
+                {@const { id, label, profile } = editor.plotRoad}
+                {#key id}
+                    <div class="plot">
+                        <div class="plot-title profile-title">
+                            <span class="profile-name">{label}</span>
+                            {#if profile.groundProfile}
+                                <span class="profile-legend" style:--road-edge={mapColors[theme].roadEdge} style:--ground={sectionColors.ground}>
+                                    <span><i class="legend-road"></i>{i18n.t("objects.designSurface")}</span>
+                                    <span><i class="legend-ground"></i>{i18n.t("objects.originalGround")}</span>
+                                </span>
+                            {/if}
+                        </div>
+                        <canvas data-road-profile-plot={id} use:plot={{ tab: "profiles", id, profile, spacing: editor.mapProject.terrain.grid.step,
+                            precision: heightPrecision, theme, range: editor.profileRanges.get(id),
+                            reading: editor.profileReading?.road === id ? editor.profileReading.s : undefined }}></canvas>
+                    </div>
+                {/key}
+            {:else}
+                <div class="list-empty">{i18n.t("objects.profileEmpty")}</div>
+            {/if}
+        {:else}
+            {#each editor.plotSections as section (section.id)}
+                <div class="plot">
+                    <div class="plot-title">{section.label}</div>
+                    <canvas use:plot={{ tab: "sections", id: section.id, section, terrain: editor.mapProject.terrain, field: editor.displayField, precision, unit: field?.unit, theme,
+                        range: editor.sectionRanges.get(section.id), reading: editor.sectionReading?.section === section.id ? editor.sectionReading.s : undefined }}></canvas>
+                </div>
+            {/each}
+        {/if}
     </div>
 </section>
 
@@ -42,6 +66,34 @@
             line-height: var(--leading-sm);
             color: var(--text-secondary);
         }
+        .profile-title, .profile-legend, .profile-legend span {
+            display: flex;
+            align-items: center;
+        }
+        .profile-title, .profile-legend {
+            gap: var(--space-4);
+        }
+        .profile-name {
+            min-width: 0;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        .profile-legend span {
+            gap: var(--space-1);
+        }
+        .legend-road, .legend-ground {
+            display: inline-block;
+            width: 12px;
+            flex: none;
+        }
+        .legend-road {
+            height: 2px;
+            background: var(--road-edge);
+        }
+        .legend-ground {
+            height: 8px;
+            background: var(--ground);
+        }
         .plot canvas {
             display: block;
             width: 100%;
@@ -57,28 +109,42 @@
 <script lang="ts">
     import * as i18n from "../i18n.svelte.ts";
     import { type Section } from "../../core/design/v5.ts";
-    import { fieldPrecision, fieldSettings } from "../../core/design/defaults.ts";
-    import { type Terrain } from "../../core/design/results.ts";
+    import { fieldPrecision, fieldSettings, heightId } from "../../core/design/defaults.ts";
+    import { type RoadProfile, type Terrain } from "../../core/design/results.ts";
     import { visibleSectionRange, type SectionRange } from "../../core/edit/display.ts";
     import { clamp } from "../../core/math/geometry.ts";
-    import { drawSection, prepareSection, type SectionPlot } from "../../render/sections.ts";
-    import { type Theme } from "../../render/palette.ts";
+    import { drawSection, prepareRoadProfile, prepareSection, type SectionPlot } from "../../render/sections.ts";
+    import { mapColors, sectionColors, type Theme } from "../../render/palette.ts";
     import * as session from "../state/session.svelte.ts";
     import { wheelInput } from "../state/wheel.ts";
     let { editor, theme }: { editor: session.Editor; theme: Theme } = $props();
     let field = $derived(editor.project && fieldSettings(editor.project.design.fields, editor.displayField));
     let precision = $derived(fieldPrecision(field));
+    let heightPrecision = $derived(fieldPrecision(editor.project && fieldSettings(editor.project.design.fields, heightId)));
 
     type PlotData = {
-        section: Section<"resolved">;
-        terrain: Terrain;
-        field: string;
+        id: string;
         precision: number;
-        unit?: string;
         theme: Theme;
         range?: SectionRange;
         reading?: number;
-    };
+    } & ({
+        tab: "sections";
+        section: Section<"resolved">;
+        terrain: Terrain;
+        field: string;
+        unit?: string;
+    } | {
+        tab: "profiles";
+        profile: RoadProfile & { groundProfile?: RoadProfile };
+        spacing: number;
+    });
+
+    function sameSamples(a: PlotData, b: PlotData): boolean {
+        if (a.tab === "sections") return b.tab === "sections" && a.section === b.section &&
+            a.terrain === b.terrain && a.field === b.field && a.unit === b.unit;
+        return b.tab === "profiles" && a.profile === b.profile && a.spacing === b.spacing;
+    }
 
     function plot(canvas: HTMLCanvasElement, data: PlotData): { update(next: PlotData): void; destroy(): void; } {
         const ctx = canvas.getContext("2d")!;
@@ -103,7 +169,8 @@
             if (canvas.height !== Math.round(h * dpr)) canvas.height = Math.round(h * dpr);
             ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
             if (needsLayout || layout?.w !== w || layout.h !== h) {
-                layout = prepareSection(ctx, w, h, data.section, data.terrain, data.field, data.precision, data.unit, data.range);
+                layout = data.tab === "sections" ? prepareSection(ctx, w, h, data.section, data.terrain, data.field, data.precision, data.unit, data.range) :
+                    prepareRoadProfile(ctx, w, h, data.profile, data.profile.groundProfile, data.spacing, data.precision, data.range);
                 needsLayout = false;
             }
             cursor();
@@ -118,7 +185,7 @@
         schedule();
 
         function activeRange(chart: SectionPlot): SectionRange {
-            return visibleSectionRange(chart.length, editor.sectionRanges.get(data.section.id));
+            return visibleSectionRange(chart.length, editor.plotRange(data.tab, data.id));
         }
         function fraction(event: MouseEvent, chart: SectionPlot, left = canvas.getBoundingClientRect().left): number {
             return clamp((event.clientX - left - chart.left) / (chart.right - chart.left));
@@ -128,16 +195,22 @@
                 const box = canvas.getBoundingClientRect(), x = event.clientX - box.left, y = event.clientY - box.top;
                 if (x >= layout.left && x <= layout.right && y >= layout.top && y <= layout.bottom) {
                     const [start, end] = range ?? activeRange(layout);
-                    editor.readSection(data.section.id, start + (end - start) * fraction(event, layout, box.left), "plot");
+                    const s = start + (end - start) * fraction(event, layout, box.left);
+                    if (data.tab === "sections") editor.readSection(data.id, s, "plot");
+                    else editor.readProfile(data.id, s, "plot");
                     return;
                 }
             }
-            editor.clearSectionReading("plot", data.section.id);
+            clearReading("plot");
+        }
+        function clearReading(source?: "plot"): void {
+            if (data.tab === "sections") editor.clearSectionReading(source, data.id);
+            else editor.clearProfileReading(source, data.id);
         }
         function changeRange(chart: SectionPlot, start: number, span: number, event: MouseEvent): void {
             const left = clamp(start, 0, chart.length - span);
             const range: SectionRange = [left, Math.min(chart.length, left + span)];
-            editor.setSectionRange(data.section.id, span === chart.length ? undefined : range);
+            editor.setPlotRange(data.tab, data.id, span === chart.length ? undefined : range);
             read(event, range);
         }
         function zoom(chart: SectionPlot, event: MouseEvent, factor: number): void {
@@ -188,13 +261,13 @@
             }
             else read(event);
         }, { signal });
-        canvas.addEventListener("pointerleave", () => editor.clearSectionReading("plot", data.section.id), { signal });
+        canvas.addEventListener("pointerleave", () => clearReading("plot"), { signal });
         function finish(event: PointerEvent): void {
             if (drag?.pointer !== event.pointerId) return;
             drag = undefined;
             cursor();
             if (event.type === "pointerup") read(event);
-            else editor.clearSectionReading("plot", data.section.id);
+            else clearReading("plot");
         }
         canvas.addEventListener("pointerup", finish, { signal });
         canvas.addEventListener("lostpointercapture", finish, { signal });
@@ -205,8 +278,7 @@
 
         return {
             update(next: PlotData) {
-                const changed = next.section !== data.section || next.terrain !== data.terrain || next.field !== data.field ||
-                    next.precision !== data.precision || next.unit !== data.unit || next.range !== data.range;
+                const changed = !sameSamples(next, data) || next.precision !== data.precision || next.range !== data.range;
                 if (!changed && next.theme === data.theme && next.reading === data.reading) return;
                 needsLayout ||= changed;
                 data = next;
@@ -216,7 +288,7 @@
                 cancelAnimationFrame(frame);
                 observer.disconnect();
                 listeners.abort();
-                editor.clearSectionReading(undefined, data.section.id);
+                clearReading();
             }
         };
     }

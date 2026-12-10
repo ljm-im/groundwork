@@ -9,7 +9,7 @@ import { isElementBase, type Curve, type Design, type TerrainNode } from "../des
 import { MessageError, message, type Message } from "../message.ts";
 import { curveNodesUsers, editCurveSource } from "./curveEdits.ts";
 import { geometryItemRemovalUses } from "./geoControls.ts";
-import { rangeUsers, removalUses, removesLastInitializer, removeRoads, type RemovalUse } from "./geoNodes.ts";
+import { rangeUsers, removalUses, removesLastInitializer, removeElements as removeOwnedElements, type RemovalUse } from "./geoNodes.ts";
 import { editSelectedMembers, isFunctionMember, selectedMemberIndices } from "./memberEdits.ts";
 import { cleanHandles, removePathSegment, segmentRemovalIndex } from "./paths.ts";
 import { selectionLayers, selectionPlacement, selectionPrefix, type HolderLayer, type SelectionPath } from "./selection.ts";
@@ -61,7 +61,7 @@ function removeElements(d: Design, paths: readonly SelectionPath[], leaf: Select
     }
     return removalPlan(uses, restrictions, draft => {
         if (kind === "geo") draft.geoNodes = draft.geoNodes.filter(n => isElementBase(n) || !ids.has(n.id));
-        else if (kind === "element") removeRoads(draft, ids);
+        else if (kind === "element") removeOwnedElements(draft, ids);
         else if (kind === "mark") draft.marks = draft.marks.filter(mark => !ids.has(mark.id));
         else if (kind === "section") draft.sections = draft.sections.filter(section => !ids.has(section.id));
         else {
@@ -84,9 +84,13 @@ function removeHolders(d: Design, paths: readonly SelectionPath[], group: Holder
     };
     const selected = selectedMemberIndices(paths), address = group === "outlines" ? ["construction", "outlines"] : [group];
     for (const [id, indices] of selected) {
+        const building = d.elements.find(element => element.id === id)?.object;
         const node = d.geoNodes.find(n => n.id === id);
-        if (group === "outlines" && node && !isElementBase(node) && node.construction.type === "outline" && node.construction.outlines.length <= indices.size)
-            restrictions.push({ path: [{ kind: "geoNode", id }], detail: message("selection.keepOutline") });
+        const outlines = building?.type === "building" ? building.outlines :
+            node && !isElementBase(node) && node.construction.type === "outline" ? node.construction.outlines : undefined;
+        if (group === "outlines" && outlines && outlines.length <= indices.size)
+            restrictions.push({ path: [{ kind: building ? "element" : "geoNode", id }], detail: message("selection.keepOutline") });
+        if (building) continue;
         for (const index of indices) for (const use of geometryItemRemovalUses(d, id, address, index)) {
             const at = useLocation(use), [kind, name, member] = at.path;
             if (at.kind === "geo" && kind === (group === "outlines" ? "construction" : "function") &&

@@ -24,6 +24,8 @@ export const mapColors = {
         parameterGeometry: "#8b4f9a",
         roadSurface: "rgb(247 241 227 / 85%)",
         roadEdge: boundary.light,
+        building: "rgb(176 160 140 / 90%)",
+        buildingEdge: "#4f4335",
         derivedGeometry: text.light
     },
     dark: {
@@ -39,6 +41,8 @@ export const mapColors = {
         parameterGeometry: "#c08fd0",
         roadSurface: "rgb(58 54 46 / 85%)",
         roadEdge: boundary.dark,
+        building: "rgb(120 110 96 / 90%)",
+        buildingEdge: "#e6d8bf",
         derivedGeometry: text.dark
     }
 } as const;

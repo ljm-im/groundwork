@@ -35,7 +35,7 @@
                                 label={i18n.t("objects.newObject")}
                                 options={objectTools}
                                 choose={start}
-                                active={editor.toolActive("road")}
+                                active={objectTools.some(({ id }) => editor.toolActive(id))}
                             />
                         {:else if editor.tab === "marks"}
                             <AddButton
@@ -87,7 +87,9 @@
                     properties
                 />
                 {:else if editor.selection?.kind === "mark"}<Marks {editor} properties />
-                {:else if editor.selection?.kind === "element"}<RoadProperties {editor} />
+                {:else if editor.selection?.kind === "element"}
+                    {#if editor.elementType(editor.selection.id) === "building"}<BuildingProperties {editor} />
+                    {:else}<RoadProperties {editor} />{/if}
                 {:else if editor.selection?.kind === "section"}<SectionProperties {editor} />
                 {:else}<Terrain {editor} />{/if}
             {/key}
@@ -196,6 +198,7 @@
     import Marks from "./Marks.svelte";
     import Objects from "./Objects.svelte";
     import RoadProperties from "./RoadProperties.svelte";
+    import BuildingProperties from "./BuildingProperties.svelte";
     import SelectionProperties from "./SelectionProperties.svelte";
     import SectionProperties from "./SectionProperties.svelte";
 
@@ -212,7 +215,9 @@
         ["issues", i18n.t("issues.title"), "issues"], ["layers", i18n.t("sidebar.display"), "display"]] as const;
     const geoTools = [{ id: "pen", name: i18n.t("sidebar.pen"), icon: "pen" }, { id: "rect", name: i18n.t("sidebar.rectangle"), icon: "rect" },
         { id: "circle", name: i18n.t("sidebar.circle"), icon: "circle" }, { id: "sector", name: i18n.t("sidebar.sector"), icon: "sector" }, { id: "strip", name: i18n.t("sidebar.strip"), icon: "strip" }] as const;
-    const objectTools = [{ id: "road", name: i18n.t("objects.road"), icon: "road" }] as const;
+    const objectTools = [{ id: "road", name: i18n.t("objects.road"), icon: "road" },
+        { id: "buildingRect", name: i18n.t("objects.buildingRect"), icon: "building" },
+        { id: "buildingPen", name: i18n.t("objects.buildingPen"), icon: "building" }] as const;
     const markTools = [{ id: "textMark", name: i18n.t("marks.text"), icon: "textMark" }, { id: "scaleMark", name: i18n.t("marks.scale"), icon: "scaleMark" },
         { id: "section", name: i18n.t("common.section"), icon: "sectionMark" }] as const;
     const searches = {

@@ -117,11 +117,23 @@ export function contextMenuColumns(design: ResolvedDesign, h: Selection, map: bo
     const node = kind === "geoNode" ? geoAt(design, id) : undefined;
     const [left, right] = node && map ? geoGroups(node, control, handle) : [[], []];
     const geometry = kind === "geometry" ? geometryAt(design, id) : undefined;
-    const road = kind === "element" ? design.elements.find(element => element.id === id) : undefined;
+    const element = kind === "element" ? design.elements.find(item => item.id === id) : undefined;
     if (geometry && "curve" in geometry && map && control &&
         (control.role === "vertex" || control.role === "segment" || control.role === "curve" && geometry.curve.closed))
         left.push(...geometryGroups(h, control, geometry.curve, handle));
-    if (road && map && control && control.role !== "body") left.push(...geometryGroups(h, control, road.object.centerline, handle));
+    if (element && map && control && control.role !== "body") {
+        const curve = geometryPath(element, control.path);
+        if (curve) left.push(...geometryGroups(h, control, curve, handle));
+    }
+    if (element?.object.type === "building" && map) {
+        const index = control?.path ?? -1, items: Action[] = [];
+        if (index >= 0 && control?.role !== "body" && element.object.outlines.length > 1)
+            items.push({ id: "delete-outline", name: i18n.t("inspector.deleteOutline"), icon: "delete", danger: true,
+                run: editor => editor.removeOutline(id, index) });
+        if (!control || control.role === "body" || index >= 0)
+            items.push({ id: "add-outline", name: i18n.t("inspector.addOutline"), icon: "plus", run: editor => editor.setTool("addOutline", id) });
+        if (items.length) right.push({ title: i18n.t("common.outline"), items });
+    }
     if (map && linkedNode) {
         const source = geometryAt(design, linkedNode.id);
         if (source && "curve" in source)
@@ -137,9 +149,9 @@ export function contextMenuColumns(design: ResolvedDesign, h: Selection, map: bo
             { id: "exclude", name: node.disabled ? i18n.t("contextMenu.enableTerrain") : i18n.t("contextMenu.disableTerrain"), icon: "exclude",
                 selected: !!node.disabled, run: editor => editor.toggle(id) });
     }
-    else if (road) {
-        title = i18n.t("objects.road");
-        items.push({ id: "copy", name: i18n.t("common.copy", { name: title }), icon: "copy", run: editor => editor.copyRoad(id) });
+    else if (element) {
+        title = i18n.t(element.object.type === "building" ? "objects.building" : "objects.road");
+        items.push({ id: "copy", name: i18n.t("common.copy", { name: title }), icon: "copy", run: editor => editor.copyObject(id) });
     }
     else if (kind === "mark") {
         title = design.marks.find(mark => mark.id === id)?.kind === "scale" ? i18n.t("marks.scale") : i18n.t("marks.text");

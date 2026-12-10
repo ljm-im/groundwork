@@ -23,7 +23,7 @@
             {@const n = row.node}
             {@const details = row.detail!}
             <ListRow
-                icon={details.baseOf === undefined ? "terrain" : "road"}
+                icon={details.baseType ?? "terrain"}
                 name={details.label}
                 description={details.baseOf === undefined ? undefined : details.name}
                 problem={problems.get(n.id)?.join("\n")}
@@ -142,17 +142,22 @@
         label: string;
         name: string;
         baseOf?: string;
+        baseType?: "road" | "building";
         functionType?: GeoFunction["type"];
         refs?: string[];
         amount?: string;
         along?: string;
         field?: string;
     } {
-        if (isElementBase(n)) return {
-            label: d.elements.find(element => element.id === n.element)?.label ?? n.element,
-            name: i18n.t("objects.roadBase"),
-            baseOf: n.element
-        };
+        if (isElementBase(n)) {
+            const owner = d.elements.find(element => element.id === n.element), baseType = owner?.object.type ?? "road";
+            return {
+                label: owner?.label ?? n.element,
+                name: i18n.t(baseType === "building" ? "objects.buildingBase" : "objects.roadBase"),
+                baseOf: n.element,
+                baseType
+            };
+        }
         const c = n.construction, f = n.function;
         return {
             label: n.label,

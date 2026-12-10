@@ -1,6 +1,6 @@
 import { copyAt } from "../design/address.ts";
 import { parameters, readAt, writeAt, type Address, type Slot } from "../design/parameters.ts";
-import { type Curve, type CurveGeometry, type Design, type GeoNode, type TerrainNode, type GeometryObject, type PlacedGeoNode, type ResolvedDesign, type Held, type Point, type PointHolder, type CurveHolder, type NodeRecords, type CurveNode } from "../design/v5.ts";
+import { type Curve, type CurveGeometry, type Design, type GeoNode, type TerrainNode, type Element, type GeometryObject, type PlacedGeoNode, type ResolvedDesign, type Held, type Point, type PointHolder, type CurveHolder, type NodeRecords, type CurveNode } from "../design/v5.ts";
 import { curveGraph, geoPointSlots, geometryAt, geometryIndex, geometrySlot, geometryUsers, offsetPoint, placedPoint, pointGeometryId, profileGroupsFor, profileIndex, resolvedCurvePath, translateCurve, type CurveSlot, type FunctionMember, type PointSlot, type HolderSlot } from "../design/curveReferences.ts";
 import { editCurve, localPoint } from "./curveEdits.ts";
 import { movePointGeometry, translateHolder } from "./controls.ts";
@@ -22,7 +22,8 @@ export type GeoControl = {
     point: Point;
 };
 
-export type CurveOwner = PlacedGeoNode | CurveGeometry;
+type PlacedElement = Element<number, "resolved">;
+export type CurveOwner = PlacedGeoNode | CurveGeometry | PlacedElement;
 export function controlOwner(control?: GeoControl): GeoControl | undefined {
     if (control?.role === "arc") return { ...control, role: "segment" };
     if (control?.role === "in" || control?.role === "out") return { ...control, role: "vertex" };
@@ -31,6 +32,7 @@ export function controlOwner(control?: GeoControl): GeoControl | undefined {
 
 export function geometryPath(n: CurveOwner, index: number): Curve | undefined {
     if ("curve" in n) return index === -1 ? n.curve : undefined;
+    if ("object" in n) return n.object.type === "building" ? n.object.outlines[index] : index === -1 ? n.object.centerline : undefined;
     if (index >= 0) return n.construction.type === "outline" ? n.construction.outlines[index] : undefined;
     const f = n.function;
     if (f.type === "mountain") return (f.ridges[-1 - index] ?? f.valleys[-1 - index - f.ridges.length])?.curve;
@@ -48,7 +50,7 @@ export function curveMember(f: PlacedGeoNode["function"] | TerrainNode["function
 }
 
 export function parameterPoints(n: CurveOwner): [number, Point][] {
-    if ("curve" in n) return [];
+    if ("curve" in n || "object" in n) return [];
     const f = n.function;
     if (f.type === "mountain") return f.peaks.map(({ at }, i) => [f.ridges.length + i, at]);
     if (f.type === "coast") return [[0, f.harbor.center]];
@@ -58,6 +60,7 @@ export function parameterPoints(n: CurveOwner): [number, Point][] {
 
 export function pathEntries(n: CurveOwner): [number, Curve][] {
     if ("curve" in n) return [[-1, n.curve]];
+    if ("object" in n) return n.object.type === "road" ? [[-1, n.object.centerline]] : n.object.outlines.map((curve, i) => [i, curve]);
     const paths: [number, Curve][] = n.construction.type === "outline" ? n.construction.outlines.map((p, i) => [i, p]) : [];
     const f = n.function;
     const count = f.type === "mountain" ? f.ridges.length + f.valleys.length : f.type === "slope" && f.kind === "path" ? f.lines.length : 1;
@@ -190,7 +193,7 @@ type PreviewNode = { node: PlacedGeoNode; paths: Set<number> };
 export type ControlPreview = {
     nodes: ReadonlyMap<string, { node: PlacedGeoNode; paths: ReadonlySet<number> }>;
     geometries: ReadonlyMap<string, GeometryObject>;
-    roadCurves?: ReadonlyMap<string, Curve>;
+    elements?: ReadonlyMap<string, PlacedElement>;
     heldPoints?: ReadonlyMap<PointHolder, Point>;
     screenMarks?: ReadonlyMap<string, Point>;
 };
@@ -206,11 +209,11 @@ export function previewPoint(holder: PointHolder, preview: Pick<ControlPreview, 
 
 export function previewNodes(resolved: ResolvedDesign): {
     nodes: Map<string, PreviewNode>;
-    roadCurves: Map<string, Curve>;
+    elements: Map<string, PlacedElement>;
     placeCurve: (holder: HolderSlot, slot: CurveSlot, curve: Curve) => void;
     update: (index: number, path: Address, value: unknown, curve?: number) => void;
 } {
-    const nodes = new Map<string, PreviewNode>(), roadCurves = new Map<string, Curve>();
+    const nodes = new Map<string, PreviewNode>(), elements = new Map<string, PlacedElement>();
     function update(index: number, path: Address, value: unknown, curve?: number): void {
         const original = resolved.geoNodes[index];
         const entry = nodes.get(original.id) ?? { node: original, paths: new Set<number>() };
@@ -220,10 +223,10 @@ export function previewNodes(resolved: ResolvedDesign): {
     }
     function placeCurve(holder: HolderSlot, slot: CurveSlot, curve: Curve): void {
         const { kind, id, index } = holder.location;
-        if (kind === "element") roadCurves.set(id, curve);
+        if (kind === "element") elements.set(id, copyAt(elements.get(id) ?? resolved.elements[index], holder.location.path, curve));
         else update(index, resolvedCurvePath(slot).slice(2), curve, holder.index);
     }
-    return { nodes, roadCurves, placeCurve, update };
+    return { nodes, elements, placeCurve, update };
 }
 
 export function controlPreview(d: Design, resolved: ResolvedDesign, graph: ReturnType<typeof curveGraph>,
@@ -248,7 +251,7 @@ export function controlPreview(d: Design, resolved: ResolvedDesign, graph: Retur
         return { slot, holder, offset: graph.offset(slot), curve: placing ? graph.shape(slot) : undefined };
     });
     return at => {
-        const { nodes, roadCurves, update, placeCurve } = previewNodes(resolved);
+        const { nodes, elements, update, placeCurve } = previewNodes(resolved);
         const delta = dragDelta(control, at), local = point && !placingPoint ? localPoint(point.offset ?? [0, 0], at) : undefined;
         for (const item of ownPoints)
             update(index, item.location.path, offsetPoint(placedPoint(d, item.value), delta));
@@ -259,7 +262,7 @@ export function controlPreview(d: Design, resolved: ResolvedDesign, graph: Retur
         const item = shapeId && geometryAt(d, shapeId);
         if (item && edited && "curve" in item) geometries.set(shapeId!, { ...item, curve: edited });
         if (item && local && "point" in item) geometries.set(shapeId!, { ...item, point: local });
-        const preview = { nodes, geometries, roadCurves };
+        const preview = { nodes, geometries, elements };
         for (const item of pointUsers) {
             const at = item.location, position = previewPoint(item.value, preview);
             if (at.kind === "geo" && position) update(at.index!, at.path, position);

@@ -43,6 +43,8 @@ export const hints: Record<Tool, readonly HintItem[]> = {
         hint(i18n.t("drawing.cycleSelection"), [alt, "plus", left]), hint(i18n.t("drawing.openMenu"), [right])],
     pen: closedPen,
     rect: [hint(i18n.t("drawing.dragCorners"), [left], true), cancel, square, noSnap],
+    buildingRect: [hint(i18n.t("drawing.dragCorners"), [left], true), cancel, square, noSnap],
+    buildingPen: closedPen,
     circle: [radius, cancel],
     sector: [radius, hint(i18n.t("drawing.clickFinishAngle"), [left], true), cancel],
     strip: [hint(i18n.t("drawing.followTerrain"), [left], true), hint(i18n.t("drawing.pickStripBelow"), [alt, "plus", left], true), cancel],
@@ -109,6 +111,8 @@ export function drawingStatus(mode: Exclude<Tool, "select">, name: string, owner
         geometryCurve: [i18n.t("drawing.newCurve"), i18n.t("drawing.addNodes"), true],
         geometryClosed: [i18n.t("drawing.newClosedCurve"), pen, true],
         road: [i18n.t("objects.drawRoad"), i18n.t("drawing.addNodes"), true],
+        buildingRect: [i18n.t("objects.buildingRect"), i18n.t("drawing.pickRectangle"), false],
+        buildingPen: [i18n.t("objects.buildingPen"), pen, true],
         redrawCurve: [curve?.redrawTitle ?? i18n.t("common.redraw", { name: label }), curve?.requiredClosed ? pen : curve?.openOnly ? i18n.t("drawing.addNodes") : lineEnd, true],
         continueCurve: [i18n.t("drawing.continueNamed", { name: label }), i18n.t("drawing.finishContinuation"), true]
     };
@@ -136,7 +140,7 @@ export function drawingHint(tool: Tool, draft?: GeoDraft): HintItem[] {
     if (draft?.curve?.pick) items = pickCurve;
     else if (draft?.point?.id) items = [hint(i18n.t("drawing.moveToClick"), [left], true), cancel];
     else if (draft?.radius) items = [finishAngle, cancel];
-    else if (draft?.sizing) items = tool === "rect" ? [hint(i18n.t("drawing.finishRectangle"), [left], true), cancel, square, noSnap] :
+    else if (draft?.sizing) items = tool === "rect" || tool === "buildingRect" ? [hint(i18n.t("drawing.finishRectangle"), [left], true), cancel, square, noSnap] :
         [hint(i18n.t("drawing.finishRadius"), [left], true), cancel];
     else if (tool === "redrawCurve" && draft?.curve?.requiredClosed) items = closedPen;
     else if (tool === "redrawCurve" && draft?.curve?.openOnly) items = [...lineEndHints, ...penControls];

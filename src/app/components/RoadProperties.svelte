@@ -7,7 +7,7 @@
             rename={label => editor.edit(d => {
                 d.elements[index].label = label;
             })}
-            copy={() => editor.copyRoad(element.id)}
+            copy={() => editor.copyObject(element.id)}
             remove={() => editor.removeElement({ kind: "element", id: element.id })}
         />
     {/snippet}
@@ -38,7 +38,7 @@
                 />
                 {@render numberInput(width)}
                 <CheckboxRow label={i18n.t("objects.grade")} checked={graded} disabled={editor.busy}
-                    change={value => editor.setRoadGrading(element.id, value)} attributes={{ "data-road-grading": "" }} />
+                    change={value => editor.setElementGrading(element.id, value)} attributes={{ "data-road-grading": "" }} />
                 {#if graded}
                     {@render numberInput(shoulder)}
                     {@render numberInput(smoothing)}
@@ -90,7 +90,10 @@
     let slot = $derived(editor.curves.slots.get("element:" + element.id + ".centerline.curve")!);
     let base = $derived(findElementBase(editor.project.design, element.id));
     let graded = $derived(!!base && !base.disabled);
-    let profile = $derived(editor.roadResult(element.id));
+    let profile = $derived.by(() => {
+        const object = editor.objectResult(element.id);
+        return object?.type === "road" ? object : undefined;
+    });
     let grade = $derived(profile?.maxGrade);
     let heightStep = $derived(fieldPrecision(fieldSettings(editor.project.design.fields, heightId)));
 </script>

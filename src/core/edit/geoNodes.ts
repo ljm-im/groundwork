@@ -2,8 +2,12 @@ import { curveGraph, curveSlotName, geoHolderSlots, geoPointSlots, geometryAt, g
 import { type Address } from "../design/address.ts";
 import { MessageError, message, qualifiedName, sequence, type Message } from "../message.ts";
 import { quotedLocation, type Location } from "../design/problems.ts";
-import { findElementBase, isElementBase, type Design, type GeoFunction, type GeoNode, type TerrainNode, type ClosedCurve, type Curve, type CurveHolder, type Point, type PointHolder, type Strip } from "../design/v5.ts";
+import { findElementBase, isElementBase, type Design, type Element, type GeoFunction, type GeoNode, type TerrainNode, type ClosedCurve, type Curve, type CurveHolder, type Point, type PointHolder, type Strip } from "../design/v5.ts";
 import { declarationLabel, defaultInputRange, heightId, isBuiltin } from "../design/defaults.ts";
+import { displayReading } from "../design/display.ts";
+import { fieldPrecision, fieldSettings } from "../design/defaults.ts";
+import { constructionCenter } from "../design/regions.ts";
+import { type Ground } from "../terrain/ground.ts";
 import { canWrite, fillFunctionParameters, functionTable, stripWidths } from "../design/functionTable.ts";
 import { parameters, parameterUsers, readAt, referenceSlots, slotName, writeAt, type Slot } from "../design/parameters.ts";
 
@@ -107,14 +111,27 @@ export function enableGeo(n: GeoNode, enabled: boolean): void {
     if (enabled) delete n.disabled;
     else n.disabled = true;
 }
-export function setRoadGrading(d: Design, id: string, enabled: boolean): void {
+export function createBuilding(d: Design, path: ClosedCurve, ground: Ground, name: IndexedName, geometryName: GeometryName): Element {
+    const id = nextId(terrainIds(d), "building-"), label = nextName(d.elements.map(element => element.label), name);
+    const center = constructionCenter({ type: "outline", outlines: [path] }, d.grid.step);
+    const height = ground(center) ?? ground(path.nodes[0].p) ?? 0;
+    const precision = fieldPrecision(fieldSettings(d.fields, heightId)), rounded = Math.round(height / precision) * precision;
+    const floor = Number.isFinite(rounded) ? Number(displayReading(rounded, precision)) : height;
+    const curve = addGeometry(d, { curve: path }, geometryName);
+    const building: Element = { id, label, object: { type: "building", outlines: [{ curve }], floor } };
+    d.elements.push(building);
+    setElementGrading(d, id, true);
+    return building;
+}
+
+export function setElementGrading(d: Design, id: string, enabled: boolean): void {
     const base = findElementBase(d, id);
     if (base) enableGeo(base, enabled);
     else if (enabled && d.elements.some(element => element.id === id))
         d.geoNodes.push({ id: nextId(terrainIds(d), "base"), element: id });
 }
 
-export function removeRoads(d: Design, ids: ReadonlySet<string>): void {
+export function removeElements(d: Design, ids: ReadonlySet<string>): void {
     d.elements = d.elements.filter(element => !ids.has(element.id));
     d.geoNodes = d.geoNodes.filter(n => !isElementBase(n) || !ids.has(n.element));
 }

@@ -2,7 +2,7 @@ import { fieldSettings } from "../design/defaults.ts";
 import { type Address } from "../design/address.ts";
 import { curveGraph, geoPointSlots, geometryAt, markPointSlot, pointGeometryId, profileIndex, sectionPointSlot, type CurveSlot, type PointSlot } from "../design/curveReferences.ts";
 import { neighbor, pathHandle } from "../design/path.ts";
-import { isElementBase, type Curve, type Design, type GeoNode, type PlacedGeoNode, type PointHolder } from "../design/v5.ts";
+import { isBaseConstruction, isElementBase, type Curve, type Design, type GeoNode, type PlacedGeoNode, type PointHolder } from "../design/v5.ts";
 import { arcHandle } from "./paths.ts";
 import { controlOwner, curveMember, type GeoControl, type GeometryTarget } from "./geoControls.ts";
 import { type HolderGroup, type HolderLayer, type PointTarget, type Selection } from "./types.ts";
@@ -14,7 +14,7 @@ type ChildLayer = HolderLayer | GeometryLayer | CurvePartLayer;
 export type SelectionPath = readonly [Selection, ...ChildLayer[]];
 
 export type SelectionType = Exclude<Selection["kind"], "geometry" | "mark" | "element"> | HolderGroup | CurvePartLayer["kind"] |
-    "point" | "curve" | "text" | "scale" | "road";
+    "point" | "curve" | "text" | "scale" | "road" | "building";
 
 export function selectionType(design: Design, path: SelectionPath): SelectionType | undefined {
     const leaf = path.at(-1)!;
@@ -81,7 +81,7 @@ export function geometrySelectionPath(path: SelectionPath): SelectionPath {
 type TerrainObject = GeoNode | PlacedGeoNode;
 
 export function holderForTarget(n: TerrainObject, { kind, index }: GeometryTarget): HolderLayer | undefined {
-    if ("element" in n || n.construction.type === "road") return;
+    if ("element" in n || isBaseConstruction(n.construction)) return;
     if (kind === "outline") return holderLayer("outlines", index);
     const f = n.function;
     if (kind === "parameter") {
@@ -151,8 +151,10 @@ type SelectionPlacement = {
 export function selectionPlacement(design: Design, graph: ReturnType<typeof curveGraph>, root: Selection, holder?: HolderLayer): SelectionPlacement {
     const point = pointSlotForSelection(design, { root, holder })?.value;
     if (point) return { id: pointGeometryId(point), offset: point.offset, point, slot: undefined };
-    if (root.kind === "element" && holder?.group === "centerline" && holder.index === 0) {
-        const slot = graph.slots.get("element:" + root.id + ".centerline.curve");
+    if (root.kind === "element" && holder) {
+        const property = holder.group === "centerline" && holder.index === 0 ? "centerline" :
+            holder.group === "outlines" ? "outlines." + holder.index : undefined;
+        const slot = property && graph.slots.get("element:" + root.id + "." + property + ".curve");
         if (slot) return { id: graph.source(slot).id, offset: graph.offset(slot), slot, point: undefined };
     }
     if (root.kind === "geoNode" && holder) {

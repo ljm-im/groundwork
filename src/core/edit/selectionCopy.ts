@@ -7,7 +7,7 @@ import { copyGeometry, copyHeldGeometry, mapEditReferences, nextId, nextSectionI
 import { editSelectedMembers, isFunctionMember, selectedMemberIndices } from "./memberEdits.ts";
 import { holderLayer, selectionLayers, type SelectionPath, type SelectionType } from "./selection.ts";
 
-const copyable = new Set<SelectionType>(["geoNode", "road", "ridges", "valleys", "lines", "peaks", "text", "scale", "section", "point", "curve"]);
+const copyable = new Set<SelectionType>(["geoNode", "road", "building", "ridges", "valleys", "lines", "peaks", "text", "scale", "section", "point", "curve"]);
 export const canCopySelection = (type: SelectionType | undefined): boolean => type !== undefined && copyable.has(type);
 
 type Named = { id: string; label: string };
@@ -106,9 +106,12 @@ export function copySelectionGroup(d: Design, graph: Graph, paths: readonly Sele
         return result(copies);
     }
     if (leaf.kind === "element") {
-        const copies = rootCopies(d.elements, ids, used => nextId(used, "road-"), name, d.geoNodes);
-        for (const [id, copy] of copies)
-            copyHeldGeometry(d, [copy.object.centerline], at => at.kind === "element" && at.id === id, geometryName, graph);
+        const type = d.elements.find(element => ids.has(element.id))?.object.type;
+        const copies = rootCopies(d.elements, ids, used => nextId(used, type + "-"), name, d.geoNodes);
+        for (const [id, { object }] of copies) {
+            const holders = object.type === "road" ? [object.centerline] : object.outlines;
+            copyHeldGeometry(d, holders, at => at.kind === "element" && at.id === id, geometryName, graph);
+        }
         numericCopies(d, graph, "element", copies);
         d.elements = insertCopies(d.elements, copies);
         const used = new Set(terrainIds(d)), bases = new Map<string, ElementBase>();

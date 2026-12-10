@@ -1,4 +1,4 @@
-import { findElementBase, type PlacedGeoNode, type ResolvedGeoNode, type Curve, type Design, type Element, type Mark, type TextMark, type Point, type Section } from "../core/design/v5.ts";
+import { findElementBase, isBaseConstruction, type PlacedGeoNode, type ResolvedGeoNode, type Curve, type Design, type Element, type Mark, type TextMark, type Point, type Section } from "../core/design/v5.ts";
 import { geometryAt, samePointSource, type curveGraph } from "../core/design/curveReferences.ts";
 import { displaySteps, markParameters } from "../core/design/functionTable.ts";
 import { fieldPrecision, fieldSettings, heightId } from "../core/design/defaults.ts";
@@ -22,6 +22,7 @@ import { drawDerivedLine, drawDerivedPoint, drawGeoOverlay, drawHandle, drawPara
     strokeHighlight, visibleControlCurves, type HighlightState } from "./geoOverlay.ts";
 import { baseMap, canvasText, contourStyle, interfaceColors, mapColors, overlay, type MapColors, type Theme } from "./palette.ts";
 import { displayReading } from "../core/design/display.ts";
+import { spineStations } from "../core/terrain/roadProfile.ts";
 import { sectionHandles } from "../core/edit/controls.ts";
 import { type SnapGuide } from "../core/edit/snapping.ts";
 import { relief } from "./relief.ts";
@@ -30,7 +31,7 @@ import { regionOutline, tracePaths } from "./regionOutline.ts";
 import { layoutText, textGap } from "./textLayout.ts";
 import { paintRoadBand, roadBandBounds, roadWidth, roadEdgeWidth } from "./roads.ts";
 
-import { shapeData, type RegionShape } from "../core/design/regions.ts";
+import { outlineData, rasterRegion, rebuildShape, shapeData, type Region, type RegionShape } from "../core/design/regions.ts";
 
 type Context = CanvasRenderingContext2D;
 export type LabelTarget = { kind: "geoNode" | "section" | "element"; id: string };
@@ -154,7 +155,11 @@ type OutlineHit = { outline: number; curve: Curve; hit: CurveHit };
 function terrainOutlineHits(node: PlacedGeoNode, shape: RegionShape | undefined, point: Point, scale: number,
     hitAt: (curve: Curve) => CurveHit | undefined, boundary: boolean, selectedOutline?: number): OutlineHit[] {
     if (node.construction.type !== "outline" || shape && selectedOutline === undefined && !nearBox(point, shape.box, 7 / scale)) return [];
-    return node.construction.outlines.flatMap((curve, outline) => {
+    return outlineHits(node.construction.outlines, hitAt, boundary);
+}
+
+function outlineHits(outlines: Curve[], hitAt: (curve: Curve) => CurveHit | undefined, boundary: boolean): OutlineHit[] {
+    return outlines.flatMap((curve, outline) => {
         const hit = hitAt(curve);
         return hit && (hit.fill || boundary) ? [{ outline, curve, hit }] : [];
     });
@@ -249,13 +254,14 @@ export type MapView = Readonly<{
     dragNode?: PlacedGeoNode;
     dragGeometries?: ControlPreview["geometries"];
     dragNodes?: ControlPreview["nodes"];
-    dragRoadCurves?: ControlPreview["roadCurves"];
+    dragElements?: ControlPreview["elements"];
     dragControl?: GeoControl;
     dragControlPath?: SelectionPath;
     dragCommitting?: boolean;
     dragSection?: Readonly<{ id: string; index?: number }>;
     sectionRanges?: ReadonlyMap<string, SectionRange>;
     sectionReading?: Readonly<{ section: string; s: number }>;
+    profileReading?: Readonly<{ road: string; s: number }>;
     snapGuides?: readonly SnapGuide[];
     dragMark?: Readonly<{ id: string; point: Point }>;
     dragLabel?: Readonly<LabelPreview>;
@@ -263,12 +269,13 @@ export type MapView = Readonly<{
     issueStart?: number;
 }>;
 
-export function showsRoad(view: Pick<MapView, "layers" | "selectionPaths" | "hoverPath">, id: string): boolean {
+export function showsObject(view: Pick<MapView, "layers" | "selectionPaths" | "hoverPath">, id: string): boolean {
     return view.layers.objects || view.selectionPaths.some(([root]) => root.kind === "element" && root.id === id) ||
         view.hoverPath?.[0].kind === "element" && view.hoverPath[0].id === id;
 }
 
 type ResolvedElement = Element<number, "resolved">;
+type Building = Extract<ResolvedElement["object"], { type: "building" }>;
 
 function roadLabelOrigin(curve: Curve, edges: readonly Segment[]): Point {
     return midpoint(edges) ?? curve.nodes[0].p;
@@ -355,11 +362,11 @@ export function hasSamples(terrain: Terrain): boolean {
 }
 
 export function showsGeoBoundary(node: PlacedGeoNode, layers: MapView["layers"], empty: boolean): boolean {
-    return node.construction.type !== "road" && (empty || !node.disabled && !!(layers.geoNodes || node.outline));
+    return !isBaseConstruction(node.construction) && (empty || !node.disabled && !!(layers.geoNodes || node.outline));
 }
 
 export function showsGeoRegion(node: PlacedGeoNode, layers: MapView["layers"], empty: boolean): boolean {
-    return node.construction.type !== "road" && (showsGeoBoundary(node, layers, empty) || !node.disabled && !!node.fill);
+    return !isBaseConstruction(node.construction) && (showsGeoBoundary(node, layers, empty) || !node.disabled && !!node.fill);
 }
 
 export function clampMarkPoint([x, y]: Point, [left, top, right, bottom]: Box, width: number, height: number, obstacles: readonly Box[] = []): Point {
@@ -529,6 +536,23 @@ export class ProjectMap {
             if (hit) return { section: id, s: hit.t * distance(...points) };
         }
     }
+    private readonly roadSpines = new WeakMap<Curve, { step: number; segments: Segment[]; stations: Float64Array }>();
+    private roadSpine(curve: Curve, step: number): { segments: Segment[]; stations: Float64Array } {
+        const cached = this.roadSpines.get(curve);
+        if (cached?.step === step) return cached;
+        const segments = flattenPath(curve, step / 8), spine = { step, segments, stations: spineStations(segments) };
+        this.roadSpines.set(curve, spine);
+        return spine;
+    }
+    roadLineReading(view: MapView, screen: Point, id: string): number | undefined {
+        const { design } = view.project, object = design.elements.find(element => element.id === id)?.object;
+        if (object?.type !== "road" || !showsObject(view, id)) return;
+        const { segments, stations } = this.roadSpine(object.centerline, design.grid.step), point = this.world(...screen);
+        const hit = nearestSegment(segments, point);
+        if (!hit || hit.distance * this.scale > roadWidth(object.width, this.scale) / 2 + roadEdgeWidth) return;
+        const i = segments.indexOf(hit.edge);
+        return Math.min(stations[i + 1], stations[i] + distance(hit.edge.a, hit.point));
+    }
     *objectHits(view: MapView, screen: Point, purpose: HitPurpose = "select"): Generator<MapHit> {
         const hits = this.hitsOnMap(view, screen, purpose);
         if (purpose !== "menu") {
@@ -560,8 +584,7 @@ export class ProjectMap {
             if (control) yield control;
         }
         if (!pickingPoint && active.root?.kind === "element") {
-            const road = design.elements.find(element => element.id === active.root?.id);
-            const hit = this.curvePartHit(view, p, false, current) ?? (road && this.hitRoad(view, road, p));
+            const hit = this.curvePartHit(view, p, false, current);
             if (hit) yield hit;
         }
         if (pickingPoint) {
@@ -616,14 +639,17 @@ export class ProjectMap {
                 if (hit) yield hit;
             }
         }
-        if (!pickingPoint) for (const road of design.elements.toReversed()) {
-            if (active.root?.kind === "element" && active.root.id === road.id || !showsRoad(view, road.id)) continue;
-            const hit = this.hitRoad(view, road, p);
-            if (hit) yield hit;
+        if (!pickingPoint) for (const type of ["building", "road"] as const) {
+            for (const element of design.elements.toReversed()) {
+                if (element.object.type !== type || !showsObject(view, element.id)) continue;
+                const outline = active.root?.id === element.id && active.holder?.group === "outlines" ? active.holder.index : undefined;
+                const hit = type === "building" ? this.hitBuilding(view, element, p, outline) : this.hitRoad(view, element, p);
+                if (hit) yield hit;
+            }
         }
         for (let i = design.geoNodes.length - 1; i >= 0; i--) {
             const node = design.geoNodes[i], root = { kind: "geoNode", id: node.id } as const;
-            if (node.construction.type === "road") continue;
+            if (isBaseConstruction(node.construction)) continue;
             const selected = active.root?.kind === "geoNode" && active.root.id === node.id;
             if (selected && controlHit) {
                 yield controlHit;
@@ -681,7 +707,20 @@ export class ProjectMap {
             }
         }
     }
+    private hitBuilding(view: MapView, { id, object }: ResolvedElement, point: Point, active?: number): MapHit | undefined {
+        if (object.type !== "building") return;
+        const hits = outlineHits(object.outlines, curve => hitCurve(curve, point, this.scale, view.project.design.grid.step / 8), true);
+        const edges = hits.filter(entry => entry.hit.edge);
+        const filled = hits.filter(entry => entry.hit.fill);
+        const entry = nearestOutline(edges) ?? (filled.length % 2 ?
+            filled.find(entry => entry.outline === active) ?? nearestOutline(filled) : undefined);
+        if (!entry) return;
+        const root = { kind: "element", id } as const;
+        const path = placementSelection(view.authored, view.curves, root, holderLayer("outlines", entry.outline));
+        return this.curveBranch(view, path, entry.curve, point, entry.outline, "outline", entry.hit);
+    }
     private hitRoad(view: MapView, { id, object }: ResolvedElement, point: Point): MapHit | undefined {
+        if (object.type !== "road") return;
         const { centerline, width } = object, tolerance = view.project.design.grid.step / 8;
         const hit = hitCurve(centerline, point, this.scale, tolerance, Math.max(curveHitRadius, roadWidth(width, this.scale) / 2));
         if (!hit?.edge) return;
@@ -787,9 +826,26 @@ export class ProjectMap {
                 if ("curve" in item) yield* curveParts(path, item.curve, -1, "curve");
                 else if (type === "point" && hitsPoint(item.point)) yield { path };
             }
+        if (type === "building" || type === "outlines" || type === "curve" || type === "vertex" || type === "segment") {
+            for (const element of design.elements.toReversed()) {
+                const { id, object } = element;
+                if (object.type !== "building" || !showsObject(view, id)) continue;
+                const root = { kind: "element", id } as const;
+                if (type === "building") {
+                    if (worldBox) {
+                        const box = this.buildingRegion(object, terrain).shape.box, edge = .75 / scale;
+                        if (containsBox(worldBox, [box[0] - edge, box[1] - edge, box[2] + edge, box[3] + edge])) yield { path: [root] };
+                    }
+                    else if (point && this.hitBuilding(view, element, point)) yield { path: [root] };
+                }
+                else for (const [index, curve] of object.outlines.entries()) {
+                    yield* curveParts(placementSelection(authored, curves, root, holderLayer("outlines", index)), curve, index, "outline");
+                }
+            }
+        }
         if (type === "road" || type === "centerline" || type === "curve" || type === "vertex" || type === "segment") {
             for (const element of design.elements.toReversed()) {
-                if (!showsRoad(view, element.id)) continue;
+                if (element.object.type !== "road" || !showsObject(view, element.id)) continue;
                 const { centerline, width } = element.object, root = { kind: "element", id: element.id } as const;
                 if (type === "road") {
                     if (rect) {
@@ -803,10 +859,10 @@ export class ProjectMap {
             }
         }
         if (type === "input" || type === "field" || type === "text" || type === "scale" || type === "section" || type === "endpoints" ||
-            type === "road" || type === "centerline") return;
+            type === "road" || type === "building" || type === "centerline") return;
         const empty = !hasSamples(terrain);
         for (const node of design.geoNodes.toReversed()) {
-            if (node.construction.type === "road") continue;
+            if (isBaseConstruction(node.construction)) continue;
             const root = { kind: "geoNode", id: node.id } as const;
             const shape = terrain.regions.get(node.id)?.shape, enabled = !node.disabled || empty;
             const visible = showsGeoRegion(node, view.layers, empty);
@@ -917,9 +973,9 @@ export class ProjectMap {
     private deepestMenuHit(view: MapView, point: Point, hit: MapHit): MapHit {
         const root = hit.path[0], { design } = view.project;
         if (hit.pointCurve || hit.control?.role === "parameter") return hit;
-        const road = root.kind === "element" ? design.elements.find(element => element.id === root.id) : undefined;
-        const owner = road ? { label: road.label, curve: road.object.centerline } :
-            root.kind === "geoNode" ? design.geoNodes.find(node => node.id === root.id) : root.kind === "geometry" ? geometryAt(design, root.id) : undefined;
+        const element = root.kind === "element" ? design.elements.find(item => item.id === root.id) : undefined;
+        const owner = element ?? (
+            root.kind === "geoNode" ? design.geoNodes.find(node => node.id === root.id) : root.kind === "geometry" ? geometryAt(design, root.id) : undefined);
         if (!owner || "point" in owner) return hit;
         let best = hit, priority = hitsCurveControl(hit) ? 0 : 1;
         let gap = priority === 0 ? distance(point, hit.control!.point) : Infinity;
@@ -931,7 +987,7 @@ export class ProjectMap {
             if (!control) continue;
             const distanceToPart = distance(point, control.point);
             if (rank === priority && distanceToPart > gap) continue;
-            const holder = road ? holderLayer("centerline") :
+            const holder = "object" in owner ? holderLayer(index < 0 ? "centerline" : "outlines", Math.max(0, index)) :
                 "curve" in owner ? undefined : holderForTarget(owner, { kind: index >= 0 ? "outline" : "curve", index });
             const path = placementSelection(view.authored, view.curves, root, holder);
             best = { path: withCurvePart(path, curve, control), control };
@@ -1018,15 +1074,15 @@ export class ProjectMap {
         const hitAt = (curve: Curve): CurveHit | undefined => hitCurve(curve, point, scale, tolerance);
         for (let i = Math.min(before, design.geoNodes.length) - 1; i >= 0; i--) {
             const node = design.geoNodes[i], shape = terrain.regions.get(node.id)?.shape;
-            if (node.construction.type === "road" || node.disabled && !empty) continue;
+            if (isBaseConstruction(node.construction) || node.disabled && !empty) continue;
             const boundary = node.id === draft?.strip?.along || showsGeoRegion(node, layers, empty);
             const outline = nearestOutline(terrainOutlineHits(node, shape, point, scale, hitAt, boundary));
             const containing = outline ? undefined : hitFaceOutlines(shape, point);
             if (outline || containing) yield { id: node.id, outline: outline?.outline ?? containing?.[0] };
         }
     }
-    private readonly roadBaseOutlines = new WeakMap<RegionShape, ReturnType<typeof tracePaths>>();
-    private drawRoadBases(view: MapView, colors: MapColors): void {
+    private readonly baseOutlines = new WeakMap<RegionShape, ReturnType<typeof tracePaths>>();
+    private drawObjectBases(view: MapView, colors: MapColors): void {
         const { ctx, dpr } = this, { regions } = view.project.terrain;
         ctx.save();
         ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -1034,11 +1090,12 @@ export class ProjectMap {
             if (root.kind !== "element") continue;
             const base = findElementBase(view.authored, root.id);
             const shape = base && !base.disabled ? regions.get(base.id)?.shape : undefined;
-            if (!shape) continue;
-            let outline = this.roadBaseOutlines.get(shape);
+            const data = shape && shapeData(shape);
+            if (!shape || data?.type === "building" && !data.apron) continue;
+            let outline = this.baseOutlines.get(shape);
             if (!outline) {
                 outline = tracePaths(shape.boundary().flat(), view.project.terrain.grid.step / (8 * Math.SQRT2));
-                this.roadBaseOutlines.set(shape, outline);
+                this.baseOutlines.set(shape, outline);
             }
             drawDerivedLine(ctx, colors, () => {
                 for (const { points, closed } of outline) {
@@ -1056,8 +1113,9 @@ export class ProjectMap {
         ctx.save();
         ctx.setTransform(1, 0, 0, 1, 0, 0);
         for (const { id, object } of design.elements) {
-            if (!showsRoad(view, id)) continue;
-            const curve = view.dragRoadCurves?.get(id) ?? object.centerline;
+            if (object.type !== "road" || !showsObject(view, id)) continue;
+            const moved = view.dragElements?.get(id)?.object;
+            const curve = moved?.type === "road" ? moved.centerline : object.centerline;
             const visible = displayedCurve(curve, scale, design.grid.step / 8);
             const width = roadWidth(object.width, scale);
             if (!visible || !nearBox(this.center, visible.box, (Math.max(this.width, this.height) + width) / scale)) continue;
@@ -1065,6 +1123,39 @@ export class ProjectMap {
             const state = this.outlineState(view, "element", id);
             this.roadLayer ??= new OffscreenCanvas(1, 1);
             paintRoadBand(ctx, this.roadLayer, edges, width, dpr, colors, state);
+        }
+        ctx.restore();
+    }
+    private buildingRegions = new WeakMap<Building["outlines"], { grid: Terrain["grid"]; region: Region }>();
+    private buildingRegion(object: Building, { grid }: Terrain): Region {
+        const { outlines } = object, cached = this.buildingRegions.get(outlines);
+        if (cached?.grid === grid) return cached.region;
+        const tolerance = grid.step / 8, shape = rebuildShape(outlineData(outlines, tolerance), new Map(), tolerance);
+        const region = rasterRegion(grid, shape);
+        this.buildingRegions.set(outlines, { grid, region });
+        return region;
+    }
+    private drawBuildings(view: MapView, colors: MapColors): void {
+        const { ctx, scale } = this, { design } = view.project;
+        const tolerance = displayCurveTolerance(design.grid.step / 8, scale);
+        ctx.save();
+        ctx.lineJoin = "round";
+        for (const { id, object } of design.elements) {
+            if (object.type !== "building" || !showsObject(view, id)) continue;
+            const moved = view.dragElements?.get(id)?.object, outlines = moved?.type === "building" ? moved.outlines : object.outlines;
+            const path = previewOutline({ type: "outline", outlines }, tolerance)!;
+            if (outlines !== object.outlines && !view.dragCommitting) {
+                ctx.strokeStyle = colors.dragOrigin;
+                ctx.lineWidth = overlay.selectedWidth / scale;
+                ctx.stroke(previewOutline({ type: "outline", outlines: object.outlines }, tolerance)!);
+            }
+            ctx.fillStyle = colors.building;
+            ctx.fill(path, "evenodd");
+            ctx.strokeStyle = colors.buildingEdge;
+            ctx.lineWidth = 1.5 / scale;
+            ctx.stroke(path);
+            const state = this.outlineState(view, "element", id);
+            if (state) strokeHighlight(ctx, colors, state, overlay.selectedWidth / scale, () => ctx.stroke(path));
         }
         ctx.restore();
     }
@@ -1099,7 +1190,7 @@ export class ProjectMap {
             path.length === 1 && path[0].kind === "geoNode" && hasOutlinePreview(dragNodes?.get(path[0].id)?.paths) ? [path[0].id] : []));
         const movedOutlines = dragNodes && new Map<string, Path2D>();
         for (const n of d.geoNodes) {
-            if (n.construction.type === "road" || n.disabled && !empty) continue;
+            if (isBaseConstruction(n.construction) || n.disabled && !empty) continue;
             const preview = dragNodes?.get(n.id), moved = preview && hasOutlinePreview(preview.paths) ?
                 previewOutline(preview.node.construction, g.step / 8) : undefined;
             if (!moved && !showsGeoRegion(n, view.layers, empty)) continue;
@@ -1134,7 +1225,8 @@ export class ProjectMap {
         for (const [root] of selectionBox?.paths ?? []) if (root.kind === "geoNode") outlined.add(root.id);
         for (const id of outlined) {
             const r = t.regions.get(id), state = this.outlineState(view, "geoNode", id);
-            if (!r || !state || shapeData(r.shape)?.type === "road") continue;
+            const shape = r && shapeData(r.shape);
+            if (!r || !state || shape && isBaseConstruction(shape)) continue;
             const outline = regionOutline(r, g.step);
             strokeHighlight(ctx, colors, state, overlay.selectedWidth / scale, () => {
                 if (draggedRegions.has(id) && !view.dragCommitting) {
@@ -1145,8 +1237,9 @@ export class ProjectMap {
                 ctx.stroke(movedOutlines?.get(id) ?? outline.path);
             });
         }
-        this.drawRoadBases(view, colors);
+        this.drawObjectBases(view, colors);
         this.drawRoads(view, colors);
+        this.drawBuildings(view, colors);
         this.drawIssueShapes(ctx, view, colors);
         ctx.restore();
         ctx.textAlign = "center";
@@ -1176,6 +1269,14 @@ export class ProjectMap {
         if (readingLine) {
             const length = distance(...readingLine.points);
             if (length) drawDerivedPoint(ctx, colors, ...this.screen(mixPoint(...readingLine.points, clamp(sectionReading.s / length))));
+        }
+        const profile = view.profileReading, road = profile && d.elements.find(element => element.id === profile.road)?.object;
+        if (profile && road?.type === "road") {
+            const { segments, stations } = this.roadSpine(road.centerline, g.step);
+            const next = stations.findIndex((s, i) => i > 0 && s >= profile.s);
+            const i = next < 0 ? segments.length - 1 : next - 1, { a, b } = segments[i];
+            const span = stations[i + 1] - stations[i];
+            drawDerivedPoint(ctx, colors, ...this.screen(mixPoint(a, b, span ? clamp((profile.s - stations[i]) / span) : 0)));
         }
         ctx.restore();
         this.drawOverlays(view, colors);
@@ -1327,7 +1428,7 @@ export class ProjectMap {
             entries.push({ key: target.kind + ":" + target.id, text: name, at, left: section, box,
                 priority: dragging ? 0 : selected ? 1 : section ? 3 : target.kind === "element" ? 4 : 5, label: { ...target, point, box } });
         };
-        if (view.layers.labels) for (const n of d.geoNodes.toReversed()) if (n.construction.type !== "road" && n.showLabel && !n.disabled) {
+        if (view.layers.labels) for (const n of d.geoNodes.toReversed()) if (!isBaseConstruction(n.construction) && n.showLabel && !n.disabled) {
             const target = { kind: "geoNode", id: n.id } as const, region = terrain.regions.get(n.id);
             const origin = region && geoLabelPoint(region, terrain.grid);
             if (origin && region) {
@@ -1347,12 +1448,20 @@ export class ProjectMap {
         }
         if (view.layers.objects) for (const { id, label, showLabel, labelOffset, object } of d.elements.toReversed()) {
             if (showLabel === false) continue;
-            const moved = view.dragRoadCurves?.get(id), curve = moved ?? object.centerline;
-            const edges = displayedCurve(curve, this.scale, d.grid.step / 8)?.edges ?? [];
-            const origin = roadLabelOrigin(curve, edges);
+            const moved = view.dragElements?.get(id)?.object, placed = moved ?? object;
             const drag = view.dragLabel, dragging = drag?.kind === "element" && drag.id === id;
             const offset = dragging ? drag.offset : labelOffset;
-            const point = offset && constrainCurveLabel(edges, addOffset(origin, offset), this.scale);
+            let origin: Point, point: Point | undefined;
+            if (placed.type === "building") {
+                const region = this.buildingRegion(placed, terrain);
+                origin = geoLabelPoint(region, terrain.grid) ?? placed.outlines[0].nodes[0].p;
+                point = offset && constrainGeoLabel(region, addOffset(origin, offset), this.scale);
+            }
+            else {
+                const edges = displayedCurve(placed.centerline, this.scale, d.grid.step / 8)?.edges ?? [];
+                origin = roadLabelOrigin(placed.centerline, edges);
+                point = offset && constrainCurveLabel(edges, addOffset(origin, offset), this.scale);
+            }
             add({ kind: "element", id }, label, point || origin, dragging || !!moved);
         }
         return entries;
@@ -1362,9 +1471,11 @@ export class ProjectMap {
     }
     labelOffset({ terrain, design }: ProjectView, target: LabelTarget, at: Point): LabelPreview | undefined {
         const region = target.kind === "geoNode" ? terrain.regions.get(target.id) : undefined;
-        const centerline = target.kind === "element" && design.elements.find(element => element.id === target.id)?.object.centerline;
-        const origin = centerline ? roadLabelOrigin(centerline, displayedCurve(centerline, this.scale, design.grid.step / 8)?.edges ?? []) :
-            target.kind === "geoNode" ? region && geoLabelPoint(region, terrain.grid) : design.sections.find(section => section.id === target.id)?.points[0];
+        const object = target.kind === "element" ? design.elements.find(element => element.id === target.id)?.object : undefined;
+        const origin = object?.type === "road" ?
+            roadLabelOrigin(object.centerline, displayedCurve(object.centerline, this.scale, design.grid.step / 8)?.edges ?? []) :
+            object?.type === "building" ? geoLabelPoint(this.buildingRegion(object, terrain), terrain.grid) ?? object.outlines[0].nodes[0].p :
+                target.kind === "geoNode" ? region && geoLabelPoint(region, terrain.grid) : design.sections.find(section => section.id === target.id)?.points[0];
         if (origin) return { ...target, offset: [at[0] - origin[0], at[1] - origin[1]] };
     }
 

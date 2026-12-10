@@ -4,7 +4,7 @@ import { displayReading } from "../../src/core/design/display.ts";
 import { findElementBase, type Point } from "../../src/core/design/v5.ts";
 import { Project } from "../../src/core/project.ts";
 import { mapColors, overlay } from "../../src/render/palette.ts";
-import { addLayer, openCurve, rect, syntheticDesign } from "../scenarios.ts";
+import { addLayer, fixtureRoad, openCurve, rect, syntheticDesign } from "../scenarios.ts";
 import { withCurveMap } from "./curveMapFixture.ts";
 
 export function checkRoadEditing(url: string): Promise<void> {
@@ -17,7 +17,8 @@ export function checkRoadEditing(url: string): Promise<void> {
         const { authored, cdp, click, evaluate, frame, key, paint, penMode, pixels, pointer, saved, tap, text, undo } = page;
         const roadPanel = "[data-tab=objects]", roadTab = "[data-property-tab=road]";
         const width = "[data-parameter='elements.0.object.width']";
-        const first = (): Promise<import("../../src/core/design/v5.ts").Element> => authored().then(d => d.elements[0]);
+        const first = (): Promise<{ id: string; object: import("../../src/core/design/v5.ts").RoadObject<import("../../src/core/design/v5.ts").Expression, "authored"> }> =>
+            authored().then(d => ({ id: d.elements[0].id, object: fixtureRoad(d.elements[0].object) }));
         const profile = (): Promise<string[]> => evaluate(() => [...document.querySelectorAll("[data-road-profile] .read-only-value")].map(row => row.textContent ?? ""));
         const pixel = (p: Point): Promise<number[]> => evaluate(point => {
             const map = window.curveMapProbe.editor!.map;
@@ -27,7 +28,7 @@ export function checkRoadEditing(url: string): Promise<void> {
         async function draw(y: number): Promise<void> {
             await click(roadPanel);
             await click("#panel button[data-tip='新建物件']");
-            assert.deepEqual(await evaluate(() => [...document.querySelectorAll(".creation-menu [data-option]")].map(item => item.textContent?.trim())), ["道路"]);
+            assert.deepEqual(await evaluate(() => [...document.querySelectorAll(".creation-menu [data-option]")].map(item => item.textContent?.trim())), ["道路", "建筑（矩形）", "建筑（钢笔）"]);
             await click(".creation-menu [data-option=road]");
             assert.equal(await penMode(), "自动平滑");
             await tap([-20, y]);
@@ -101,7 +102,7 @@ export function checkRoadEditing(url: string): Promise<void> {
         await saved();
         await paint();
         const designWithArc = await authored();
-        assert.equal(designWithArc.elements[0].object.centerline.curve, "open");
+        assert.equal(fixtureRoad(designWithArc.elements[0].object).centerline.curve, "open");
         const expected = JSON.stringify(new Project(designWithArc).objects);
         assert.equal(await evaluate(() => JSON.stringify(window.curveMapProbe.editor!.project.objects)), expected);
         await undo();
@@ -141,7 +142,7 @@ export function checkRoadEditing(url: string): Promise<void> {
         await page.drag([-10, 2.5], 2);
         const moved = await authored();
         assert.deepEqual(moved.geometry, group.geometry);
-        const offsets = moved.elements.map(element => element.object.centerline.offset);
+        const offsets = moved.elements.map(element => fixtureRoad(element.object).centerline.offset);
         assert(offsets[0] && offsets[0][0] > 0);
         assert.deepEqual(offsets[0], offsets[1]);
         await undo();
@@ -216,7 +217,7 @@ export function checkRoadGrading(url: string): Promise<void> {
         assert.notDeepEqual(onPixels, offPixels);
         assert(!await boundaryStroke());
         assert.equal(await evaluate(() => document.querySelector("[data-parameter='elements.0.object.shoulder']") !== null), false);
-        const offRoad = new Project(off).objects[0];
+        const offRoad = fixtureRoad(new Project(off).objects[0]);
         assert.deepEqual(offReadings, [displayReading(offRoad.length, .1, "m"), displayReading(offRoad.startHeight, .1, "m"),
             displayReading(offRoad.endHeight, .1, "m"), displayReading(offRoad.maxGrade! * 100, .1) + " %"]);
         assert.deepEqual(onReadings.slice(0, 3), offReadings.slice(0, 3));

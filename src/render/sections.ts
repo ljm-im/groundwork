@@ -1,6 +1,6 @@
 import { type Section, type Point } from "../core/design/v5.ts";
 import { pixelGridSpacing, visibleSectionRange, type SectionRange } from "../core/edit/display.ts";
-import { sampleField, type Terrain } from "../core/design/results.ts";
+import { sampleField, type RoadProfile, type Terrain } from "../core/design/results.ts";
 import { clamp, distance, mixPoint, type Box } from "../core/math/geometry.ts";
 import { canvasText, interfaceColors, mapColors, sectionColors, type Theme } from "./palette.ts";
 import { displaySteps, markParameters } from "../core/design/functionTable.ts";
@@ -113,7 +113,14 @@ function middleTicks(ctx: Context, range: SectionRange, left: number, right: num
     return [];
 }
 
-export type SectionPlot = {
+type PlotSamples = {
+    values: Values;
+    stations?: number[];
+    road?: Values;
+    read?: (s: number) => { value: number | undefined; grade?: number };
+};
+
+export type SectionPlot = PlotSamples & {
     w: number;
     h: number;
     left: number;
@@ -127,7 +134,6 @@ export type SectionPlot = {
     first: number;
     last: number;
     step: number;
-    values: Values;
     xLabels: AxisLabel[];
     xTicks: AxisLabel[];
     yLabels: AxisLabel[];
@@ -136,12 +142,54 @@ export type SectionPlot = {
 
 export function prepareSection(ctx: Context, w: number, h: number, section: Section<"resolved">, terrain: Terrain,
     field: string, precision: number, unit: string | undefined, savedRange?: SectionRange): SectionPlot | undefined {
-    const length = distance(...section.points), range = visibleSectionRange(length, savedRange);
+    const length = distance(...section.points);
+    return preparePlot(ctx, w, h, length, precision, unit, savedRange,
+        (range, count, key) => ({ values: sectionCut(section, terrain, field, length, range, count, key) }));
+}
+
+function roadReading({ length, points }: RoadProfile, spacing: number, s: number): { value: number | undefined; grade?: number } {
+    if (points.length === 1) return { value: points[0][2] };
+    let i = Math.min(Math.floor(s / spacing), points.length - 2);
+    if (i < points.length - 2 && s >= (i + 1) * spacing) i++;
+    const start = i * spacing, end = i + 2 === points.length ? length : (i + 1) * spacing;
+    const a = points[i][2], b = points[i + 1][2];
+    if (a === undefined || b === undefined) return { value: s === start ? a : s === end ? b : undefined };
+    const grade = (b - a) / (end - start), value = s === end ? b : a + (s - start) * grade;
+    return { value, grade };
+}
+
+export function prepareRoadProfile(ctx: Context, w: number, h: number, profile: RoadProfile, ground: RoadProfile | undefined,
+    spacing: number, precision: number, savedRange?: SectionRange): SectionPlot | undefined {
+    const { length, points } = profile, original = ground ?? profile;
+    const read = (s: number): ReturnType<typeof roadReading> => roadReading(profile, spacing, s);
+    return preparePlot(ctx, w, h, length, precision, "m", savedRange, ([start, end]) => {
+        const stations = [start], values: Values = [roadReading(original, spacing, start).value];
+        const road = ground ? [read(start).value] : undefined;
+        for (let i = Math.floor(start / spacing) + 1; i < points.length - 1; i++) {
+            const s = i * spacing;
+            if (s >= end) break;
+            if (s <= start) continue;
+            stations.push(s);
+            values.push(original.points[i][2]);
+            road?.push(points[i][2]);
+        }
+        if (end > start) {
+            stations.push(end);
+            values.push(roadReading(original, spacing, end).value);
+            road?.push(read(end).value);
+        }
+        return { stations, values, road, read };
+    });
+}
+
+function preparePlot(ctx: Context, w: number, h: number, length: number, precision: number, unit: string | undefined,
+    savedRange: SectionRange | undefined, cut: (range: SectionRange, count: number, key: "sizing" | "visible") => PlotSamples): SectionPlot | undefined {
+    const range = visibleSectionRange(length, savedRange);
     const [start, end] = range, zoomed = start > 0 || end < length;
     const right = w - 5;
     // Size the left margin from the full line so changing the range keeps the zoom anchor fixed.
-    const fullCut = sectionCut(section, terrain, field, length, [0, length], Math.max(2, Math.ceil(right)), "sizing");
-    const fullAxis = sectionAxis(fullCut, precision, h);
+    const full = cut([0, length], Math.max(2, Math.ceil(right)), "sizing");
+    const fullAxis = sectionAxis(full.road ? [...full.values, ...full.road] : full.values, precision, h);
     ctx.save();
     ctx.font = axisFont;
     const widths = fullAxis.ticks.map(text => ctx.measureText(text).width);
@@ -152,8 +200,8 @@ export function prepareSection(ctx: Context, w: number, h: number, section: Sect
         ctx.restore();
         return;
     }
-    const values = sectionCut(section, terrain, field, length, range, Math.max(2, Math.ceil(right - left)), "visible");
-    const { first, last, step, ticks } = sectionAxis(values, precision, h);
+    const samples = cut(range, Math.max(2, Math.ceil(right - left)), "visible");
+    const { first, last, step, ticks } = sectionAxis(samples.road ? [...samples.values, ...samples.road] : samples.values, precision, h);
     const labelY = h - 5, xTexts = [zoomed ? distanceReading(start) : "0", distanceReading(end)];
     ctx.textBaseline = "alphabetic";
     const xAscent = Math.max(...xTexts.map(text => ctx.measureText(text).actualBoundingBoxAscent));
@@ -173,7 +221,7 @@ export function prepareSection(ctx: Context, w: number, h: number, section: Sect
     const xTicks = zoomed ? middleTicks(ctx, range, left, right, labelY, xLabels) : [];
     const yLabels = ticks.map((text, i) => axisLabel(ctx, text, left - 3, bottom - i / (last - first) * (bottom - top), "right", "middle", left - 3));
     ctx.restore();
-    return { w, h, left, right, top, bottom, length, range, precision, unit, first, last, step, values, xLabels, xTicks, yLabels, labelY };
+    return { w, h, left, right, top, bottom, length, range, precision, unit, first, last, step, ...samples, xLabels, xTicks, yLabels, labelY };
 }
 
 function drawLabel(ctx: Context, label: AxisLabel): void {
@@ -196,8 +244,12 @@ function readingAt(ctx: Context, plot: SectionPlot, s: number): { x: number; y: 
     if (s < start || s > end) return;
     const t = (s - start) / (end - start || 1), x = left + t * (right - left);
     const i = t * (values.length - 1), base = Math.floor(i), fraction = i - base, a = values[base], b = values[base + 1];
-    const value = fraction === 0 ? a : a === undefined || b === undefined ? undefined : a + fraction * (b - a);
-    const labels = [readingLabel(ctx, distanceReading(s), [x, labelY], left, right, true)];
+    const result = plot.read?.(s);
+    const value = result ? result.value : fraction === 0 ? a : a === undefined || b === undefined ? undefined : a + fraction * (b - a);
+    const grade = result?.grade;
+    const distance = plot.stations ? displayReading(s, displaySteps.length, "m") : distanceReading(s);
+    const text = grade === undefined ? distance : distance + " " + displayReading(grade * 100, .1, "%");
+    const labels = [readingLabel(ctx, text, [x, labelY], left, right, true)];
     const y = value === undefined ? undefined : bottom - (value / step - first) / (last - first) * (bottom - top);
     if (y !== undefined) labels.push(readingLabel(ctx, displayReading(value, precision, unit), [left - 3, y], 0, left - 3, false));
     return { x, y, labels };
@@ -224,7 +276,11 @@ export function drawSection(ctx: Context, plot: SectionPlot, theme: Theme, s: nu
     ctx.lineWidth = .7;
     ctx.stroke();
 
-    const sx = (i: number): number => left + i / (values.length - 1) * (right - left);
+    const [startDistance, endDistance] = plot.range;
+    const sx = (i: number): number => {
+        const fraction = plot.stations ? (plot.stations[i] - startDistance) / (endDistance - startDistance || 1) : i / (values.length - 1);
+        return left + fraction * (right - left);
+    };
     const sy = (v: number): number => bottom - (v / step - first) / (last - first) * (bottom - top);
     for (let i = 0; i < values.length;) {
         if (values[i] === undefined) {
@@ -242,6 +298,22 @@ export function drawSection(ctx: Context, plot: SectionPlot, theme: Theme, s: nu
         ctx.fill();
         ctx.strokeStyle = sectionColors.groundOutline;
         ctx.lineWidth = .8;
+        ctx.stroke();
+    }
+
+    if (plot.road) {
+        ctx.beginPath();
+        let connected = false;
+        for (const [i, z] of plot.road.entries()) {
+            if (z === undefined) connected = false;
+            else {
+                if (connected) ctx.lineTo(sx(i), sy(z));
+                else ctx.moveTo(sx(i), sy(z));
+                connected = true;
+            }
+        }
+        ctx.strokeStyle = mapColors[theme].roadEdge;
+        ctx.lineWidth = 2;
         ctx.stroke();
     }
 

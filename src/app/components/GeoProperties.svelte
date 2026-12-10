@@ -97,38 +97,7 @@
             />
         {:else if tab === "region"}
             {#if c.type === "outline"}
-                <Part title={i18n.t("common.region")}>
-                    {#snippet actions()}<AddButton
-                        label={i18n.t("inspector.addOutline")}
-                        active={editor.toolActive("addOutline", n.id)}
-                        action={() => editor.setTool("addOutline", n.id)}
-                    />{/snippet}
-                    {#each c.outlines.keys() as i (editor.subitemKey(n.id, "outlines", i))}
-                        {@const outline = geometryPath(resolved, i)!}
-                        <Subitem
-                            label={i18n.t("common.indexedName", { name: i18n.t("common.outline"), index: i + 1 })}
-                            open={editor.subitemOpen(n.id, "outlines", i)}
-                            onclick={() => editor.toggleSubitem(n.id, "outlines", i)}
-                            outline={outline.nodes[0].id}
-                            selected={editor.holderSelected("outlines", i)}
-                            onmouseenter={() => editor.hoverHolder("outlines", i)}
-                            onmouseleave={clearHover}
-                            reference={{ editor, slot: geometrySlot(d, n.id, i)! }}
-                        >
-                            {#snippet actions()}
-                                {#if c.outlines.length > 1}
-                                    <button
-                                        class="icon-button danger"
-                                        aria-label={i18n.t("inspector.deleteOutline")}
-                                        data-tip={i18n.t("inspector.deleteOutline")}
-                                        onclick={() => editor.removeOutline(n.id, i)}
-                                    ><Icon name="delete" /></button>
-                                {/if}
-                            {/snippet}
-                            {@render curveInput(i18n.t("common.curve"), outline, i, holderLayer("outlines", i))}
-                        </Subitem>
-                    {/each}
-                </Part>
+                <OutlineProperties {editor} id={n.id} outlines={c.outlines} title={i18n.t("common.region")} />
             {:else if c.type === "strip"}
                 {@const strip = c}
                 {@const below = d.geoNodes.slice(0, d.geoNodes.indexOf(n)).filter(isTerrainNode)}
@@ -296,6 +265,7 @@
     import Part from "./Part.svelte";
     import LabelProperties from "./LabelProperties.svelte";
     import ObjectProblems from "./ObjectProblems.svelte";
+    import OutlineProperties from "./OutlineProperties.svelte";
     import PropertyPane from "./PropertyPane.svelte";
     import PropertyTitle from "./PropertyTitle.svelte";
     import PropertySelect from "./PropertySelect.svelte";

@@ -126,6 +126,11 @@ export const erosion = { type: "erosion" as const, droplets: 300, inertia: .2, c
 
 export type TerrainDesign = Omit<Design, "geoNodes"> & { geoNodes: TerrainNode[] };
 
+export function fixtureRoad<T extends { type: string }>(object: T): Extract<T, { type: "road" }> {
+    assert(object.type === "road", "Expected a road in the fixture");
+    return object as Extract<T, { type: "road" }>;
+}
+
 export function terrainNode(node: GeoNode): TerrainNode {
     assert(!isElementBase(node), "Expected a terrain node in the fixture");
     return node;

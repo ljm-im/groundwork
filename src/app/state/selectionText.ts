@@ -13,6 +13,7 @@ import { geometryIcon, terrainStack } from "./inspector.ts";
 const types = {
     geoNode: ["common.terrainElement", "terrain"],
     road: ["objects.road", "road"],
+    building: ["objects.building", "building"],
     centerline: ["objects.centerline", "curve"],
     input: ["variables.numeric", "inputs"],
     field: ["common.field", "field"],
@@ -72,7 +73,7 @@ function pathDescription(d: Design, graph: Graph, path: SelectionPath): { name: 
         const { group, index } = holder;
         if (group === "endpoints") property = message(index === 0 ? "common.start" : "common.end");
         else {
-            const curve = group === "outlines" ? ["construction", group, index] : ["function", group, index];
+            const curve = group === "outlines" ? [root?.kind === "element" ? "object" : "construction", group, index] : ["function", group, index];
             property = curveParameterName(curve) ?? (group === "peaks" ? indexedName(message("drawing.peak"), index + 1) : message(types[group][0]));
         }
     }

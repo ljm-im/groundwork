@@ -18,8 +18,14 @@
         <div class="bottom-pane" hidden={layout.bottomClosed}>
             <nav class="bottom-tabs" aria-label={i18n.t("sidebar.sectionTabs")}>
                 <Heading kind="bottom-heading">
-                    <span class="bottom-tab" data-bottom-tab="sections" aria-current="true">{i18n.t("sidebar.section")}</span>
-                    {#snippet actions()}{#if field}<small>{field.label}{field.unit ? " / " + field.unit : ""}</small>{/if}{/snippet}
+                    <button class="bottom-tab" class:current={editor.bottomTab === "sections"} data-bottom-tab="sections"
+                        onclick={() => editor.setBottomTab("sections")}>{i18n.t("sidebar.section")}</button>
+                    <button class="bottom-tab" class:current={editor.bottomTab === "profiles"} data-bottom-tab="profiles"
+                        onclick={() => editor.setBottomTab("profiles")}>{i18n.t("sidebar.longitudinalProfile")}</button>
+                    {#snippet actions()}
+                        {#if editor.bottomTab === "profiles"}<small>{i18n.t("builtin.field.height")} / m</small>
+                        {:else if field}<small>{field.label}{field.unit ? " / " + field.unit : ""}</small>{/if}
+                    {/snippet}
                 </Heading>
             </nav>
             <div class="plot-pane"><Sections {editor} {theme} /></div>
@@ -125,8 +131,13 @@
             display: flex;
             align-items: center;
             padding-inline: var(--space-2);
+            color: var(--text-secondary);
+            background: transparent;
+            border: 0;
+            border-radius: 0;
+        }
+        .bottom-tab.current {
             color: var(--text);
-            background: var(--bg-selected);
             box-shadow: inset 0 -2px var(--accent);
         }
         .bottom-tabs small {
@@ -173,7 +184,7 @@
     let layout = $state(readLayout());
     $effect(() => {
         editor.sectionPanelOpen = !layout.bottomClosed;
-        if (layout.bottomClosed) editor.clearSectionReading();
+        if (layout.bottomClosed) editor.clearPlotReadings();
     });
     type Split = "bottom" | "upper" | "right";
     function toggle(key: "bottomClosed" | "propertiesClosed"): void {

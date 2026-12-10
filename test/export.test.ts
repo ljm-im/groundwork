@@ -8,7 +8,7 @@ import { triangulatedGround } from "../src/core/terrain/ground.ts";
 import { roadProfile } from "../src/core/terrain/roadProfile.ts";
 import { type Issue } from "../src/core/design/results.ts";
 import { type Design, type Point } from "../src/core/design/v5.ts";
-import { setRoadGrading } from "../src/core/edit/geoNodes.ts";
+import { setElementGrading } from "../src/core/edit/geoNodes.ts";
 import { createGrid } from "../src/core/math/geometry.ts";
 import { Project } from "../src/core/project.ts";
 import { writeReliefPixels } from "../src/core/terrain/relief.ts";
@@ -123,8 +123,8 @@ test("Road exports use the designed profile and include shoulder width only for 
         { id: "disabled", label: "贴地", object: { type: "road", centerline: { ...centerline, offset: [0, 8] }, width: 3 } },
         { id: "missing", label: "没有地面", object: { type: "road", centerline: { ...centerline, offset: [45, 0] }, width: 3 } }
     );
-    for (const { id } of design.elements) setRoadGrading(design, id, true);
-    setRoadGrading(design, "disabled", false);
+    for (const { id } of design.elements) setElementGrading(design, id, true);
+    setElementGrading(design, "disabled", false);
     design.geoNodes.push(addLayer(design, "cover", rect(-2, -3, 3, 4), { type: "flat", amount: 2 }));
     const project = new Project(parseDesign(design)), info = readProject(readZip(await exportProject(project, commit, exportLocale)));
     assert.equal(info.version, 9);

@@ -1,7 +1,7 @@
-{#each rows as { id, label } (id)}
+{#each rows as { id, label, type, category } (id)}
     <ListRow
         name={label}
-        icon="road"
+        icon={type}
         attributes={{ "data-element": id }}
         selected={editor.rowSelected("element", id)}
         select={event => editor.selectRow("element", id, event, rows)}
@@ -9,7 +9,7 @@
         onmouseenter={() => editor.hoverSelection({ kind: "element", id })}
         onmouseleave={() => editor.hoverSelection()}
     >
-        {#snippet detail()}<small class="list-detail">{road}</small>{/snippet}
+        {#snippet detail()}<small class="list-detail">{category}</small>{/snippet}
     </ListRow>
 {:else}
     <EmptyState search={elements.length > 0 && !!editor.objectFilter.trim()} text={i18n.t("objects.empty")} />
@@ -24,8 +24,8 @@
     import ListRow from "./ListRow.svelte";
 
     let { editor }: { editor: session.Editor } = $props();
-    const road = i18n.t("objects.road");
+    const categories = { road: i18n.t("objects.road"), building: i18n.t("objects.building") };
     let elements = $derived(editor.project.design.elements);
-    let rows = $derived(elements.filter(({ label }) => matchesSearch(editor.objectFilter, label, road))
-        .map(({ id, label }) => ({ kind: "element" as const, id, label })));
+    let rows = $derived(elements.map(({ id, label, object: { type } }) => ({ kind: "element" as const, id, label, type, category: categories[type] }))
+        .filter(({ label, category }) => matchesSearch(editor.objectFilter, label, category)));
 </script>

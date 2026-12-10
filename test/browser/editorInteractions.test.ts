@@ -20,6 +20,7 @@ import { createBrowserServer, startChromium } from "./chromium.ts";
 import { installPickers } from "./filePickers.ts";
 import { checkAbout, checkAppearance, checkCompactSave, checkFileMenu } from "./appearance.ts";
 import { checkStripSelection } from "./stripSelection.ts";
+import { checkBuildingEditing, checkRoadProfilePlot } from "./buildingEditing.ts";
 import { checkRoadEditing, checkRoadGrading } from "./roadEditing.ts";
 import { checkBoxSelection } from "./boxSelection.ts";
 import { checkListSelection } from "./listSelection.ts";
@@ -61,6 +62,8 @@ test("Editor interactions in Chromium", async t => {
         await t.test("Box selection in Chromium", () => checkBoxSelection(url));
         await t.test("Road drawing, inspection, map selection and editing in Chromium", () => checkRoadEditing(url));
         await t.test("Road grading, terrain stack and Worker parity in Chromium", () => checkRoadGrading(url));
+        await t.test("Building drawing, editing and Worker parity in Chromium", () => checkBuildingEditing(url));
+        await t.test("Road profile plots in Chromium", () => checkRoadProfilePlot(url));
         await t.test("List ranges and group disable in Chromium", () => checkListSelection(url));
         await t.test("Map and inspector issues in Chromium", () => checkMapIssues(url));
         await t.test("Curve editing in Chromium", () => checkCurveEditing(url));

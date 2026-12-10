@@ -17,7 +17,7 @@ export type HolderGroup = FunctionMember | "outlines" | "shore" | "harbor" | "ce
 export type HolderLayer = { kind: "holder"; group: HolderGroup; index: number };
 export type PointTarget = { root: Selection; holder?: HolderLayer };
 
-export type DrawTool = ShapeTool | "strip" | "addOutline" | "shore" | "ridge" | "valley" | "peak" | "slopeLine" | "center" | "pointPlacement" | "section" | "road" | "geometryPoint" | "geometryCurve" | "geometryClosed" | "redrawCurve" | "continueCurve";
+export type DrawTool = ShapeTool | "strip" | "addOutline" | "shore" | "ridge" | "valley" | "peak" | "slopeLine" | "center" | "pointPlacement" | "section" | "road" | "buildingRect" | "buildingPen" | "geometryPoint" | "geometryCurve" | "geometryClosed" | "redrawCurve" | "continueCurve";
 export type PointDraft = { title: string; hovered?: Point } & ({ target: PointTarget; id?: never } | { id: string; target?: never });
 export type PointChoice = { reference: PointHolder; point: Point };
 export type StripHit = { kind: "geo"; id: string } |

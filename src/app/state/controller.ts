@@ -53,7 +53,7 @@ export function attachController(editor: session.Editor, canvas: HTMLCanvasEleme
 
     function beginPan(ev: PointerEvent, screen: Point, pan: "middle" | "space" | "stationary", click?: () => void): void {
         ev.preventDefault();
-        editor.clearSectionReading("map");
+        editor.clearPlotReadings("map");
         editor.pausedHoverPath = undefined;
         editor.hoverSelection();
         editor.gesture = { pan, screen, center: map.center.slice(), pointer: ev.pointerId, click };
@@ -94,9 +94,17 @@ export function attachController(editor: session.Editor, canvas: HTMLCanvasEleme
     function updateHover(): void {
         hoverFrame = 0;
         if (!editor.mapView || !editor.mapCurrent || !hoverPoint || editor.tool !== "select" || editor.gesture || editor.busy || spaceHeld) return;
-        const reading = map.sectionLineReading(editor.mapView, hoverPoint, editor.plotSections);
-        if (reading) editor.readSection(reading.section, reading.s, "map");
-        else editor.clearSectionReading("map");
+        const road = editor.plotRoad;
+        if (road) {
+            const s = map.roadLineReading(editor.mapView, hoverPoint, road.id);
+            if (s !== undefined) editor.readProfile(road.id, s, "map");
+            else editor.clearProfileReading("map");
+        }
+        else {
+            const reading = map.sectionLineReading(editor.mapView, hoverPoint, editor.plotSections);
+            if (reading) editor.readSection(reading.section, reading.s, "map");
+            else editor.clearPlotReadings("map");
+        }
         const hit = pick(hoverPoint, hoverAlternate, hoverShift, true);
         if (!hit || "issues" in hit) return editor.hoverSelection();
         const { part } = selectionLayers(hit.path), role = part && hit.control?.role;
@@ -213,7 +221,7 @@ export function attachController(editor: session.Editor, canvas: HTMLCanvasEleme
     }
     function beginSelectionDrag(current: Press): void {
         editor.pausedHoverPath = undefined;
-        editor.clearSectionReading("map");
+        editor.clearPlotReadings("map");
         editor.hoverSelection();
         if (!editor.mapCurrent) return;
         const { down, selectFrom: screen, selectionDrag } = current;
@@ -465,7 +473,7 @@ export function attachController(editor: session.Editor, canvas: HTMLCanvasEleme
         hoverFrame = 0;
         hoverPoint = undefined;
         editor.readPosition();
-        editor.clearSectionReading("map");
+        editor.clearPlotReadings("map");
         const pick = editor.geoDraft?.curve?.pick;
         if (pick) pick.hovered = undefined;
         if (editor.geoDraft?.point) editor.geoDraft.point.hovered = undefined;

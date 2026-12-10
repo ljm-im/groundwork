@@ -87,6 +87,11 @@ export function editSelectedMembers(d: Design, graph: ReturnType<typeof curveGra
         writeAt(d, [...slot.path, "ref"], "{" + remap(target.key, target.location, false) + "}");
     }
 
+    if (group === "outlines" && !name) for (const { id, object } of d.elements) {
+        const indices = selected.get(id);
+        if (object.type === "building" && indices && indices.size < object.outlines.length)
+            object.outlines = object.outlines.filter((_, i) => !indices.has(i));
+    }
     for (const node of d.geoNodes) {
         const changes = edits.get(node.id);
         if (!changes) continue;
